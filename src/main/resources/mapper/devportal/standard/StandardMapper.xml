@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/devportal/standard/StandardMapper.xml
+    프로그램 목적: 데이터 표준(용어·단어·도메인·코드) 조회와 표준 신청·검토 SQL
+    연결 Java   : com.ruda.wcp.module.devportal.standard.mapper.StandardMapper
+    ============================================================================
+    [작성 규칙] #{} 바인딩만 사용 (${} 금지). 검색어는 LIKE 패턴 문자열을 서비스에서 만들어 #{} 로 바인딩한다.
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.devportal.standard.mapper.StandardMapper">
+
+
+    <!-- ===================== 표준 조회 (용어·단어·도메인·코드) ===================== -->
+
+    <sql id="termWhere">
+        WHERE t.use_yn = 'Y'
+        <if test="c.keywordPattern != null">
+            AND (LOWER(t.term_name) LIKE #{c.keywordPattern} OR LOWER(t.term_eng) LIKE #{c.keywordPattern}
+                 OR LOWER(COALESCE(t.description, '')) LIKE #{c.keywordPattern})
+        </if>
+    </sql>
+
+    <select id="countTerms" resultType="long">
+        /* countTerms: 표준 용어 건수 - 조건: keyword */
+        SELECT COUNT(*) FROM tb_std_term t   /* [표준 용어] */
+        <include refid="termWhere"/>
+    </select>
+
+    <select id="selectTerms" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectTerms: 표준 용어 목록 - 조건: keyword, 페이징 */
+        SELECT t.term_id, t.term_name, t.term_eng, t.description, t.usage_note,
+               d.domain_name, d.data_type, d.data_length, d.decimal_len
+          FROM tb_std_term t   /* [표준 용어] */
+          JOIN tb_std_domain d ON d.domain_id = t.domain_id   /* [표준 도메인] */
+        <include refid="termWhere"/>
+         ORDER BY t.term_name
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="selectTerm" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectTerm: 표준 용어 1건 - 조건: termId */
+        SELECT t.term_id, t.term_name, t.term_eng, t.description, t.usage_note,
+               d.domain_name, d.data_type, d.data_length, d.decimal_len
+          FROM tb_std_term t   /* [표준 용어] */
+          JOIN tb_std_domain d ON d.domain_id = t.domain_id   /* [표준 도메인] */
+         WHERE t.term_id = #{termId}
+    </select>
+
+    <select id="selectTermWords" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT w.word_id, w.word_name, w.word_eng, w.abbr, w.description
+          FROM tb_std_term_word tw
+          JOIN tb_std_word w ON w.word_id = tw.word_id
+         WHERE tw.term_id = #{termId}
+         ORDER BY tw.word_seq
+    </select>
+
+    <sql id="wordWhere">
+        WHERE w.use_yn = 'Y'
+        <if test="c.keywordPattern != null">
+            AND (LOWER(w.word_name) LIKE #{c.keywordPattern} OR LOWER(w.word_eng) LIKE #{c.keywordPattern}
+                 OR LOWER(w.abbr) LIKE #{c.keywordPattern})
+        </if>
+    </sql>
+
+    <select id="countWords" resultType="long">
+        /* countWords: 표준 단어 건수 - 조건: keyword */
+        SELECT COUNT(*) FROM tb_std_word w   /* [표준 단어] */
+        <include refid="wordWhere"/>
+    </select>
+
+    <select id="selectWords" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectWords: 표준 단어 목록 - 조건: keyword, 페이징 */
+        SELECT w.word_id, w.word_name, w.word_eng, w.abbr, w.description
+          FROM tb_std_word w   /* [표준 단어] */
+        <include refid="wordWhere"/>
+         ORDER BY w.word_name
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <sql id="domainWhere">
+        WHERE d.use_yn = 'Y'
+        <if test="c.keywordPattern != null">
+            AND (LOWER(d.domain_name) LIKE #{c.keywordPattern} OR LOWER(COALESCE(d.description, '')) LIKE #{c.keywordPattern})
+        </if>
+    </sql>
+
+    <select id="countDomains" resultType="long">
+        /* countDomains: 표준 도메인 건수 - 조건: keyword */
+        SELECT COUNT(*) FROM tb_std_domain d   /* [표준 도메인] */
+        <include refid="domainWhere"/>
+    </select>
+
+    <select id="selectDomains" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDomains: 표준 도메인 목록 - 조건: keyword, 페이징 */
+        SELECT d.domain_id, d.domain_name, d.data_type, d.data_length, d.decimal_len, d.description
+          FROM tb_std_domain d   /* [표준 도메인] */
+        <include refid="domainWhere"/>
+         ORDER BY d.domain_name
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <sql id="codeWhere">
+        WHERE g.use_yn = 'Y' AND c.use_yn = 'Y'
+        <if test="c.keywordPattern != null">
+            AND (LOWER(g.code_grp_code) LIKE #{c.keywordPattern} OR LOWER(g.code_grp_nm) LIKE #{c.keywordPattern}
+                 OR LOWER(c.code_val) LIKE #{c.keywordPattern} OR LOWER(c.code_nm) LIKE #{c.keywordPattern})
+        </if>
+    </sql>
+
+    <select id="countCodes" resultType="long">
+        /* countCodes: 표준 코드 건수 - 조건: keyword */
+        SELECT COUNT(*)
+          FROM tb_cmmn_code c   /* [공통코드 상세] */
+          JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id   /* [공통코드 그룹] */
+        <include refid="codeWhere"/>
+    </select>
+
+    <select id="selectCodes" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectCodes: 표준 코드 목록 - 조건: keyword, 페이징 */
+        SELECT g.code_grp_code, g.code_grp_nm, c.code_val, c.code_nm, c.sort_ordr
+          FROM tb_cmmn_code c   /* [공통코드 상세] */
+          JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id   /* [공통코드 그룹] */
+        <include refid="codeWhere"/>
+         ORDER BY g.code_grp_code, c.sort_ordr, c.code_val
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <!-- ===================== 표준 등록 신청 · 검토 ===================== -->
+
+    <select id="countDomainById" resultType="int">
+        /* countDomainById: 사용 중인 도메인 존재 - 조건: domainId */
+        SELECT COUNT(*) FROM tb_std_domain WHERE domain_id = #{domainId} AND use_yn = 'Y'
+    </select>
+
+    <select id="countStandardByName" resultType="int">
+        /* countStandardByName: 같은 이름(·컬럼명)의 등록된 표준 건수 - 조건: reqType, name, eng */
+        <choose>
+          <when test="reqType == 'TERM'">
+            SELECT COUNT(*) FROM tb_std_term WHERE term_name = #{name} OR term_eng = #{eng}   /* [표준 용어] */
+          </when>
+          <otherwise>
+            SELECT COUNT(*) FROM tb_std_domain WHERE domain_name = #{name}   /* [표준 도메인] */
+          </otherwise>
+        </choose>
+    </select>
+
+    <select id="countOpenRequests" resultType="int">
+        /* countOpenRequests: 같은 이름(·컬럼명)의 진행 중 신청 건수 - 조건: reqType, name, eng, excludeReqId */
+        SELECT COUNT(*)
+          FROM tb_std_request   /* [표준 신청] */
+         WHERE req_type_code = #{reqType} AND status_code IN ('REQUESTED', 'SUPPLEMENT')
+           AND (req_name = #{name} OR req_eng = #{eng})
+           AND req_id &lt;&gt; #{excludeReqId}
+    </select>
+
+    <insert id="insertRequest" useGeneratedKeys="true" keyProperty="reqId">
+        /* insertRequest: 표준 신청 등록 - 값: requesterId, 유형, 이름, 정의 */
+        INSERT INTO tb_std_request (requester_id, req_type_code, req_name, req_eng, domain_id, data_type, data_length, decimal_len,
+                                    description, status_code, created_by, updated_by)   /* [표준 신청] */
+        VALUES (#{requesterId}, #{reqTypeCode}, #{reqName}, #{reqEng}, #{domainId}, #{dataType}, #{dataLength}, #{decimalLen},
+                #{description}, 'REQUESTED', #{loginId}, #{loginId})
+    </insert>
+
+    <sql id="requestColumns">
+        r.req_id, r.req_type_code, r.req_name, r.req_eng, r.domain_id, r.data_type, r.data_length, r.decimal_len,
+        r.description, r.status_code, r.review_comment, r.reviewed_by, r.reviewed_at, r.applied_term_id, r.created_at,
+        r.requester_id, r.assignee_id
+    </sql>
+
+    <select id="selectMyRequests" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMyRequests: 내 표준 신청 목록 - 조건: requesterId, status */
+        SELECT <include refid="requestColumns"/>
+          FROM tb_std_request r   /* [표준 신청] */
+         WHERE r.requester_id = #{requesterId}
+        <if test="status != null">AND r.status_code = #{status}</if>
+         ORDER BY r.created_at DESC, r.req_id DESC
+    </select>
+
+    <select id="selectReviewList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectReviewList: 검토 대상 신청 목록(업무 담당자) - 조건: status */
+        SELECT <include refid="requestColumns"/>, COALESCE(ue.employee_nm, u.user_nm) AS requester_name   /* 신청자명 */
+          FROM tb_std_request r   /* [표준 신청] */
+          JOIN tb_user u ON u.user_id = r.requester_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id   /* [사용자] */
+         WHERE r.status_code = #{status}
+        <if test="!admin">AND (r.assignee_id IS NULL OR r.assignee_id = #{userId})</if>   <!-- 담당자는 내게 지정됐거나 미지정인 신청만 -->
+         ORDER BY r.created_at, r.req_id
+    </select>
+
+    <update id="updateAssignee">
+        /* updateAssignee: 업무 담당자 지정·해제 - 조건: reqId, 처리 전(REQUESTED) */
+        UPDATE tb_std_request   /* [표준 신청] */
+           SET assignee_id = #{assigneeId}, updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE req_id = #{reqId} AND status_code = 'REQUESTED'
+    </update>
+
+    <select id="selectLoginId" resultType="java.lang.String">
+        /* selectLoginId: 사용자 로그인 ID - 조건: userId, 사용 중 */
+        SELECT login_id FROM tb_user WHERE user_id = #{userId} AND use_yn = 'Y'   /* [사용자] */
+    </select>
+
+    <select id="lockRequest" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* lockRequest: 신청 행 잠금 조회 - 조건: reqId */
+        SELECT <include refid="requestColumns"/>
+          FROM tb_std_request r   /* [표준 신청] */
+         WHERE r.req_id = #{reqId}
+         FOR UPDATE
+    </select>
+
+    <update id="resubmitRequest">
+        /* resubmitRequest: 보완 후 재신청 - 조건: reqId, requesterId, 보완·반려 상태 */
+        UPDATE tb_std_request   /* [표준 신청] */
+           SET req_name = #{reqName}, req_eng = #{reqEng}, domain_id = #{domainId}, data_type = #{dataType},
+               data_length = #{dataLength}, decimal_len = #{decimalLen}, description = #{description},
+               status_code = 'REQUESTED', review_comment = NULL, reviewed_by = NULL, reviewed_at = NULL,
+               updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE req_id = #{reqId} AND requester_id = #{requesterId} AND status_code IN ('SUPPLEMENT', 'REJECTED')
+    </update>
+
+    <update id="reviewRequest">
+        /* reviewRequest: 신청 검토 결과 기록 - 조건: reqId, 처리 전(REQUESTED) */
+        UPDATE tb_std_request   /* [표준 신청] */
+           SET status_code = #{status}, review_comment = #{comment}, reviewed_by = #{loginId},
+               description = COALESCE(#{description}, description),   /* 검토자가 입력한 업무 정의가 있으면 반영 */
+               reviewed_at = CURRENT_TIMESTAMP(3), applied_term_id = #{appliedTermId},
+               updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE req_id = #{reqId} AND status_code = 'REQUESTED'
+    </update>
+
+    <insert id="insertTerm" useGeneratedKeys="true" keyProperty="termId">
+        /* insertTerm: 승인된 표준 용어 등록 - 값: 용어명, 컬럼명, 도메인, 정의 */
+        INSERT INTO tb_std_term (term_name, term_eng, domain_id, description, use_yn, created_by, updated_by)   /* [표준 용어] */
+        VALUES (#{termName}, #{termEng}, #{domainId}, #{description}, 'Y', #{loginId}, #{loginId})
+    </insert>
+
+    <insert id="insertDomain" useGeneratedKeys="true" keyProperty="domainId">
+        /* insertDomain: 승인된 표준 도메인 등록 - 값: 도메인명, 타입, 길이 */
+        INSERT INTO tb_std_domain (domain_name, data_type, data_length, decimal_len, description, use_yn, created_by, updated_by)   /* [표준 도메인] */
+        VALUES (#{domainName}, #{dataType}, #{dataLength}, #{decimalLen}, #{description}, 'Y', #{loginId}, #{loginId})
+    </insert>
+
+</mapper>

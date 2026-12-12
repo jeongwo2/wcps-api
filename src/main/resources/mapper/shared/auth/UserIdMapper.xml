@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.shared.auth.UserIdMapper">
+    <!-- .쿼리 Id: selectUserIdByLoginId / .목적: 로그인 ID 로 사용자 PK 조회(사용 중인 계정만) / .사용처: UserIdResolver / .Request: loginId / .Response: user_id -->
+    <select id="selectUserIdByLoginId" resultType="long">
+        /* selectUserIdByLoginId: 로그인 사용자 PK - 조건: loginId, 사용 중 */
+        SELECT user_id FROM tb_user WHERE login_id = #{loginId} AND use_yn = 'Y'
+    </select>
+</mapper>

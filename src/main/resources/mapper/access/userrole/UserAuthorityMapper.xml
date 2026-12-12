@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/access/userrole/UserAuthorityMapper.xml
+    프로그램 목적: 사용자별 권한(tb_user_author)·변경 이력(tb_user_author_his) 조회·등록·수정·삭제 SQL
+    연결 Java   : com.ruda.wcp.module.access.userrole.mapper.UserAuthorityMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지)
+    - 조회 결과는 CamelHashMap (키 camelCase), 등록·수정 파라미터는 모델/명시 파라미터
+    - 날짜 비교는 CAST(x AS DATE) 로 H2(MariaDB 모드)·MariaDB 양쪽 호환
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.access.userrole.mapper.UserAuthorityMapper">
+
+    <!-- 사용자 헤더 (부서명·상태 포함) -->
+    <select id="selectUserHeader" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserHeader: 사용자 기본 정보 - 조건: userId */
+        SELECT u.user_id                                     /* 사용자 PK */
+             , u.login_id                                    /* 로그인 ID */
+             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm /* 사용자명 */
+             , COALESCE(ue.dept_id, u.dept_id) AS dept_id    /* 부서 PK */
+             , d.dept_nm                                     /* 부서명 */
+             , u.status_code                                 /* 계정 상태 코드 */
+          FROM tb_user u                                     /* [사용자] */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+          LEFT JOIN tb_dept d ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)   /* [소속 부서] */
+         WHERE u.user_id /* 사용자 ID(PK) */ = #{userId}
+    </select>
+
+    <!-- 사용자의 부여된 권한 목록 (시스템·권한그룹 결합). sysId 가 있으면 해당 시스템만 -->
+    <select id="selectUserAuthorities" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserAuthorities: 사용자 권한 목록 - 조건: userId, sysId */
+        SELECT ua.user_author_id                             /* 매핑 PK */
+             , ua.sys_id                                     /* 시스템 PK */
+             , s.sys_code                                    /* 시스템 코드 */
+             , s.sys_nm                                      /* 시스템명 */
+             , ua.author_grp_id                              /* 권한그룹 PK */
+             , g.author_grp_code                             /* 권한그룹 코드 */
+             , g.author_grp_nm                               /* 권한그룹명 */
+             , ua.valid_from                                 /* 유효 시작일 */
+             , ua.valid_to                                   /* 유효 종료일 */
+             , ua.updated_at                                 /* 버전값(낙관적 잠금) */
+          FROM tb_user_author ua                             /* [사용자 권한 매핑] */
+          JOIN tb_sys s        ON s.sys_id = ua.sys_id       /* [시스템] */
+          JOIN tb_author_grp g ON g.author_grp_id = ua.author_grp_id  /* [권한그룹] */
+         WHERE ua.user_id /* 사용자 ID(PK) */ = #{userId}
+        <if test="sysId != null">
+           AND ua.sys_id /* 시스템 ID(PK) */ = #{sysId}
+        </if>
+         ORDER BY s.sys_code /* 시스템 코드 */, g.author_grp_code /* 권한그룹 코드 */, ua.user_author_id /* 사용자·권한 매핑 ID(PK) */
+    </select>
+
+    <!--
+    .쿼리 Id : selectRoleGroup
+    .목적    : 권한그룹의 시스템·사용 상태 조회 (권한 사원 일괄 등록·회수 검증)
+    .사용처  : UserAuthorityService.updateRoleUsers
+    .Request : authorGrpId
+    .Response: CamelHashMap
+    -->
+    <select id="selectRoleGroup" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRoleGroup: 권한그룹 기본 정보 - 조건: authorGrpId */
+        SELECT sys_id /* 시스템 ID(PK) */
+             , use_yn /* 사용 여부(Y/N) */
+          FROM tb_author_grp /* [권한그룹 정보] */
+         WHERE author_grp_id /* 권한그룹 ID(PK) */ = #{authorGrpId}
+    </select>
+
+    <!-- 특정 시스템의 사용 중 권한그룹 + 대상 사용자 부여 여부 -->
+    <select id="selectSystemRoleGroups" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectSystemRoleGroups: 시스템 권한그룹 + 부여 여부 - 조건: sysId, userId */
+        SELECT g.author_grp_id                               /* 권한그룹 PK */
+             , g.author_grp_code                             /* 권한그룹 코드 */
+             , g.author_grp_nm                               /* 권한그룹명 */
+             , g.author_desc                                 /* 권한그룹 설명 */
+             , CASE WHEN ua.user_author_id IS NULL THEN 'N' ELSE 'Y' END AS granted_yn  /* 부여 여부 */
+             , ua.user_author_id                             /* 부여 시 매핑 PK */
+             , ua.valid_from                                 /* 부여 시 유효 시작일 */
+             , ua.valid_to                                   /* 부여 시 유효 종료일 */
+             , ua.updated_at                                 /* 부여 시 버전값 */
+          FROM tb_author_grp g                               /* [권한그룹] */
+          LEFT JOIN tb_user_author ua                        /* [대상 사용자 매핑] */
+            ON ua.author_grp_id /* 권한그룹 ID(PK) */ = g.author_grp_id /* 권한그룹 ID(PK) */
+           AND ua.sys_id /* 시스템 ID(PK) */ = g.sys_id /* 시스템 ID(PK) */
+           AND ua.user_id /* 사용자 ID(PK) */ = #{userId}
+         WHERE g.sys_id /* 시스템 ID(PK) */ = #{sysId}
+           AND g.use_yn = 'Y'                                /* 사용 중인 권한그룹만 부여 대상 */
+         ORDER BY g.author_grp_code /* 권한그룹 코드 */, g.author_grp_id /* 권한그룹 ID(PK) */
+    </select>
+
+    <!-- 매핑 1건 (존재 확인·이전 기간·소유 검증) -->
+    <select id="selectUserAuthority" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserAuthority: 매핑 단건 - 조건: userAuthorId */
+        SELECT user_author_id /* 사용자·권한 매핑 ID(PK) */
+             , user_id /* 사용자 ID(PK) */
+             , sys_id /* 시스템 ID(PK) */
+             , author_grp_id /* 권한그룹 ID(PK) */
+             , valid_from /* 유효 시작일 */
+             , valid_to /* 유효 종료일 */
+             , updated_at /* 최종 변경 일시 */
+          FROM tb_user_author /* [사용자별 권한 매핑] */
+         WHERE user_author_id /* 사용자·권한 매핑 ID(PK) */ = #{userAuthorId}
+    </select>
+
+    <!-- 동일 (사용자, 시스템, 권한그룹) 매핑 건수 (중복 부여 방지) -->
+    <select id="countDuplicateAuthority" resultType="int">
+        /* countDuplicateAuthority: 중복 부여 확인 - 조건: userId, sysId, authorGrpId */
+        SELECT COUNT(*)
+          FROM tb_user_author /* [사용자별 권한 매핑] */
+         WHERE user_id /* 사용자 ID(PK) */ = #{userId}
+           AND sys_id /* 시스템 ID(PK) */ = #{sysId}
+           AND author_grp_id /* 권한그룹 ID(PK) */ = #{authorGrpId}
+    </select>
+
+    <!-- 사용 중인 시스템 건수 (GRANT 대상 시스템 검증) -->
+    <select id="countActiveSystem" resultType="int">
+        /* countActiveSystem: 사용 중 시스템 확인 - 조건: sysId */
+        SELECT COUNT(*)
+          FROM tb_sys /* [시스템 정보] */
+         WHERE sys_id /* 시스템 ID(PK) */ = #{sysId}
+           AND use_yn /* 사용 여부(Y/N) */ = 'Y'
+    </select>
+
+    <!-- 해당 시스템에 속한 사용 중 권한그룹 건수 (GRANT 대상 권한그룹 검증) -->
+    <select id="countActiveRoleGroupInSystem" resultType="int">
+        /* countActiveRoleGroupInSystem: 시스템 내 사용 중 권한그룹 확인 - 조건: sysId, authorGrpId */
+        SELECT COUNT(*)
+          FROM tb_author_grp /* [권한그룹 정보] */
+         WHERE author_grp_id /* 권한그룹 ID(PK) */ = #{authorGrpId}
+           AND sys_id /* 시스템 ID(PK) */ = #{sysId}
+           AND use_yn /* 사용 여부(Y/N) */ = 'Y'
+    </select>
+
+    <!-- 사용 중인 사용자 건수 (대상 사용자 검증) -->
+    <select id="countActiveUser" resultType="int">
+        /* countActiveUser: 사용 중 사용자 확인 - 조건: userId */
+        SELECT COUNT(*)
+          FROM tb_user /* [사용자 정보] */
+         WHERE user_id /* 사용자 ID(PK) */ = #{userId}
+           AND use_yn /* 사용 여부(Y/N) */ = 'Y'
+    </select>
+
+    <!-- insertUserAuthority: 권한 부여 (user_author_id 자동 채번) -->
+    <insert id="insertUserAuthority" parameterType="com.ruda.wcp.module.access.userrole.model.UserAuthority"
+            useGeneratedKeys="true" keyProperty="userAuthorId" keyColumn="user_author_id">
+        /* insertUserAuthority: 권한 부여 */
+        INSERT INTO tb_user_author /* [사용자별 권한 매핑] */ (
+            user_id /* 사용자 ID(PK) */,
+            sys_id /* 시스템 ID(PK) */,
+            author_grp_id /* 권한그룹 ID(PK) */,
+            valid_from /* 유효 시작일 */,
+            valid_to /* 유효 종료일 */,
+            created_by /* 최초 생성자 ID */,
+            updated_by /* 최종 수정자 ID */
+        ) VALUES (
+            #{userId},                                         /* 사용자 ID */
+            #{sysId},                                          /* 시스템 ID */
+            #{authorGrpId},                                    /* 권한그룹 ID */
+            #{validFrom},                                      /* 권한 유효 시작일 */
+            #{validTo},                                        /* 권한 유효 종료일 */
+            #{createdBy},                                      /* 최초 부여자 ID */
+            #{updatedBy}
+        )
+    </insert>
+
+    <!-- updateUserAuthorityPeriod: 유효기간 변경 (낙관적 잠금) -->
+    <update id="updateUserAuthorityPeriod">
+        /* updateUserAuthorityPeriod: 유효기간 변경 - 조건: userAuthorId, version */
+        UPDATE tb_user_author /* [사용자별 권한 매핑] */
+           SET valid_from /* 유효 시작일 */ = #{validFrom},
+               valid_to /* 유효 종료일 */ = #{validTo},
+               updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3),
+               updated_by /* 최종 수정자 ID */ = #{updatedBy}
+         WHERE user_author_id /* 사용자·권한 매핑 ID(PK) */ = #{userAuthorId}
+           AND updated_at = #{version}                       /* 낙관적 잠금 */
+    </update>
+
+    <!-- deleteUserAuthority: 권한 회수(삭제) (낙관적 잠금) -->
+    <delete id="deleteUserAuthority">
+        /* deleteUserAuthority: 권한 회수 - 조건: userAuthorId, version */
+        DELETE FROM tb_user_author /* [사용자별 권한 매핑] */
+         WHERE user_author_id /* 사용자·권한 매핑 ID(PK) */ = #{userAuthorId}
+           AND updated_at = #{version}                       /* 낙관적 잠금 */
+    </delete>
+
+    <!-- selectMaxVersion: 저장 후 사용자 권한의 최신 버전 -->
+    <select id="selectMaxVersion" resultType="java.time.LocalDateTime">
+        /* selectMaxVersion: 사용자 권한 최신 버전 - 조건: userId */
+        SELECT MAX(updated_at /* 최종 변경 일시 */)
+          FROM tb_user_author /* [사용자별 권한 매핑] */
+         WHERE user_id /* 사용자 ID(PK) */ = #{userId}
+    </select>
+
+    <!-- insertHistories: 변경 이력 일괄 저장 (변경 1건당 1행) -->
+    <insert id="insertHistories">
+        /* insertHistories: 권한 변경 이력 저장 */
+        INSERT INTO tb_user_author_his /* [사용자 권한 변경 이력] */ (
+            user_id /* 사용자 ID(PK) */,
+            sys_id /* 시스템 ID(PK) */,
+            author_grp_id /* 권한그룹 ID(PK) */,
+            user_author_id /* 사용자·권한 매핑 ID(PK) */,
+            action_code /* 변경 유형(CREATE/UPDATE/DELETE/USE/ORDER/DRAFT) */,
+            valid_from /* 유효 시작일 */,
+            valid_to /* 유효 종료일 */,
+            prev_valid_from /* 변경 전 유효 시작일(기간변경·회수 시) */,
+            prev_valid_to /* 변경 전 유효 종료일(기간변경·회수 시) */,
+            change_reason /* 변경 사유 */,
+            created_by /* 최초 생성자 ID */
+        ) VALUES
+        <foreach collection="histories" item="h" separator=",">
+            (
+                #{h.userId},
+                #{h.sysId},
+                #{h.authorGrpId},
+                #{h.userAuthorId},
+                #{h.actionCode},
+                #{h.validFrom},
+                #{h.validTo},
+                #{h.prevValidFrom},
+                #{h.prevValidTo},
+                #{h.changeReason},
+                #{h.createdBy}
+            )
+        </foreach>
+    </insert>
+
+    <!-- selectAuthoritiesByIds: 복사 원본 사용자의 선택 권한 행 (원본 소유 확인 포함) -->
+    <select id="selectAuthoritiesByIds" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectAuthoritiesByIds: 복사 원본 권한 - 조건: sourceUserId, authorityIds */
+        SELECT user_author_id /* 사용자·권한 매핑 ID(PK) */
+             , sys_id /* 시스템 ID(PK) */
+             , author_grp_id /* 권한그룹 ID(PK) */
+             , valid_from /* 유효 시작일 */
+             , valid_to /* 유효 종료일 */
+          FROM tb_user_author /* [사용자별 권한 매핑] */
+         WHERE user_id /* 사용자 ID(PK) */ = #{sourceUserId}
+           AND user_author_id /* 사용자·권한 매핑 ID(PK) */ IN
+        <foreach collection="authorityIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <!-- 변경 이력 공통 검색 조건 (기간: 처리 일시 created_at 의 날짜 기준) -->
+    <sql id="historyWhere">
+        WHERE h.user_id /* 사용자 ID(PK) */ = #{userId}
+        <if test="cond.fromDate != null">
+           AND CAST(h.created_at /* 최초 생성 일시 */ AS DATE) &gt;= #{cond.fromDate}
+        </if>
+        <if test="cond.toDate != null">
+           AND CAST(h.created_at /* 최초 생성 일시 */ AS DATE) &lt;= #{cond.toDate}
+        </if>
+    </sql>
+
+    <!-- selectHistory: 변경 이력 목록 (시스템명·권한그룹명 결합, 최신순) -->
+    <select id="selectHistory" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectHistory: 권한 변경 이력 - 조건: userId, fromDate, toDate */
+        SELECT h.user_author_his_id                          /* 이력 PK */
+             , h.sys_id                                      /* 시스템 PK */
+             , s.sys_nm                                      /* 시스템명 */
+             , h.author_grp_id                               /* 권한그룹 PK */
+             , g.author_grp_nm                               /* 권한그룹명 */
+             , h.action_code                                 /* 변경 유형 */
+             , h.valid_from                                  /* 변경 후 시작일 */
+             , h.valid_to                                    /* 변경 후 종료일 */
+             , h.prev_valid_from                             /* 변경 전 시작일 */
+             , h.prev_valid_to                               /* 변경 전 종료일 */
+             , h.change_reason                               /* 변경 사유 */
+             , h.created_at                                  /* 처리 일시 */
+             , h.created_by                                  /* 처리자 */
+          FROM tb_user_author_his h                          /* [권한 변경 이력] */
+          LEFT JOIN tb_sys s        ON s.sys_id = h.sys_id   /* [시스템] (삭제돼도 이력 유지) */
+          LEFT JOIN tb_author_grp g ON g.author_grp_id = h.author_grp_id  /* [권한그룹] */
+        <include refid="historyWhere"/>
+         ORDER BY h.created_at /* 최초 생성 일시 */ DESC, h.user_author_his_id /* 사용자 권한 변경 이력 ID(PK) */ DESC
+         LIMIT #{cond.size} OFFSET #{cond.offset}
+    </select>
+
+    <select id="countHistory" resultType="long">
+        /* countHistory: 권한 변경 이력 건수 - 조건: userId, fromDate, toDate */
+        SELECT COUNT(*)
+          FROM tb_user_author_his /* [사용자 권한 변경 이력] */ h
+        <include refid="historyWhere"/>
+    </select>
+
+    <!-- selectAuthorityExportList: 엑셀 다운로드용 사용자 권한 평면 목록 -->
+    <select id="selectAuthorityExportList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectAuthorityExportList: 사용자 권한 엑셀 목록 - 조건: userIds 또는 deptId/keyword/statusCode */
+        SELECT u.login_id                                    /* 로그인 ID */
+             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm /* 사용자명 */
+             , d.dept_nm                                     /* 부서명 */
+             , s.sys_code                                    /* 시스템 코드 */
+             , s.sys_nm                                      /* 시스템명 */
+             , g.author_grp_code                             /* 권한그룹 코드 */
+             , g.author_grp_nm                               /* 권한그룹명 */
+             , ua.valid_from                                 /* 유효 시작일 */
+             , ua.valid_to                                   /* 유효 종료일 */
+          FROM tb_user_author ua                             /* [사용자 권한 매핑] */
+          JOIN tb_user u       ON u.user_id = ua.user_id     /* [사용자] */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+          LEFT JOIN tb_dept d  ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)  /* [부서] */
+          JOIN tb_sys s        ON s.sys_id = ua.sys_id       /* [시스템] */
+          JOIN tb_author_grp g ON g.author_grp_id = ua.author_grp_id  /* [권한그룹] */
+        <where>
+            <choose>
+                <when test="userIds != null and !userIds.isEmpty()">
+                AND ua.user_id /* 사용자 ID(PK) */ IN
+                <foreach collection="userIds" item="id" open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+                </when>
+                <otherwise>
+                    <if test="deptId != null">
+                AND COALESCE(ue.dept_id, u.dept_id) /* 부서 ID(PK) */ = #{deptId}
+                    </if>
+                    <if test="keyword != null and keyword != ''">
+                AND (u.login_id /* 로그인 계정 ID */ LIKE CONCAT('%', #{keyword}, '%') OR COALESCE(ue.employee_nm, u.user_nm) /* 사용자 성명 */ LIKE CONCAT('%', #{keyword}, '%'))
+                    </if>
+                    <if test="statusCode != null and statusCode != ''">
+                AND u.status_code /* 계정 상태 코드 */ = #{statusCode}
+                    </if>
+                </otherwise>
+            </choose>
+        </where>
+         ORDER BY u.login_id /* 로그인 계정 ID */, s.sys_code /* 시스템 코드 */, g.author_grp_code /* 권한그룹 코드 */
+    </select>
+
+</mapper>

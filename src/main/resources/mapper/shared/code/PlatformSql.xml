@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/shared/code/PlatformSql.xml
+    프로그램 목적: 여러 Mapper XML 이 함께 쓰는 플랫폼 기준값 SQL 조각 (SELECT 문 없음, include 전용)
+    연결 Java   : com.ruda.wcp.shared.code.PlatformCodes (상수 원본)
+    사용 방법   : <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    책임        : 플랫폼 기준값 SQL 조각 단일 원본 (시스템 PK 서브쿼리, 최고관리자 코드 바인딩)
+    허용 의존   : shared.code.PlatformCodes (bind), tb_sys
+    변경 영향   : AdminAccessMapper·RoleMapper·CommonCodeMapper·UserMapper·LogMapper 의 include 사용처 전체
+    ============================================================================
+    [작성 규칙]
+    - 상수는 bind 로 Java 상수를 읽어 #{} 로 바인딩 (${} 문자열 치환 금지)
+    - 같은 조각을 각 XML 에 복사하지 말고 여기서만 수정한다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.shared.code.PlatformSql">
+
+    <!-- wcpSysId: 이 플랫폼(WCP) 시스템 PK 스칼라 서브쿼리 (INSERT 값·WHERE 조건에 사용) -->
+    <sql id="wcpSysId">
+        <bind name="platformSysCode" value="@com.ruda.wcp.shared.code.PlatformCodes@SYS_CODE"/>
+        (SELECT sys_id /* 시스템 ID(PK) */ FROM tb_sys /* [시스템 정보] */ WHERE sys_code /* 시스템 코드 */ = #{platformSysCode})
+    </sql>
+
+    <!-- userProfileJoin: 사용자(별칭 u) 에 연결된 직원(별칭 ue) 조인. 직원 연결 사용자의 이름·부서·직급·직책·이메일·연락처는 직원 값(ue)을,
+         직원이 아닌 사용자(employee_id 가 NULL)는 tb_user 자체 값(u)을 쓰므로 조회는 COALESCE(ue.xxx, u.xxx) 로 읽는다 -->
+    <sql id="userProfileJoin">
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id   /* [직원] 연결된 직원 정보 */
+    </sql>
+
+    <!-- userCodeNameColumns / userCodeNameJoins: tb_user(별칭 u, 직원 별칭 ue) 의 직급·직책 코드를 공통코드(POSI_CODE, DUTY_CODE) 한글명으로 바꾼다.
+         사용자 화면에는 코드가 아니라 이름을 보여 주기 위한 조각이며, 미등록 코드는 코드값 그대로 반환한다. 사용 별칭: u, pc, dc -->
+    <sql id="userCodeNameColumns">
+        COALESCE(pc.code_nm, ue.position_code, u.position_code) AS position_nm  /* 직급명 */
+      , COALESCE(dc.code_nm, ue.duty_code, u.duty_code) AS duty_nm          /* 직책명 */
+    </sql>
+
+    <sql id="userCodeNameJoins">
+          LEFT JOIN (SELECT c.code_val, c.code_nm
+                       FROM tb_cmmn_code c
+                       JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
+                      WHERE g.code_grp_code = 'POSI_CODE'
+                        AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>) pc
+            ON pc.code_val = COALESCE(ue.position_code, u.position_code)
+          LEFT JOIN (SELECT c.code_val, c.code_nm
+                       FROM tb_cmmn_code c
+                       JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
+                      WHERE g.code_grp_code = 'DUTY_CODE'
+                        AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>) dc
+            ON dc.code_val = COALESCE(ue.duty_code, u.duty_code)
+    </sql>
+
+    <!-- adminAuthorGrpCode: 최고관리자 권한그룹 코드 바인딩 값 (SYS_ADMIN) -->
+    <sql id="adminAuthorGrpCode">
+        <bind name="platformAdminCode" value="@com.ruda.wcp.shared.code.PlatformCodes@ADMIN_AUTHOR_GRP_CODE"/>
+        #{platformAdminCode}
+    </sql>
+
+</mapper>

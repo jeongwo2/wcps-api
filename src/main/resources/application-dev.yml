@@ -1,0 +1,82 @@
+# =====================================================================
+# 파일명      : application-dev.yml
+# 프로그램 목적: 개발 서버 실행 설정 (MariaDB)
+# 적용 환경   : profile = dev  (WcpApplication 직접 실행 시 기본값)
+# ---------------------------------------------------------------------
+# [실행 방법]
+#   - run-dev.cmd  (SPRING_PROFILES_ACTIVE=dev + .env.dev 를 읽어 실행)
+#   - IDE 에서 SPRING_PROFILES_ACTIVE=dev 지정 (실행 설정의 Environment variables 에 .env.dev 파일 지정 가능)
+#   - 이 파일만으로도 동작한다 (아래 기본값 = 개발 DB wcps / 계정 wcps_api)
+#
+# [접속 정보 덮어쓰기] 앞쪽이 우선
+#   1) 환경변수   : WCP_DB_URL / WCP_DB_USERNAME / WCP_DB_PASSWORD
+#   2) .env.dev   : wcps-api/.env.dev (git 제외, 양식은 .env.dev.example)
+#   3) 이 파일의 기본값
+#
+# [보안 주의]
+#   - 비밀번호 기본값은 "개발 서버 전용 계정"이라는 전제로 둔 것이다 (소유자 요청). 이 파일은 git 에 올라간다.
+#   - 운영(prod)에는 기본값이 없다 (application-prod.yml 은 환경변수만 사용).
+#   - 비밀번호를 바꿨거나 외부에 공유될 저장소라면 기본값을 지우고 .env.dev 또는 ENC(...) 암호문으로 옮긴다.
+#       예) password: ${WCP_DB_PASSWORD:ENC(암호문)}   (복호화 키: 환경변수 JASYPT_ENCRYPTOR_PASSWORD)
+#
+# [스키마 변경] database/migration · database/seed/CHANGEDDL_*.sql 스크립트로 별도 수행한다 (기동 시 자동 초기화 없음)
+# ---------------------------------------------------------------------
+# 변경이력
+#   2026.11.11  WCPS  최초작성
+#   2026.11.15  WCPS  기본 접속 정보(wcps) 지정, .env.dev 연계, LiveReload 끄기
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# 1. 추가 설정 파일 / 데이터소스 (MariaDB)
+# ---------------------------------------------------------------------
+spring:
+  config:
+    # .env.dev 가 없어도 기동한다 (optional). [.properties] 는 확장자 없는 파일을 properties 형식으로 읽으라는 표기
+    import: optional:file:./.env.dev[.properties]
+  datasource:
+    url: ${WCP_DB_URL:jdbc:mariadb://localhost:3306/wcps}   # 개발 DB 주소 (DB 이름: wcps)
+    username: ${WCP_DB_USERNAME:wcps_api}                   # 애플리케이션 계정
+    password: ${WCP_DB_PASSWORD:wcps_0910}                  # [보안 주의] 위 설명 참고
+    driver-class-name: org.mariadb.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10                   # 커넥션 풀 최대 크기 (개발 서버 기준)
+
+  # -------------------------------------------------------------------
+  # 2. DB 초기화
+  # -------------------------------------------------------------------
+  sql:
+    init:
+      mode: never                             # 자동 초기화 안 함 (스키마·데이터는 database/ 스크립트로 수동 반영)
+
+  # -------------------------------------------------------------------
+  # 3. 개발 도구 (devtools)
+  # -------------------------------------------------------------------
+  devtools:
+    # LiveReload 는 개발 서버에서 필요 없다.
+    # 자동 재시작은 WcpApplication.main 에서 dev·prod 일 때 끈다 (재시작기는 설정 파일을 읽기 전에 초기화되어 yml 로는 끌 수 없다)
+    livereload:
+      enabled: false
+
+# ---------------------------------------------------------------------
+# 4. API 문서 (Swagger UI) - 개발 서버는 기본 ON, 환경변수 WCP_API_DOCS_ENABLED 로 끌 수 있다
+# ---------------------------------------------------------------------
+springdoc:
+  api-docs:
+    enabled: ${WCP_API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${WCP_API_DOCS_ENABLED:true}
+
+# ---------------------------------------------------------------------
+# 5. 로그 레벨 (출력 대상: 콘솔 + JSON 파일, logback-spring.xml 참고)
+# ---------------------------------------------------------------------
+logging:
+  level:
+    com.ruda.wcp: DEBUG                       # 업무 로그 + SQL 로그 출력
+
+# ---------------------------------------------------------------------
+# 개발자 포털(DVP) 명세 조회(DB·API 명세). 운영(prod)에서는 켜지 않는다 - 기본값 false
+# ---------------------------------------------------------------------
+wcp:
+  devportal:
+    catalog:
+      enabled: ${WCP_DEVPORTAL_CATALOG_ENABLED:true}

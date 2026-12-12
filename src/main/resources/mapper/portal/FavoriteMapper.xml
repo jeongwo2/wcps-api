@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/portal/FavoriteMapper.xml
+    프로그램 목적: 사용자 즐겨찾기 메뉴(tb_user_favorite) 조회·교체 SQL
+    연결 Java   : com.ruda.wcp.module.portal.mapper.FavoriteMapper
+    ============================================================================
+    [작성 규칙] 파라미터는 #{} 바인딩만 사용 (${} 금지). 본인 데이터는 user_id 조건으로 제한한다.
+    SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.portal.mapper.FavoriteMapper">
+
+    <!--
+    .쿼리 Id : selectFavorites
+    .목적    : 내 즐겨찾기 메뉴 목록 (사용 중인 메뉴만, 저장 순서대로)
+    .사용처  : FavoriteService.list, PortalHomeService.getHome
+    -->
+    <select id="selectFavorites" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectFavorites: 내 즐겨찾기 - 조건: userId */
+        SELECT m.menu_id, m.menu_code, m.menu_nm, m.menu_url
+          FROM tb_user_favorite f   /* [즐겨찾기] */
+          JOIN tb_menu m ON m.menu_id = f.menu_id   /* [메뉴] */
+         WHERE f.user_id = #{userId} AND m.use_yn = 'Y'
+         ORDER BY f.sort_ordr, f.favorite_id
+    </select>
+
+    <select id="countAvailableMenus" resultType="java.lang.Integer">
+        /* countAvailableMenus: 등록 가능한 메뉴 개수 - 조건: menuIds */
+        SELECT COUNT(*)
+          FROM tb_menu m   /* [메뉴] */
+         WHERE m.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND m.use_yn = 'Y' AND m.menu_url IS NOT NULL
+           AND m.menu_id IN <foreach collection="menuIds" item="menuId" open="(" separator="," close=")">#{menuId}</foreach>
+    </select>
+
+    <delete id="deleteAll">
+        /* deleteAll: 내 즐겨찾기 전체 삭제 - 조건: userId */
+        DELETE FROM tb_user_favorite WHERE user_id = #{userId}   /* [즐겨찾기] */
+    </delete>
+
+    <insert id="insert">
+        /* insert: 즐겨찾기 등록 - 값: userId, menuId, sortOrdr */
+        INSERT INTO tb_user_favorite (user_id, menu_id, sort_ordr, created_by, updated_by)   /* [즐겨찾기] */
+        VALUES (#{userId}, #{menuId}, #{sortOrdr}, #{loginId}, #{loginId})
+    </insert>
+
+</mapper>

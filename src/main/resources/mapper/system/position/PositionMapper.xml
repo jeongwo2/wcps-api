@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- PositionMapper: 공통코드가 코드·명칭·사용여부의 단일 원본, 인사 속성만 부가정보에 저장. -->
+<mapper namespace="com.ruda.wcp.module.system.position.mapper.PositionMapper">
+    <sql id="typeExpression">
+        CASE g.code_grp_code /* 코드그룹 코드 */ WHEN 'POSI_CODE' THEN 'GRADE' WHEN 'DUTY_CODE' THEN 'POSITION'
+            WHEN 'JOB_CODE' THEN 'JOB' WHEN 'JOB_GRP_CODE' THEN 'JOB_GROUP' END
+    </sql>
+    <sql id="columns">
+        c.cmmn_code_id AS position_id /* 기준 ID */
+      , c.code_grp_id /* 공통코드 그룹 */
+      , <include refid="typeExpression"/> AS std_type_code /* 기준 구분 */
+      , c.code_val AS pos_code /* 코드 */
+      , c.code_nm AS pos_nm /* 명칭 */
+      , c.sort_ordr /* 정렬 순서 */
+      , c.use_yn /* 사용 여부 */
+      , m.code_eng_nm AS pos_nm_en /* 영문명 */
+      , m.parent_code_id AS parent_pos_id /* 상위 기준 */
+      , pc.code_nm AS parent_pos_nm /* 상위 명칭 */
+      , m.valid_from, m.valid_to /* 적용 기간 */
+      , m.apply_status_code, m.remark, m.updated_reason /* 인사 전용 정보 */
+      , COALESCE(m.version, 0) AS version /* 미연결 공통코드는 0부터 연결 */
+      , c.created_at, c.created_by, c.updated_at, c.updated_by /* 감사 정보 */
+    </sql>
+    <sql id="tables">
+        FROM tb_cmmn_code /* [공통코드 상세] */ c
+        JOIN tb_cmmn_code_grp /* [공통코드 그룹] */ g ON g.code_grp_id /* 공통코드 그룹 ID(PK) */ = c.code_grp_id /* 공통코드 그룹 ID(PK) */
+        LEFT JOIN tb_uom_position_standard /* [직급·직책·직무·직군 기준 부가정보] */ m ON m.cmmn_code_id /* 공통코드 상세 ID(PK) */ = c.cmmn_code_id /* 공통코드 상세 ID(PK) */
+        LEFT JOIN tb_cmmn_code /* [공통코드 상세] */ pc ON pc.cmmn_code_id /* 공통코드 상세 ID(PK) */ = m.parent_code_id /* 상위 기준 공통코드 ID */
+    </sql>
+    <sql id="scope">
+        g.sys_id /* 시스템 ID(PK) */ = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+        AND g.code_grp_code /* 코드그룹 코드 */ IN ('POSI_CODE', 'DUTY_CODE', 'JOB_CODE', 'JOB_GRP_CODE')
+    </sql>
+    <sql id="searchWhere">
+        WHERE <include refid="scope"/>
+        <if test="stdType != null">AND g.code_grp_code /* 코드그룹 코드 */ = #{stdType.groupCode}</if>
+        <if test="code != null and code != ''">AND c.code_val /* 상세코드 값 */ LIKE CONCAT('%', #{code}, '%')</if>
+        <if test="name != null and name != ''">AND c.code_nm /* 상세코드명 */ LIKE CONCAT('%', #{name}, '%')</if>
+        <if test="useYn != null and useYn != ''">AND c.use_yn /* 사용 여부(Y/N) */ = #{useYn}</if>
+        <if test="systemCode != null and systemCode != ''">
+            AND EXISTS (SELECT 1 FROM tb_uom_position_standard_sys /* [직급·직책 기준 적용 시스템 매핑] */ ms JOIN tb_sys /* [시스템 정보] */ s ON s.sys_id /* 시스템 ID(PK) */ = ms.sys_id /* 시스템 ID(PK) */
+                WHERE ms.cmmn_code_id /* 공통코드 상세 ID(PK) */ = c.cmmn_code_id /* 공통코드 상세 ID(PK) */ AND s.sys_code /* 시스템 코드 */ = #{systemCode})
+        </if>
+        <if test="applyStatus != null and applyStatus.name() == 'DRAFT'">AND m.apply_status_code /* 적용 상태(DRAFT/PLANNED/ACTIVE/ENDED) */ = 'DRAFT'</if>
+        <if test="applyStatus != null and applyStatus.name() != 'DRAFT'">
+            AND COALESCE(m.apply_status_code /* 적용 상태(DRAFT/PLANNED/ACTIVE/ENDED) */, 'ACTIVE') != 'DRAFT'
+            <choose>
+                <when test="applyStatus.name() == 'UPCOMING'">AND m.valid_from /* 유효 시작일 */ &gt; #{baseDate}</when>
+                <when test="applyStatus.name() == 'EXPIRED'">AND m.valid_to /* 유효 종료일 */ &lt; #{baseDate}</when>
+                <otherwise>
+                    AND (m.valid_from /* 유효 시작일 */ IS NULL OR m.valid_from /* 유효 시작일 */ &lt;= #{baseDate})
+                    AND (m.valid_to /* 유효 종료일 */ IS NULL OR m.valid_to /* 유효 종료일 */ &gt;= #{baseDate})
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+    <sql id="orderBy">
+        ORDER BY
+        <choose>
+            <when test="sort.name() == 'POS_CODE'">c.code_val /* 상세코드 값 */, c.cmmn_code_id /* 공통코드 상세 ID(PK) */</when>
+            <when test="sort.name() == 'POS_NM'">c.code_nm /* 상세코드명 */, c.cmmn_code_id /* 공통코드 상세 ID(PK) */</when>
+            <when test="sort.name() == 'UPDATED_AT'">c.updated_at /* 최종 변경 일시 */ DESC, c.cmmn_code_id /* 공통코드 상세 ID(PK) */ DESC</when>
+            <otherwise>g.code_grp_code /* 코드그룹 코드 */, c.sort_ordr /* 정렬 순서 */, c.code_val /* 상세코드 값 */, c.cmmn_code_id /* 공통코드 상세 ID(PK) */</otherwise>
+        </choose>
+    </sql>
+    <!-- .쿼리 Id: selectPositionPage .목적: 기준 목록 .사용처: searchPositions .기능: 검색·페이징 .Request: 검색 DTO .Response: CamelHashMap 목록 -->
+    <select id="selectPositionPage" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPositionPage: 인사 기준 목록 - 조건: 검색조건 */
+        SELECT <include refid="columns"/> <include refid="tables"/>
+        <include refid="searchWhere"/> <include refid="orderBy"/> LIMIT #{size} OFFSET #{offset}
+    </select>
+    <!-- .쿼리 Id: countPositionPage .목적: 전체 건수 .사용처: searchPositions .기능: 동일 검색 .Request: 검색 DTO .Response: long -->
+    <select id="countPositionPage" resultType="long">
+        /* countPositionPage: 목록 건수 - 조건: 검색조건 */
+        SELECT COUNT(*) <include refid="tables"/> <include refid="searchWhere"/>
+    </select>
+    <!-- .쿼리 Id: selectPositionExportList .목적: 엑셀 .사용처: exportPositions .기능: 전체 검색결과 .Request: 검색 DTO .Response: 목록 -->
+    <select id="selectPositionExportList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPositionExportList: 엑셀 목록 - 조건: 검색조건 */
+        SELECT <include refid="columns"/> <include refid="tables"/>
+        <include refid="searchWhere"/> <include refid="orderBy"/>
+    </select>
+    <!-- .쿼리 Id: selectPosition .목적: 단건 .사용처: findPosition .기능: 범위 검증 .Request: ID .Response: CamelHashMap -->
+    <select id="selectPosition" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPosition: 인사 기준 상세 - 조건: positionId */
+        SELECT <include refid="columns"/> <include refid="tables"/>
+        WHERE <include refid="scope"/> AND c.cmmn_code_id /* 공통코드 상세 ID(PK) */ = #{positionId}
+    </select>
+    <!-- .쿼리 Id: lockGroup .목적: 동시 변경 직렬화 .사용처: 변경 서비스 .기능: 그룹 행 잠금 .Request: 그룹코드 .Response: ID -->
+    <select id="lockGroup" resultType="long">
+        /* lockGroup: 중복·계층 동시 변경 방지 - 조건: groupCode */
+        SELECT code_grp_id /* 공통코드 그룹 ID(PK) */ FROM tb_cmmn_code_grp /* [공통코드 그룹] */
+        WHERE sys_id /* 시스템 ID(PK) */ = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+          AND code_grp_code /* 코드그룹 코드 */ = #{groupCode} FOR UPDATE
+    </select>
+    <!-- .쿼리 Id: countDuplicate .목적: 중복 .사용처: 저장 .기능: 그룹 내 코드 또는 명칭 .Request: 코드·명칭 .Response: int -->
+    <select id="countDuplicate" resultType="int">
+        /* countDuplicate: 기준 중복 - 조건: groupId, code, name, excludeId */
+        SELECT COUNT(*) FROM tb_cmmn_code /* [공통코드 상세] */ WHERE code_grp_id /* 공통코드 그룹 ID(PK) */ = #{groupId}
+        AND (code_val /* 상세코드 값 */ = #{code} OR code_nm /* 상세코드명 */ = #{name})
+        <if test="excludeId != null">AND cmmn_code_id /* 공통코드 상세 ID(PK) */ != #{excludeId}</if>
+    </select>
+    <!-- .쿼리 Id: countChildren .목적: 삭제 보호 .사용처: 삭제 .기능: 하위 참조 .Request: ID .Response: int -->
+    <select id="countChildren" resultType="int">
+        /* countChildren: 하위 기준 참조 - 조건: positionId */
+        SELECT COUNT(*) FROM tb_uom_position_standard /* [직급·직책·직무·직군 기준 부가정보] */ WHERE parent_code_id /* 상위 기준 공통코드 ID */ = #{positionId}
+    </select>
+    <!-- .쿼리 Id: countUserReferences .목적: 사용자 연결 보호 .사용처: 수정·삭제 .기능: 기존 사용자 코드 확인 .Request: 구분·코드 .Response: int -->
+    <select id="countUserReferences" resultType="int">
+        /* countUserReferences: 사용자 참조 - 조건: type, code */
+        SELECT (SELECT COUNT(*) FROM tb_user /* [사용자 정보] 직원 아닌 사용자 */
+        <choose>
+            <when test="type == 'GRADE'">WHERE position_code /* 직급 코드 */ = #{code}</when>
+            <when test="type == 'POSITION'">WHERE duty_code /* 직책 코드 */ = #{code}</when>
+            <otherwise>WHERE 1 = 0</otherwise>
+        </choose>)
+             + (SELECT COUNT(*) FROM tb_employee /* [직원] */
+        <choose>
+            <when test="type == 'GRADE'">WHERE position_code = #{code}</when>
+            <when test="type == 'POSITION'">WHERE duty_code = #{code}</when>
+            <otherwise>WHERE 1 = 0</otherwise>
+        </choose>)
+    </select>
+    <!-- .쿼리 Id: selectSystems .목적: 시스템 선택 .사용처: 조회·저장 .기능: 등록된 시스템 .Request: 없음 .Response: 목록 -->
+    <select id="selectSystems" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectSystems: 적용 시스템 - 조건: 없음 */
+        SELECT sys_code /* 시스템 코드 */, sys_nm /* 시스템명 */, use_yn /* 사용 여부(Y/N) */ FROM tb_sys /* [시스템 정보] */ ORDER BY sys_code /* 시스템 코드 */
+    </select>
+    <!-- .쿼리 Id: selectMappings .목적: 시스템 일괄 조회 .사용처: 응답 변환 .기능: N+1 방지 .Request: ID 목록 .Response: 목록 -->
+    <select id="selectMappings" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMappings: 적용 시스템 매핑 - 조건: ids */
+        SELECT ms.cmmn_code_id /* 공통코드 상세 ID(PK) */, s.sys_code /* 시스템 코드 */ FROM tb_uom_position_standard_sys /* [직급·직책 기준 적용 시스템 매핑] */ ms
+        JOIN tb_sys /* [시스템 정보] */ s ON s.sys_id /* 시스템 ID(PK) */ = ms.sys_id /* 시스템 ID(PK) */ WHERE ms.cmmn_code_id /* 공통코드 상세 ID(PK) */ IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY s.sys_code /* 시스템 코드 */
+    </select>
+    <!-- .쿼리 Id: insertPosition .목적: 공통코드 등록 .사용처: 등록 .기능: ID 자동 발급 .Request: 모델 .Response: int -->
+    <insert id="insertPosition" useGeneratedKeys="true" keyProperty="positionId" keyColumn="cmmn_code_id">
+        /* insertPosition: 공통코드 등록 - 조건: 모델 */
+        INSERT INTO tb_cmmn_code /* [공통코드 상세] */ (code_grp_id /* 공통코드 그룹 ID(PK) */, code_val /* 상세코드 값 */, code_nm /* 상세코드명 */, sort_ordr /* 정렬 순서 */, use_yn /* 사용 여부(Y/N) */, created_by /* 최초 생성자 ID */, updated_by /* 최종 수정자 ID */)
+        VALUES (#{codeGrpId}, #{posCode}, #{posNm}, #{sortOrdr}, #{useYn}, #{createdBy}, #{updatedBy})
+    </insert>
+    <!-- .쿼리 Id: updatePosition .목적: 공통코드 수정 .사용처: 변경 .기능: 단일 원본 갱신 .Request: 모델 .Response: int -->
+    <update id="updatePosition">
+        /* updatePosition: 공통코드 수정 - 조건: positionId */
+        UPDATE tb_cmmn_code /* [공통코드 상세] */ SET code_val /* 상세코드 값 */ = #{posCode}, code_nm /* 상세코드명 */ = #{posNm}, sort_ordr /* 정렬 순서 */ = #{sortOrdr},
+            use_yn /* 사용 여부(Y/N) */ = #{useYn}, updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3), updated_by /* 최종 수정자 ID */ = #{updatedBy}
+        WHERE cmmn_code_id /* 공통코드 상세 ID(PK) */ = #{positionId}
+    </update>
+    <sql id="metadataValues">
+        #{posNmEn}                                           /* 영문명 */
+      , #{parentPosId}                                       /* 상위 기준 공통코드 ID */
+      , #{validFrom}                                           /* 적용 시작일 */
+      , #{validTo},                                            /* 적용 종료일 */
+        <choose><when test="draft">'DRAFT'</when><otherwise>'ACTIVE'</otherwise></choose>,
+        #{remark}                                              /* 비고 */
+      , #{changeReason}                                        /* 변경 사유 */
+      , #{createdBy}                                           /* 최초 생성자 ID */
+      , #{updatedBy}                                           /* 최종 수정자 ID */
+    </sql>
+    <!-- .쿼리 Id: insertMetadata .목적: 인사 속성 연결 .사용처: 저장 .기능: 초기 버전 1 .Request: 모델 .Response: int -->
+    <insert id="insertMetadata">
+        /* insertMetadata: 부가정보 연결 - 조건: positionId */
+        INSERT INTO tb_uom_position_standard /* [직급·직책·직무·직군 기준 부가정보] */ (cmmn_code_id /* 공통코드 상세 ID(PK) */, code_eng_nm /* 영문명 */, parent_code_id /* 상위 기준 공통코드 ID */, valid_from /* 유효 시작일 */, valid_to /* 유효 종료일 */,
+            apply_status_code /* 적용 상태(DRAFT/PLANNED/ACTIVE/ENDED) */, remark /* 비고 */, updated_reason /* 최종 변경 사유 */, created_by /* 최초 생성자 ID */, updated_by /* 최종 수정자 ID */)
+        VALUES (#{positionId}, <include refid="metadataValues"/>)
+    </insert>
+    <!-- .쿼리 Id: updateMetadata .목적: 버전 검사 .사용처: 변경 .기능: 낙관적 잠금 .Request: 모델·버전 .Response: int -->
+    <update id="updateMetadata">
+        /* updateMetadata: 부가정보 변경 - 조건: positionId, version */
+        UPDATE tb_uom_position_standard /* [직급·직책·직무·직군 기준 부가정보] */ SET code_eng_nm /* 영문명 */ = #{p.posNmEn}, parent_code_id /* 상위 기준 공통코드 ID */ = #{p.parentPosId},
+            valid_from /* 유효 시작일 */ = #{p.validFrom}, valid_to /* 유효 종료일 */ = #{p.validTo},
+            apply_status_code /* 적용 상태(DRAFT/PLANNED/ACTIVE/ENDED) */ = <choose><when test="p.draft">'DRAFT'</when><otherwise>'ACTIVE'</otherwise></choose>,
+            remark /* 비고 */ = #{p.remark}, updated_reason /* 최종 변경 사유 */ = #{p.changeReason}, version /* 동시 수정 확인 버전 */ = version /* 동시 수정 확인 버전 */ + 1,
+            updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3), updated_by /* 최종 수정자 ID */ = #{p.updatedBy}
+        WHERE cmmn_code_id /* 공통코드 상세 ID(PK) */ = #{p.positionId} AND version /* 동시 수정 확인 버전 */ = #{version}
+    </update>
+    <!-- .쿼리 Id: deletePosition .목적: 코드 삭제 .사용처: 삭제 .기능: 부가정보 매핑 CASCADE .Request: ID .Response: int -->
+    <delete id="deletePosition">
+        /* deletePosition: 기준 삭제 - 조건: positionId */
+        DELETE FROM tb_cmmn_code /* [공통코드 상세] */ WHERE cmmn_code_id /* 공통코드 상세 ID(PK) */ = #{positionId}
+    </delete>
+    <!-- .쿼리 Id: deleteMappings .목적: 매핑 교체 .사용처: 저장 .기능: 기존 매핑 제거 .Request: ID .Response: int -->
+    <delete id="deleteMappings">
+        /* deleteMappings: 시스템 매핑 교체 - 조건: id */
+        DELETE FROM tb_uom_position_standard_sys /* [직급·직책 기준 적용 시스템 매핑] */ WHERE cmmn_code_id /* 공통코드 상세 ID(PK) */ = #{id}
+    </delete>
+    <!-- .쿼리 Id: insertMapping .목적: 시스템 매핑 .사용처: 저장 .기능: 코드로 시스템 연결 .Request: ID·코드 .Response: int -->
+    <insert id="insertMapping">
+        /* insertMapping: 시스템 매핑 저장 - 조건: id, code */
+        INSERT INTO tb_uom_position_standard_sys /* [직급·직책 기준 적용 시스템 매핑] */ (cmmn_code_id /* 공통코드 상세 ID(PK) */, sys_id /* 시스템 ID(PK) */, created_by /* 최초 생성자 ID */)
+        SELECT #{id}, sys_id /* 시스템 ID(PK) */, #{loginId} FROM tb_sys /* [시스템 정보] */ WHERE sys_code /* 시스템 코드 */ = #{code}
+    </insert>
+    <!-- .쿼리 Id: insertHistory .목적: 이력 저장 .사용처: 모든 변경 .기능: 전후 스냅샷 .Request: 변경 내용 .Response: int -->
+    <insert id="insertHistory">
+        /* insertHistory: 기준 변경이력 - 조건: 변경 내용 */
+        INSERT INTO tb_uom_position_standard_his /* [인사 기준정보 변경 이력] */
+            (cmmn_code_id /* 공통코드 상세 ID(PK) */, category_code /* 기준 구분 */, code_val /* 상세코드 값 */, action_code /* 변경 유형(CREATE/UPDATE/DELETE/USE/ORDER/DRAFT) */, change_reason /* 변경 사유 */, before_data /* 변경 전 스냅샷(JSON) */, after_data /* 변경 후 스냅샷(JSON) */, changed_by /* 변경자 */)
+        VALUES (#{id}, #{type}, #{code}, #{action}, #{reason}, #{before}, #{after}, #{loginId})
+    </insert>
+    <sql id="historyWhere">
+        WHERE cmmn_code_id /* 공통코드 상세 ID(PK) */ = #{id}
+        <if test="condition.fromDate != null">AND changed_at /* 변경 일시 */ &gt;= #{condition.fromDate}</if>
+        <if test="condition.toDate != null">AND changed_at /* 변경 일시 */ &lt; #{condition.toExclusive}</if>
+    </sql>
+    <!-- .쿼리 Id: selectHistory .목적: 이력 조회 .사용처: histories .기능: 기간·페이징 .Request: 조건 .Response: 목록 -->
+    <select id="selectHistory" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectHistory: 기준 변경이력 조회 - 조건: id, 기간 */
+        SELECT history_id /* 변경 이력 ID(PK) */, action_code /* 변경 유형(CREATE/UPDATE/DELETE/USE/ORDER/DRAFT) */, change_reason /* 변경 사유 */, before_data /* 변경 전 스냅샷(JSON) */, after_data /* 변경 후 스냅샷(JSON) */, changed_at /* 변경 일시 */, changed_by /* 변경자 */
+        FROM tb_uom_position_standard_his /* [인사 기준정보 변경 이력] */ <include refid="historyWhere"/>
+        ORDER BY history_id /* 변경 이력 ID(PK) */ DESC LIMIT #{condition.size} OFFSET #{condition.offset}
+    </select>
+    <!-- .쿼리 Id: countHistory .목적: 이력 건수 .사용처: histories .기능: 동일 기간 .Request: 조건 .Response: long -->
+    <select id="countHistory" resultType="long">
+        /* countHistory: 기준 변경이력 건수 - 조건: id, 기간 */
+        SELECT COUNT(*) FROM tb_uom_position_standard_his /* [인사 기준정보 변경 이력] */ <include refid="historyWhere"/>
+    </select>
+</mapper>

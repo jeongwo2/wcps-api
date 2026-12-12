@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 인증에 필요한 단일 사용자 조회. 해시는 외부로 반환하거나 로그에 기록하지 않는다. -->
+<mapper namespace="com.ruda.wcp.module.auth.mapper.AuthMapper">
+    <!--
+    .쿼리 Id : findByLoginId
+    .목적 : 인증 대상 계정의 해시와 상태 조회
+    .사용처 : AuthService
+    .기능 : 로그인 ID 정확히 일치
+    .Request : loginId
+    .Response : CamelHashMap
+    -->
+    <select id="findByLoginId" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* findByLoginId: 인증 사용자 조회 - 조건: loginId */
+        SELECT u.user_id        /* 사용자 PK */
+             , u.login_id       /* 로그인 ID */
+             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm   /* 사용자명(직원 연결 시 직원명) */
+             , u.password_hash  /* 검증 전용 해시 */
+             , u.auth_type_code /* 인증 유형 */
+             , u.status_code    /* 계정 상태 */
+             , u.lock_yn        /* 계정 잠금 */
+             , u.use_yn         /* 계정 사용 여부 */
+             , u.valid_from, u.valid_to, u.auth_version, u.employee_id, ue.status_code AS employee_status, ue.use_yn AS employee_use_yn
+          FROM tb_user u        /* 사용자 */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id   /* [직원] */
+         WHERE u.login_id /* 로그인 계정 ID */ = #{loginId}
+    </select>
+    <!--
+    .쿼리 Id : selectActiveRoleCodes
+    .목적 : 유효한 WCP 권한그룹 코드 조회
+    .사용처 : AuthService
+    .기능 : 활성 사용자와 활성 WCP 권한그룹만 조회
+    .Request : loginId
+    .Response : List&lt;String&gt;
+    -->
+    <select id="selectActiveRoleCodes" resultType="string">
+        /* selectActiveRoleCodes: 사용자 권한그룹 조회 - 조건: loginId */
+        SELECT ag.author_grp_code                             /* 권한그룹 코드 */
+          FROM tb_user u                                      /* 사용자 */
+          JOIN tb_user_author ua ON ua.user_id = u.user_id    /* 권한 부여 */
+          JOIN tb_author_grp /* [권한그룹 정보] */ ag ON ag.author_grp_id /* 권한그룹 ID(PK) */ = ua.author_grp_id /* 권한그룹 ID(PK) */
+           AND ag.sys_id = ua.sys_id                          /* 같은 시스템 권한만 인정 */
+         WHERE u.login_id /* 로그인 계정 ID */ = #{loginId}
+           AND u.use_yn /* 사용 여부(Y/N) */ = 'Y'
+           AND ag.use_yn /* 사용 여부(Y/N) */ = 'Y'
+           AND (ua.valid_from /* 유효 시작일 */ IS NULL OR ua.valid_from /* 유효 시작일 */ &lt;= CURRENT_DATE)
+           AND (ua.valid_to /* 유효 종료일 */ IS NULL OR ua.valid_to /* 유효 종료일 */ &gt;= CURRENT_DATE)
+           AND ag.sys_id /* 시스템 ID(PK) */ = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </select>
+
+    <!-- 사용자의 유효 권한그룹에 조회 권한이 부여된 표시·사용 메뉴 -->
+    <!-- [변경 2026.11.15] 별칭 accessible 은 MariaDB 예약어(ACCESSIBLE)라 구문 오류가 나서 permitted_menu 로 바꿈 (H2 는 통과하므로 local 에서는 드러나지 않았다) -->
+    <select id="selectAccessibleMenus" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectAccessibleMenus: 로그인 사용자 허용 메뉴 - 조건: loginId */
+        SELECT permitted_menu.menu_id /* 메뉴 ID(PK) */
+             , permitted_menu.parent_menu_id /* 상위 메뉴 ID */
+             , permitted_menu.menu_code /* 메뉴 코드 */
+             , permitted_menu.menu_nm /* 메뉴명 */
+             , permitted_menu.menu_type_code /* 메뉴 유형 코드(group/main/popup/link) */
+             , permitted_menu.menu_url /* 화면 이동 URL */
+             , permitted_menu.sort_ordr /* 정렬 순서 */
+          FROM (
+                SELECT DISTINCT
+                       m.menu_id /* 메뉴 ID(PK) */
+                     , m.parent_menu_id /* 상위 메뉴 ID */
+                     , m.menu_code /* 메뉴 코드 */
+                     , m.menu_nm /* 메뉴명 */
+                     , m.menu_type_code /* 메뉴 유형 코드(group/main/popup/link) */
+                     , m.menu_url /* 화면 이동 URL */
+                     , m.sort_ordr /* 정렬 순서 */
+                  FROM tb_user /* [사용자 정보] */ u
+                  JOIN tb_user_author /* [사용자별 권한 매핑] */ ua ON ua.user_id /* 사용자 ID(PK) */ = u.user_id /* 사용자 ID(PK) */
+                  JOIN tb_author_grp /* [권한그룹 정보] */ ag ON ag.author_grp_id /* 권한그룹 ID(PK) */ = ua.author_grp_id /* 권한그룹 ID(PK) */
+                   AND ag.sys_id /* 시스템 ID(PK) */ = ua.sys_id /* 시스템 ID(PK) */
+                  JOIN tb_author_menu /* [권한그룹별 메뉴 접근 권한] */ am ON am.author_grp_id /* 권한그룹 ID(PK) */ = ag.author_grp_id /* 권한그룹 ID(PK) */
+                   AND am.inquire_yn /* 조회 권한 여부(Y/N) */ = 'Y'
+                  JOIN tb_menu /* [메뉴 정보] */ m ON m.menu_id /* 메뉴 ID(PK) */ = am.menu_id /* 메뉴 ID(PK) */
+                   AND m.sys_id /* 시스템 ID(PK) */ = ag.sys_id /* 시스템 ID(PK) */
+                 WHERE u.login_id /* 로그인 계정 ID */ = #{loginId}
+                   AND u.use_yn /* 사용 여부(Y/N) */ = 'Y'
+                   AND ag.use_yn /* 사용 여부(Y/N) */ = 'Y'
+                   AND m.display_yn /* 화면 표시 여부(Y/N) */ = 'Y'
+                   AND m.use_yn /* 사용 여부(Y/N) */ = 'Y'
+                   AND (ua.valid_from /* 유효 시작일 */ IS NULL OR ua.valid_from /* 유효 시작일 */ &lt;= CURRENT_DATE)
+                   AND (ua.valid_to /* 유효 종료일 */ IS NULL OR ua.valid_to /* 유효 종료일 */ &gt;= CURRENT_DATE)
+                   AND ag.sys_id /* 시스템 ID(PK) */ = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+               ) permitted_menu
+          LEFT JOIN tb_menu /* [메뉴 정보] */ parent_menu ON parent_menu.menu_id /* 메뉴 ID(PK) */ = permitted_menu.parent_menu_id /* 상위 메뉴 ID */
+          LEFT JOIN tb_menu /* [메뉴 정보] */ root_menu ON root_menu.menu_id /* 메뉴 ID(PK) */ = parent_menu.parent_menu_id /* 상위 메뉴 ID */
+         ORDER BY CASE
+                      WHEN root_menu.menu_id /* 메뉴 ID(PK) */ IS NOT NULL THEN root_menu.sort_ordr /* 정렬 순서 */
+                      WHEN parent_menu.menu_id /* 메뉴 ID(PK) */ IS NOT NULL THEN parent_menu.sort_ordr /* 정렬 순서 */
+                      ELSE permitted_menu.sort_ordr /* 정렬 순서 */
+                  END,
+                  CASE
+                      WHEN root_menu.menu_id /* 메뉴 ID(PK) */ IS NOT NULL THEN parent_menu.sort_ordr /* 정렬 순서 */
+                      WHEN parent_menu.menu_id /* 메뉴 ID(PK) */ IS NOT NULL THEN permitted_menu.sort_ordr /* 정렬 순서 */
+                      ELSE 0
+                  END,
+                  CASE WHEN root_menu.menu_id /* 메뉴 ID(PK) */ IS NOT NULL THEN permitted_menu.sort_ordr /* 정렬 순서 */ ELSE 0 END,
+                  permitted_menu.menu_id /* 메뉴 ID(PK) */
+    </select>
+    <update id="loginFailure">
+        UPDATE tb_user SET
+          auth_version=CASE WHEN password_err_cnt+1 &gt;= 5 THEN auth_version+1 ELSE auth_version END,
+          locked_at=CASE WHEN password_err_cnt+1 &gt;= 5 THEN CURRENT_TIMESTAMP(3) ELSE locked_at END,
+          lock_yn=CASE WHEN password_err_cnt+1 &gt;= 5 THEN 'Y' ELSE lock_yn END,
+          status_code=CASE WHEN password_err_cnt+1 &gt;= 5 THEN 'LOCKED' ELSE status_code END,
+          password_err_cnt=password_err_cnt+1
+         WHERE login_id=#{loginId} AND auth_type_code='LOCAL' AND use_yn='Y' AND lock_yn='N' AND status_code='ACTIVE'
+    </update>
+    <update id="loginSuccess">UPDATE tb_user SET password_err_cnt=0,last_login_at=CURRENT_TIMESTAMP(3)
+        WHERE login_id=#{loginId} AND auth_version=#{version} AND use_yn='Y' AND status_code='ACTIVE' AND lock_yn='N'</update>
+
+</mapper>

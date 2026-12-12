@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 문의 SQL. 소유권 조건은 관리자에게도 적용하며 문자열 SQL 치환을 사용하지 않는다. -->
+<mapper namespace="com.ruda.wcp.module.support.inquiry.mapper.InquiryMapper">
+    <!-- .쿼리 Id: selectAuthorizedRequester / .목적: 기능 권한 검사 / .사용처: InquiryService
+         .기능: 유효한 WCP CMN_HELP 메뉴 권한 / .Request: loginId, action / .Response: Long -->
+    <select id="selectAuthorizedRequester" resultType="long">
+        /* selectAuthorizedRequester: 문의 기능 권한 - 조건: 로그인 ID, 서버 지정 action */
+        SELECT DISTINCT u.user_id /* 작성자 ID */
+          FROM tb_user u /* 사용자 */
+          JOIN tb_user_author ua ON ua.user_id = u.user_id /* 사용자별 권한 */
+          JOIN tb_author_grp ag ON ag.author_grp_id = ua.author_grp_id AND ag.sys_id = ua.sys_id /* 권한그룹 */
+          JOIN tb_author_menu am ON am.author_grp_id = ag.author_grp_id /* 메뉴 권한 */
+          JOIN tb_menu m ON m.menu_id = am.menu_id AND m.sys_id = ag.sys_id /* 시스템 메뉴 */
+         WHERE u.login_id = #{loginId}
+           AND u.use_yn = 'Y' AND u.status_code = 'ACTIVE' AND u.lock_yn = 'N'
+           AND ag.use_yn = 'Y' AND m.use_yn = 'Y'
+           AND m.menu_code = 'CMN_HELP'
+           AND m.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND (ua.valid_from IS NULL OR ua.valid_from &lt;= CURRENT_DATE)
+           AND (ua.valid_to IS NULL OR ua.valid_to &gt;= CURRENT_DATE)
+        <choose>
+            <when test="action.name() == 'READ'">AND am.inquire_yn = 'Y'</when>
+            <when test="action.name() == 'CREATE'">AND am.create_yn = 'Y'</when>
+            <when test="action.name() == 'UPDATE'">AND am.update_yn = 'Y'</when>
+            <otherwise>AND 1 = 0</otherwise>
+        </choose>
+    </select>
+
+    <!-- .쿼리 Id: countRelatedScreen / .목적: 실제 메뉴 확인 / .사용처: InquiryService
+         .기능: WCP 메뉴 코드 존재 확인 / .Request: screenCode / .Response: int -->
+    <select id="countRelatedScreen" resultType="int">
+        /* countRelatedScreen: 관련 화면 검증 - 조건: 메뉴 코드, WCP */
+        SELECT COUNT(*) FROM tb_menu /* 메뉴 */
+         WHERE menu_code = #{screenCode}
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND use_yn = 'Y' AND menu_type_code != 'group'
+    </select>
+
+    <sql id="inquiryColumns">
+        inquiry_id /* 문의 ID */, requester_id /* 작성자 */, type_code /* 유형 */, title /* 제목 */,
+        body /* 본문 */, related_screen_code /* 관련 화면 */, status_code /* 처리 상태 */,
+        answer_body /* 답변 */, answered_at /* 답변 시각 */, answered_by /* 답변자 */,
+        created_at, created_by, updated_at, updated_by /* 감사 */
+    </sql>
+
+    <sql id="ownedSearch">
+        WHERE requester_id = #{requesterId} /* 소유권은 COUNT에도 동일하게 적용 */
+        <if test="condition.keyword != null and condition.keyword != ''">
+            AND title LIKE CONCAT('%', #{condition.keyword}, '%')
+        </if>
+        <if test="condition.typeCode != null and condition.typeCode != ''">
+            AND type_code = #{condition.typeCode}
+        </if>
+        <if test="condition.statusCode != null and condition.statusCode != ''">
+            AND status_code = #{condition.statusCode}
+        </if>
+    </sql>
+
+    <!-- .쿼리 Id: selectInquiries / .목적: 본인 목록 / .사용처: InquiryService
+         .기능: 고정 최신순 페이징 / .Request: requesterId, condition / .Response: List of Inquiry -->
+    <select id="selectInquiries" resultType="com.ruda.wcp.module.support.inquiry.model.Inquiry">
+        /* selectInquiries: 내 문의 목록 - 조건: 작성자, 제목, 유형, 상태, 페이지 */
+        SELECT <include refid="inquiryColumns"/> FROM tb_inquiry /* 문의 */
+        <include refid="ownedSearch"/>
+         ORDER BY created_at DESC, inquiry_id DESC
+         LIMIT #{condition.size} OFFSET #{condition.offset}
+    </select>
+
+    <!-- .쿼리 Id: countInquiries / .목적: 본인 건수 / .사용처: InquiryService
+         .기능: 목록과 동일한 소유·검색 조건 / .Request: requesterId, condition / .Response: long -->
+    <select id="countInquiries" resultType="long">
+        /* countInquiries: 내 문의 건수 - 조건: 작성자, 제목, 유형, 상태 */
+        SELECT COUNT(*) FROM tb_inquiry /* 문의 */
+        <include refid="ownedSearch"/>
+    </select>
+
+    <!-- .쿼리 Id: selectInquiry / .목적: 본인 상세 / .사용처: InquiryService
+         .기능: 타인 존재 숨김 / .Request: requesterId, inquiryId / .Response: Inquiry -->
+    <select id="selectInquiry" resultType="com.ruda.wcp.module.support.inquiry.model.Inquiry">
+        /* selectInquiry: 내 문의 상세 - 조건: ID, 작성자 */
+        SELECT <include refid="inquiryColumns"/> FROM tb_inquiry /* 문의 */
+         WHERE inquiry_id = #{inquiryId} AND requester_id = #{requesterId}
+    </select>
+
+    <!-- .쿼리 Id: insertInquiry / .목적: 문의 접수 / .사용처: InquiryService
+         .기능: 생성 ID 반환 / .Request: Inquiry / .Response: int -->
+    <insert id="insertInquiry" useGeneratedKeys="true" keyProperty="inquiryId" keyColumn="inquiry_id">
+        /* insertInquiry: 문의 접수 - 값: 서버 작성자·초기 상태, 허용 입력 */
+        INSERT INTO tb_inquiry /* 문의 */
+            (requester_id, type_code, title, body, related_screen_code, status_code, created_by, updated_by)
+        VALUES
+            (#{requesterId}, #{typeCode}, #{title}, #{body}, #{relatedScreenCode}, 'RECEIVED', #{createdBy}, #{updatedBy})
+    </insert>
+
+    <!-- 같은 밀리초의 연속 변경·트랜잭션 고정 시각에서도 version이 반드시 증가해야 재사용 쓰기를 막는다. -->
+    <sql id="nextVersion">
+        GREATEST(CURRENT_TIMESTAMP(3), TIMESTAMPADD(MICROSECOND, 1000, updated_at))
+    </sql>
+
+    <!-- .쿼리 Id: updateInquiry / .목적: 접수 문의 수정 / .사용처: InquiryService
+         .기능: 소유자·상태·버전 원자 비교 / .Request: inquiry, version / .Response: int -->
+    <update id="updateInquiry">
+        /* updateInquiry: 문의 수정 - 조건: ID, 작성자, RECEIVED, version */
+        UPDATE tb_inquiry /* 문의 */
+           SET type_code = #{inquiry.typeCode}, title = #{inquiry.title}, body = #{inquiry.body},
+               related_screen_code = #{inquiry.relatedScreenCode},
+               updated_at = <include refid="nextVersion"/>, updated_by = #{inquiry.updatedBy}
+         WHERE inquiry_id = #{inquiry.inquiryId} AND requester_id = #{inquiry.requesterId}
+           AND status_code = 'RECEIVED' AND updated_at = #{version}
+    </update>
+
+    <!-- .쿼리 Id: cancelInquiry / .목적: 접수 문의 취소 / .사용처: InquiryService
+         .기능: 물리 삭제 없이 상태만 변경 / .Request: requesterId, inquiryId, version, updatedBy / .Response: int -->
+    <update id="cancelInquiry">
+        /* cancelInquiry: 문의 취소 - 조건: ID, 작성자, RECEIVED, version */
+        UPDATE tb_inquiry /* 문의 */
+           SET status_code = 'CANCELED', updated_at = <include refid="nextVersion"/>, updated_by = #{updatedBy}
+         WHERE inquiry_id = #{inquiryId} AND requester_id = #{requesterId}
+           AND status_code = 'RECEIVED' AND updated_at = #{version}
+    </update>
+</mapper>

@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.access.role.mapper.RoleMapper">
+
+    <sql id="roleColumns">
+        author_grp_id /* 권한그룹 ID(PK) */,
+        author_grp_code /* 권한그룹 코드 */,
+        author_grp_nm /* 권한그룹명 */,
+        author_desc /* 권한그룹 설명 */,
+        data_scope_code /* 데이터 접근범위 코드 */,
+        use_yn /* 사용 여부(Y/N) */,
+        role_type_code /* 역할 구분(SYS/BIZ) */,
+        prio_ord /* 권한 우선순위 */,
+        act_read_yn /* 기본 조회 권한 */,
+        act_create_yn /* 기본 등록 권한 */,
+        act_update_yn /* 기본 수정 권한 */,
+        act_delete_yn /* 기본 삭제 권한 */,
+        act_appr_yn /* 결재·검토 승인/반려 권한 */,
+        act_excel_yn /* 엑셀 다운로드 권한 */,
+        act_unmask_yn /* 개인정보 마스킹 해제 권한 */,
+        sys_dflt_yn /* 시스템 기본 역할 여부 */
+    </sql>
+
+    <!-- 권한그룹 정렬: 최고관리자 그룹 먼저 → 코드순 (목록·선택 목록 공통) -->
+    <sql id="roleOrderBy">
+         ORDER BY CASE WHEN author_grp_code /* 권한그룹 코드 */ = <include refid="com.ruda.wcp.shared.code.PlatformSql.adminAuthorGrpCode"/> THEN 0 ELSE 1 END,
+                  author_grp_code /* 권한그룹 코드 */,
+                  author_grp_id /* 권한그룹 ID(PK) */
+    </sql>
+
+    <select id="selectRoleList"
+            parameterType="com.ruda.wcp.module.access.role.dto.request.RoleSearchRequest"
+            resultType="com.ruda.wcp.module.access.role.model.AuthorGroup">
+        SELECT <include refid="roleColumns"/>
+          FROM tb_author_grp /* [권한그룹 정보] */
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (author_grp_code /* 권한그룹 코드 */ LIKE CONCAT('%', #{keyword}, '%')
+                     OR author_grp_nm /* 권한그룹명 */ LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        <include refid="roleOrderBy"/>
+    </select>
+
+    <select id="selectRole" resultType="com.ruda.wcp.module.access.role.model.AuthorGroup">
+        SELECT <include refid="roleColumns"/>
+          FROM tb_author_grp /* [권한그룹 정보] */
+         WHERE author_grp_id /* 권한그룹 ID(PK) */ = #{authorGrpId}
+    </select>
+
+    <!-- [변경 2026.11.12] 코드 중복은 시스템(WCP) 안에서만 확인 (UNIQUE sys_id + author_grp_code) -->
+    <select id="countRoleCode" resultType="int">
+        SELECT COUNT(*)
+          FROM tb_author_grp /* [권한그룹 정보] */
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 코드는 시스템 내 중복 불가 */
+           AND author_grp_code /* 권한그룹 코드 */ = #{authorGrpCode}
+        <if test="excludeAuthorGrpId != null">
+            AND author_grp_id /* 권한그룹 ID(PK) */ &lt;&gt; #{excludeAuthorGrpId}
+        </if>
+    </select>
+
+    <!-- [변경 2026.11.12] sys_id 필수 컬럼 추가 → 이 플랫폼(WCP) 소속으로 저장 -->
+    <insert id="insertRole" parameterType="com.ruda.wcp.module.access.role.model.AuthorGroup"
+            useGeneratedKeys="true" keyProperty="authorGrpId" keyColumn="author_grp_id">
+        INSERT INTO tb_author_grp /* [권한그룹 정보] */ (
+            sys_id /* 시스템 ID(PK) */,
+            author_grp_code /* 권한그룹 코드 */,
+            author_grp_nm /* 권한그룹명 */,
+            author_desc /* 권한그룹 설명 */,
+            data_scope_code /* 데이터 접근범위 코드 */,
+            use_yn /* 사용 여부(Y/N) */,
+            role_type_code /* 역할 구분(SYS/BIZ) */,
+            prio_ord /* 권한 우선순위 */,
+            act_read_yn /* 기본 조회 권한 */,
+            act_create_yn /* 기본 등록 권한 */,
+            act_update_yn /* 기본 수정 권한 */,
+            act_delete_yn /* 기본 삭제 권한 */,
+            act_appr_yn /* 결재·검토 승인/반려 권한 */,
+            act_excel_yn /* 엑셀 다운로드 권한 */,
+            act_unmask_yn /* 개인정보 마스킹 해제 권한 */,
+            sys_dflt_yn /* 시스템 기본 역할 여부 */,
+            created_by /* 최초 생성자 ID */,
+            updated_by /* 최종 수정자 ID */
+        ) VALUES (
+            <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>,   /* 이 플랫폼(WCP) 소속 */
+            #{authorGrpCode},                                  /* 권한그룹 코드 */
+            #{authorGrpNm},                                    /* 권한그룹명 */
+            #{authorDesc},                                     /* 권한그룹 설명 */
+            #{dataScopeCode},                                  /* 데이터 접근범위 코드 */
+            #{useYn},                                          /* 사용 여부(Y/N) */
+            COALESCE(#{roleTypeCode,jdbcType=VARCHAR}, 'BIZ'),               /* 역할 구분(미지정 BIZ) */
+            COALESCE(#{prioOrd,jdbcType=INTEGER}, 100),                /* 권한 우선순위(미지정 100) */
+            COALESCE(#{actReadYn,jdbcType=CHAR}, 'Y'),                   /* 기본 조회(미지정 Y) */
+            COALESCE(#{actCreateYn,jdbcType=CHAR}, 'N'),                 /* 기본 등록(미지정 N) */
+            COALESCE(#{actUpdateYn,jdbcType=CHAR}, 'N'),                 /* 기본 수정(미지정 N) */
+            COALESCE(#{actDeleteYn,jdbcType=CHAR}, 'N'),                 /* 기본 삭제(미지정 N) */
+            COALESCE(#{actApprYn,jdbcType=CHAR}, 'N'),                   /* 결재·검토(미지정 N) */
+            COALESCE(#{actExcelYn,jdbcType=CHAR}, 'N'),                  /* 엑셀(미지정 N) */
+            COALESCE(#{actUnmaskYn,jdbcType=CHAR}, 'N'),                /* 마스킹 해제(미지정 N) */
+            COALESCE(#{sysDfltYn,jdbcType=CHAR}, 'N'),                  /* 시스템 기본 역할(서버가 정함, 미지정 N) */
+            #{createdBy},                                      /* 최초 생성자 ID */
+            #{updatedBy}
+        )
+    </insert>
+
+    <update id="updateRole" parameterType="com.ruda.wcp.module.access.role.model.AuthorGroup">
+        UPDATE tb_author_grp /* [권한그룹 정보] */
+           SET author_grp_code /* 권한그룹 코드 */ = #{authorGrpCode},
+               author_grp_nm /* 권한그룹명 */ = #{authorGrpNm},
+               author_desc /* 권한그룹 설명 */ = #{authorDesc},
+               use_yn /* 사용 여부(Y/N) */ = #{useYn},
+               role_type_code /* 역할 구분 */ = COALESCE(#{roleTypeCode,jdbcType=VARCHAR}, role_type_code),
+               prio_ord /* 권한 우선순위 */ = COALESCE(#{prioOrd,jdbcType=INTEGER}, prio_ord),
+               act_read_yn /* 기본 조회 */ = COALESCE(#{actReadYn,jdbcType=CHAR}, act_read_yn),
+               act_create_yn /* 기본 등록 */ = COALESCE(#{actCreateYn,jdbcType=CHAR}, act_create_yn),
+               act_update_yn /* 기본 수정 */ = COALESCE(#{actUpdateYn,jdbcType=CHAR}, act_update_yn),
+               act_delete_yn /* 기본 삭제 */ = COALESCE(#{actDeleteYn,jdbcType=CHAR}, act_delete_yn),
+               act_appr_yn /* 결재·검토 */ = COALESCE(#{actApprYn,jdbcType=CHAR}, act_appr_yn),
+               act_excel_yn /* 엑셀 */ = COALESCE(#{actExcelYn,jdbcType=CHAR}, act_excel_yn),
+               act_unmask_yn /* 마스킹 해제 */ = COALESCE(#{actUnmaskYn,jdbcType=CHAR}, act_unmask_yn),
+               updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3),
+               updated_by /* 최종 수정자 ID */ = #{updatedBy}
+         WHERE author_grp_id /* 권한그룹 ID(PK) */ = #{authorGrpId}
+    </update>
+
+    <select id="countRoleUsers" resultType="int">
+        SELECT COUNT(*)
+          FROM tb_user_author /* [사용자별 권한 매핑] */
+         WHERE author_grp_id /* 권한그룹 ID(PK) */ = #{authorGrpId}
+    </select>
+
+    <!--
+    .쿼리 Id : selectActiveRoleOptions
+    .목적    : 사용자에게 지정할 수 있는 사용 중인 권한그룹 목록 (선택 목록)
+    .사용처  : RoleService.getRoleOptions (사용자 관리 화면 권한그룹 선택)
+    .Request : 없음
+    .Response: List<CamelHashMap>
+    -->
+    <!-- [변경 2026.11.12] resultType AuthorGroup → CamelHashMap, 선택 목록에 필요한 3개 컬럼만 조회 -->
+    <select id="selectActiveRoleOptions" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectActiveRoleOptions: 사용 중인 권한그룹 선택 목록 - 조건: use_yn = Y */
+        SELECT author_grp_id                                 /* 권한그룹 PK */
+             , author_grp_code                               /* 권한그룹 코드 */
+             , author_grp_nm                                 /* 권한그룹명 */
+          FROM tb_author_grp                                 /* [권한그룹] */
+         WHERE use_yn = 'Y'                                  /* 사용 중인 권한그룹만 지정 가능 */
+        <include refid="roleOrderBy"/>
+    </select>
+
+    <delete id="deleteRole">
+        DELETE FROM tb_author_grp /* [권한그룹 정보] */
+         WHERE author_grp_id /* 권한그룹 ID(PK) */ = #{authorGrpId}
+    </delete>
+
+    <!--
+    .쿼리 Id : selectMenuPermissions
+    .목적    : 사용 중인 전체 메뉴와 권한그룹의 메뉴 권한을 조인해, 권한이 없는 메뉴도 기본값으로 함께 조회
+    .사용처  : RoleService.getRole (권한그룹 상세 - 메뉴 권한 표)
+    .기능    : LEFT JOIN 으로 권한 미부여 메뉴 포함, 미부여 권한은 모두 N
+    .Request : authorGrpId (Long)
+    .Response: List<CamelHashMap> (조인 결과 → 키 camelCase: menuId, parentMenuId, menuPath ...)
+    -->
+    <select id="selectMenuPermissions" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMenuPermissions: 메뉴별 권한 조회 - 조건: authorGrpId */
+        SELECT m.menu_id                                     /* 메뉴 PK */
+             , m.parent_menu_id                              /* 상위 메뉴 PK */
+             , m.menu_nm                                     /* 메뉴명 */
+             , m.menu_url AS menu_path                       /* 메뉴 경로 (CamelHashMap 키: menuPath) */
+             , m.sort_ordr                                   /* 정렬 순서 */
+             , COALESCE(am.inquire_yn, 'N') AS inquire_yn    /* 조회 권한 (미부여 시 N) */
+             , COALESCE(am.create_yn, 'N') AS create_yn      /* 등록 권한 (미부여 시 N) */
+             , COALESCE(am.update_yn, 'N') AS update_yn      /* 수정 권한 (미부여 시 N) */
+             , COALESCE(am.delete_yn, 'N') AS delete_yn      /* 삭제 권한 (미부여 시 N) */
+             , COALESCE(am.export_yn, 'N') AS export_yn      /* 다운로드 권한 (미부여 시 N) */
+          FROM tb_menu m                                     /* [메뉴] */
+          LEFT JOIN tb_author_menu am                        /* [권한그룹별 메뉴 권한] */
+            ON am.menu_id /* 메뉴 ID(PK) */ = m.menu_id /* 메뉴 ID(PK) */
+           AND am.author_grp_id /* 권한그룹 ID(PK) */ = #{authorGrpId}
+         WHERE m.use_yn = 'Y'                                /* 사용 중인 메뉴만 */
+         ORDER BY m.sys_id /* 시스템 ID(PK) */,
+                  COALESCE(m.parent_menu_id /* 상위 메뉴 ID */, m.menu_id /* 메뉴 ID(PK) */),
+                  m.sort_ordr /* 정렬 순서 */,
+                  m.menu_id /* 메뉴 ID(PK) */
+    </select>
+
+    <select id="countActiveMenus" resultType="int">
+        SELECT COUNT(*)
+          FROM tb_menu /* [메뉴 정보] */
+         WHERE use_yn /* 사용 여부(Y/N) */ = 'Y'
+           AND menu_id /* 메뉴 ID(PK) */ IN
+        <foreach collection="menuIds" item="menuId" open="(" separator="," close=")">
+            #{menuId}
+        </foreach>
+    </select>
+
+    <update id="updateDataScope">
+        UPDATE tb_author_grp /* [권한그룹 정보] */
+           SET data_scope_code /* 데이터 접근범위 코드 */ = #{dataScopeCode},
+               updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3),
+               updated_by /* 최종 수정자 ID */ = #{updatedBy}
+         WHERE author_grp_id /* 권한그룹 ID(PK) */ = #{authorGrpId}
+    </update>
+
+    <delete id="deleteMenuPermissions">
+        DELETE FROM tb_author_menu /* [권한그룹별 메뉴 접근 권한] */
+         WHERE author_grp_id /* 권한그룹 ID(PK) */ = #{authorGrpId}
+    </delete>
+
+    <delete id="deleteMenuPermissionsNotIn">
+        DELETE FROM tb_author_menu /* [권한그룹별 메뉴 접근 권한] */
+         WHERE author_grp_id /* 권한그룹 ID(PK) */ = #{authorGrpId}
+           AND menu_id /* 메뉴 ID(PK) */ NOT IN
+        <foreach collection="menuIds" item="menuId" open="(" separator="," close=")">
+            #{menuId}
+        </foreach>
+    </delete>
+
+    <!-- [변경 2026.11.12] register_yn → create_yn·update_yn, excel_yn → export_yn (selectMenuPermissions 동일) -->
+    <insert id="upsertMenuPermissions">
+        INSERT INTO tb_author_menu /* [권한그룹별 메뉴 접근 권한] */ (
+            author_grp_id /* 권한그룹 ID(PK) */,
+            menu_id /* 메뉴 ID(PK) */,
+            inquire_yn /* 조회 권한 여부(Y/N) */,
+            create_yn /* 등록 권한 여부(Y/N) */,
+            update_yn /* 수정 권한 여부(Y/N) */,
+            delete_yn /* 삭제 권한 여부(Y/N) */,
+            export_yn /* 다운로드 권한 여부(Y/N) */,
+            created_by /* 최초 생성자 ID */,
+            updated_by /* 최종 수정자 ID */
+        ) VALUES
+        <foreach collection="permissions" item="permission" separator=",">
+            (
+                #{authorGrpId},                                /* 권한그룹 ID */
+                #{permission.menuId},
+                #{permission.inquireYn},
+                #{permission.createYn},
+                #{permission.updateYn},
+                #{permission.deleteYn},
+                #{permission.exportYn},
+                #{loginId},
+                #{loginId}
+            )
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+            inquire_yn /* 조회 권한 여부(Y/N) */ = VALUES(inquire_yn /* 조회 권한 여부(Y/N) */),
+            create_yn /* 등록 권한 여부(Y/N) */ = VALUES(create_yn /* 등록 권한 여부(Y/N) */),
+            update_yn /* 수정 권한 여부(Y/N) */ = VALUES(update_yn /* 수정 권한 여부(Y/N) */),
+            delete_yn /* 삭제 권한 여부(Y/N) */ = VALUES(delete_yn /* 삭제 권한 여부(Y/N) */),
+            export_yn /* 다운로드 권한 여부(Y/N) */ = VALUES(export_yn /* 다운로드 권한 여부(Y/N) */),
+            updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3),
+            updated_by /* 최종 수정자 ID */ = VALUES(updated_by /* 최종 수정자 ID */)
+    </insert>
+
+</mapper>

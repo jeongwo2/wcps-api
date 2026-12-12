@@ -1,0 +1,36 @@
+# 빌드 산출물
+target/
+build/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# 로그
+logs/
+*.log
+
+# 환경·민감정보 (표준 8.2)
+.env
+.env.*
+!.env.example
+!.env.*.example
+application-personal.yml
+src/main/resources/application-local.yml
+*.jks
+*.p12
+*.pem
+*.key
+
+# 백업·임시 파일
+*.bak
+*.orig
+*.tmp
+
+# OS
+Thumbs.db
+.DS_Store

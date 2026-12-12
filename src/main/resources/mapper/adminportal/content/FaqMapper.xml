@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/adminportal/content/FaqMapper.xml
+    프로그램 목적: FAQ(tb_faq) 관리·조회 SQL (관리자 CRUD + 사용자 조회)
+    연결 Java   : com.ruda.wcp.module.adminportal.content.mapper.FaqMapper
+    ============================================================================
+    [작성 규칙] #{} 바인딩만 사용 (${} 금지). 삭제는 use_yn = 'N' 논리 삭제. 검색어는 LIKE 패턴을 서비스에서 만들어 바인딩한다.
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.adminportal.content.mapper.FaqMapper">
+
+    <sql id="columns">
+        faq_id, category_code, question, answer, sort_ordr, view_cnt, use_yn, updated_at
+    </sql>
+
+    <sql id="where">
+        WHERE use_yn = 'Y'
+        <if test="c.category != null">AND category_code = #{c.category}</if>
+        <if test="c.keywordPattern != null">
+            AND (LOWER(question) LIKE #{c.keywordPattern} OR LOWER(answer) LIKE #{c.keywordPattern})
+        </if>
+    </sql>
+
+    <select id="count" resultType="long">
+        /* count: FAQ 건수 - 조건: category, keyword */
+        SELECT COUNT(*) FROM tb_faq   /* [FAQ] */
+        <include refid="where"/>
+    </select>
+
+    <select id="selectList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectList: FAQ 목록 - 조건: category, keyword, 페이징 */
+        SELECT <include refid="columns"/>
+          FROM tb_faq   /* [FAQ] */
+        <include refid="where"/>
+         ORDER BY category_code, sort_ordr, faq_id
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="selectOne" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectOne: FAQ 1건 - 조건: faqId */
+        SELECT <include refid="columns"/>
+          FROM tb_faq   /* [FAQ] */
+         WHERE faq_id = #{faqId} AND use_yn = 'Y'
+    </select>
+
+    <update id="increaseViews">
+        /* increaseViews: FAQ 조회수 증가 - 조건: faqId */
+        UPDATE tb_faq SET view_cnt = view_cnt + 1 WHERE faq_id = #{faqId} AND use_yn = 'Y'   /* [FAQ] */
+    </update>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="faqId">
+        /* insert: FAQ 등록 - 값: 분류, 질문, 답변, 정렬 */
+        INSERT INTO tb_faq (category_code, question, answer, sort_ordr, use_yn, created_by, updated_by)   /* [FAQ] */
+        VALUES (#{categoryCode}, #{question}, #{answer}, #{sortOrdr}, 'Y', #{loginId}, #{loginId})
+    </insert>
+
+    <update id="update">
+        /* update: FAQ 수정 - 조건: faqId */
+        UPDATE tb_faq   /* [FAQ] */
+           SET category_code = #{categoryCode}, question = #{question}, answer = #{answer}, sort_ordr = #{sortOrdr},
+               updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE faq_id = #{faqId} AND use_yn = 'Y'
+    </update>
+
+    <update id="disable">
+        /* disable: FAQ 삭제(사용 안 함) - 조건: faqId */
+        UPDATE tb_faq   /* [FAQ] */
+           SET use_yn = 'N', updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE faq_id = #{faqId} AND use_yn = 'Y'
+    </update>
+
+</mapper>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/devportal/DeveloperAccessMapper.xml
+    프로그램 목적: 개발자 포털 접근 권한(개발자·최고관리자 역할) 확인 SQL
+    연결 Java   : com.ruda.wcp.module.devportal.support.DeveloperAccessMapper
+    ============================================================================
+    [작성 규칙] #{} 바인딩만 사용 (${} 금지). 시스템은 이 플랫폼(WCP) 고정: PlatformSql.wcpSysId
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.devportal.support.DeveloperAccessMapper">
+
+    <!--
+    .쿼리 Id : countRoleAssignments
+    .목적    : 로그인 사용자에게 지정 역할(예: SYS_ADMIN, DEVELOPER)이 유효하게 부여된 건수
+    .사용처  : DeveloperChecker.requireDeveloper
+    .Response: int (1 이상이면 접근 가능)
+    -->
+    <select id="countRoleAssignments" resultType="int">
+        /* countRoleAssignments: 개발자 포털 역할 할당 건수 - 조건: loginId, roleCodes */
+        SELECT COUNT(*)
+          FROM tb_user u                                     /* [사용자] */
+          JOIN tb_user_author ua ON ua.user_id = u.user_id   /* [사용자별 권한] */
+          JOIN tb_author_grp ag ON ag.author_grp_id = ua.author_grp_id   /* [권한그룹] */
+         WHERE u.login_id = #{loginId}                       /* 로그인 ID */
+           AND u.use_yn = 'Y'                                /* 사용 중인 계정 */
+           AND ag.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND ag.author_grp_code IN
+           <foreach collection="roleCodes" item="code" open="(" separator="," close=")">#{code}</foreach>   /* 허용 역할 */
+           AND ag.use_yn = 'Y'                               /* 사용 중인 권한그룹 */
+           AND (ua.valid_from IS NULL OR ua.valid_from &lt;= CURRENT_DATE)
+           AND (ua.valid_to IS NULL OR ua.valid_to &gt;= CURRENT_DATE)
+    </select>
+
+</mapper>

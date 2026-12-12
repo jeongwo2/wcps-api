@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/content/library/LibraryMapper.xml
+    프로그램 목적: 통합 자료실 파일(tb_file)·분류 그룹(tb_file_grp) 조회·등록·수정·논리 삭제 SQL
+    연결 Java   : com.ruda.wcp.module.content.library.mapper.LibraryMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL
+    - 시스템은 이 플랫폼(WCP) 고정: PlatformSql.wcpSysId
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.content.library.mapper.LibraryMapper">
+
+    <sql id="fileSearchFrom">
+          FROM tb_file f                                             /* [첨부파일] */
+          JOIN tb_file_grp g ON g.file_grp_id = f.file_grp_id        /* [파일 그룹] */
+    </sql>
+
+    <sql id="fileSearchWhere">
+        <where>
+            AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            AND g.ref_type = 'LIBRARY'                               /* 통합 자료실 파일만 */
+            AND f.del_yn = 'N'                                       /* 논리 삭제 제외 */
+            <if test="name != null and name != ''">
+            AND f.orgnl_file_nm LIKE CONCAT('%', #{name}, '%')       /* 파일명 부분 일치 */
+            </if>
+            <if test="category != null and category != ''">
+            AND g.ref_id = #{category}                               /* 분류 */
+            </if>
+        </where>
+    </sql>
+
+    <!--
+    .쿼리 Id : selectFileList / countFileList
+    .목적    : 자료실 파일 목록(등록 일시 최신순)·건수. 저장 경로·저장 파일명은 조회하지 않는다
+    .사용처  : LibraryService.getFiles
+    -->
+    <select id="selectFileList" parameterType="com.ruda.wcp.module.content.library.dto.request.LibraryFileSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectFileList: 자료실 파일 목록 - 조건: name, category, page, size */
+        SELECT f.file_id                                             /* 파일 PK */
+             , f.orgnl_file_nm                                       /* 원본 파일명 */
+             , g.ref_id AS category                                  /* 분류 */
+             , f.file_sz_cnt                                         /* 크기(Byte) */
+             , f.created_by                                          /* 등록자 */
+             , f.created_at                                          /* 등록 일시 */
+        <include refid="fileSearchFrom"/>
+        <include refid="fileSearchWhere"/>
+         ORDER BY f.created_at DESC, f.file_id DESC                  /* 최신순 고정 */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countFileList" parameterType="com.ruda.wcp.module.content.library.dto.request.LibraryFileSearchRequest"
+            resultType="long">
+        /* countFileList: 자료실 파일 건수 - 조건: name, category */
+        SELECT COUNT(*)
+        <include refid="fileSearchFrom"/>
+        <include refid="fileSearchWhere"/>
+    </select>
+
+    <select id="selectFileSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectFileSummary: 자료실 파일 단건 - 조건: fileId, 시스템 WCP, 통합 자료실 */
+        SELECT f.file_id                                       /* 첨부파일 ID(PK) */
+             , f.orgnl_file_nm                                 /* 원본 파일명 */
+             , g.ref_id AS category                            /* 연결 업무 식별값 */
+             , f.file_sz_cnt                                   /* 파일 크기(Byte) */
+             , f.created_by                                    /* 파일 등록자 ID */
+             , f.created_at                                    /* 최초 생성 일시 */
+        <include refid="fileSearchFrom"/>
+         WHERE f.file_id = #{fileId}                                 /* PK 조건 */
+           AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND g.ref_type = 'LIBRARY'                                /* 통합 자료실 파일만 */
+           AND f.del_yn = 'N'                                        /* 논리 삭제 제외 */
+    </select>
+
+    <select id="selectGroupId" resultType="long">
+        /* selectGroupId: 분류 그룹 PK - 조건: 시스템 WCP, LIBRARY, category (없으면 NULL) */
+        SELECT MIN(file_grp_id)
+          FROM tb_file_grp                                           /* [파일 그룹] */
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND ref_type = 'LIBRARY'                                  /* 통합 자료실 */
+           AND ref_id = #{category}                                  /* 분류 */
+    </select>
+
+    <insert id="insertGroup" parameterType="com.ruda.wcp.module.content.library.model.LibraryGroup"
+            useGeneratedKeys="true" keyProperty="fileGrpId" keyColumn="file_grp_id">
+        /* insertGroup: 분류 그룹 등록 - 값: refType, refId */
+        INSERT INTO tb_file_grp (sys_id, ref_type, ref_id, created_by)   /* [파일 그룹] */
+        VALUES (<include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, #{refType}, #{refId}, #{createdBy})
+    </insert>
+
+    <select id="countAllowedExtension" resultType="int">
+        /* countAllowedExtension: 사용 중인 파일 정책에서 허용한 확장자 여부 - 조건: 시스템 WCP, fileExtn */
+        SELECT COUNT(*)
+          FROM tb_file_policy_ext e                                  /* [허용 확장자] */
+          JOIN tb_file_policy p ON p.file_policy_id = e.file_policy_id   /* [파일 업로드 정책] */
+         WHERE p.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND p.use_yn = 'Y'                                        /* 사용 중인 정책만 */
+           AND e.file_extn = #{fileExtn}                             /* 소문자 확장자 */
+    </select>
+
+    <insert id="insertFile" parameterType="com.ruda.wcp.module.content.library.model.LibraryFile"
+            useGeneratedKeys="true" keyProperty="fileId" keyColumn="file_id">
+        /* insertFile: 자료실 파일 정보 등록 - 값: fileGrpId, orgnlFileNm, srvrFileNm, storageKey, fileSzCnt, fileExtn */
+        INSERT INTO tb_file (                                        /* [첨부파일] */
+               file_grp_id                                     /* 파일 그룹 ID */
+             , file_sort_ordr                                  /* 파일 표시 순서 */
+             , orgnl_file_nm                                   /* 원본 파일명 */
+             , srvr_file_nm                                    /* 서버 저장 파일명 */
+             , storage_provider                                /* 저장소 유형(LOCAL/NAS/S3) */
+             , storage_key,                                    /* 저장소 고유 키/경로 */
+               file_sz_cnt                                     /* 파일 크기(Byte) */
+             , file_extn                                       /* 파일 확장자 */
+             , file_status_code                                /* 파일 상태 코드 */
+             , del_yn                                          /* 논리삭제 여부(Y/N) */
+             , created_by                                      /* 파일 등록자 ID */
+             , updated_by                                      /* 최종 수정자 ID */
+        ) VALUES (
+               #{fileGrpId}                                    /* 파일 그룹 ID */
+             , 1                                               /* 파일 표시 순서 */
+             , #{orgnlFileNm}                                  /* 원본 파일명 */
+             , #{srvrFileNm}                                   /* 서버 저장 파일명 */
+             , 'LOCAL'                                         /* 저장소 유형(LOCAL/NAS/S3) */
+             , #{storageKey},                                  /* 저장소 고유 키/경로 */
+               #{fileSzCnt}                                    /* 파일 크기(Byte) */
+             , #{fileExtn}                                     /* 파일 확장자 */
+             , 'ACTIVE'                                        /* 파일 상태 코드 */
+             , 'N'                                             /* 논리삭제 여부(Y/N) */
+             , #{createdBy}                                    /* 파일 등록자 ID */
+             , #{updatedBy}                                    /* 최종 수정자 ID */
+        )
+    </insert>
+
+    <update id="updateFile" parameterType="com.ruda.wcp.module.content.library.model.LibraryFile">
+        /* updateFile: 자료실 파일 정보 수정 - 조건: fileId (저장 파일명·경로는 변경하지 않음) */
+        UPDATE tb_file                                               /* [첨부파일] */
+           SET file_grp_id   = #{fileGrpId}                          /* 분류 그룹 */
+             , orgnl_file_nm = #{orgnlFileNm}                        /* 원본 파일명 */
+             , file_sz_cnt   = #{fileSzCnt}                          /* 크기(Byte) */
+             , file_extn     = #{fileExtn}                           /* 확장자 */
+             , updated_at    = CURRENT_TIMESTAMP                     /* 변경 일시 */
+             , updated_by    = #{updatedBy}                          /* 변경자 */
+         WHERE file_id = #{fileId}                                   /* PK 조건 */
+           AND del_yn = 'N'                                          /* 논리 삭제 제외 */
+    </update>
+
+    <update id="deleteFile">
+        /* deleteFile: 자료실 파일 논리 삭제 - 조건: fileId, 통합 자료실 */
+        UPDATE tb_file                                               /* [첨부파일] */
+           SET del_yn     = 'Y'                                      /* 논리 삭제 */
+             , updated_at = CURRENT_TIMESTAMP                        /* 변경 일시 */
+             , updated_by = #{updatedBy}                             /* 변경자 */
+         WHERE file_id = #{fileId}                                   /* PK 조건 */
+           AND del_yn = 'N'                                          /* 이미 삭제된 건 제외 */
+           AND file_grp_id IN (SELECT file_grp_id FROM tb_file_grp
+                                WHERE ref_type = 'LIBRARY'
+                                  AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)   /* 통합 자료실 파일만 */
+    </update>
+
+    <!--
+    .쿼리 Id : selectPortalDocs
+    .목적    : 사용자 포털 사내 자료실 목록·단건(게시판 엔진 BRD_LIBRARY 글, 분류·문서번호·버전 등은 meta_json)
+    .사용처  : PortalLibraryService.list / download
+    .Request : postId(선택)
+    .Response: CamelHashMap 목록 (post_id, post_title, post_cntnt, meta_json, created_at, updated_at)
+    -->
+    <select id="selectPortalDocs" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPortalDocs: 사내 자료실 문서 - 조건: 게시 상태, 시스템 WCP, 단건 postId(선택) */
+        SELECT p.post_id                                             /* 게시물 ID */
+             , p.post_title                                          /* 자료명 */
+             , p.post_cntnt                                          /* 자료 설명 */
+             , p.meta_json                                           /* 분류·문서번호·주관 부서·버전·파일 정보 JSON */
+             , p.created_at                                          /* 등록 일시 */
+             , p.updated_at                                          /* 개정 일시 */
+          FROM tb_board_post p                                       /* [게시물] */
+          JOIN tb_board b ON b.board_id = p.board_id AND b.board_code = 'BRD_LIBRARY'   /* [게시판] 사내 자료실 */
+                         AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE p.post_status_code = 'NORMAL'                         /* 숨김 자료 제외 */
+        <if test="postId != null">AND p.post_id = #{postId}</if>
+         ORDER BY p.post_id
+         LIMIT 500
+    </select>
+
+</mapper>

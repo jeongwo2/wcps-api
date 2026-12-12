@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/adminportal/dashboard/AdminDashboardMapper.xml
+    프로그램 목적: 관리자 홈(처리 대기·최근 오류)·통계 대시보드·사용자별 메뉴 노출 미리보기 집계 SQL (읽기 전용)
+    연결 Java   : com.ruda.wcp.module.adminportal.dashboard.mapper.AdminDashboardMapper
+    ============================================================================
+    [작성 규칙] #{} 바인딩만 사용 (${} 금지). 기간은 from(포함) ~ toExclusive(미포함) 로 비교한다. 개인정보 컬럼은 조회하지 않는다.
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.adminportal.dashboard.mapper.AdminDashboardMapper">
+
+    <!-- ===================== 관리자 홈 ===================== -->
+
+    <select id="countPending" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* countPending: 처리 대기 건수 모음 - 휴가·표준 신청·문의·재처리 가능한 실패 배치 */
+        SELECT (SELECT COUNT(*) FROM tb_leave_request WHERE status_code = 'REQUESTED') AS leave_requests,   /* [휴가 신청] */
+               (SELECT COUNT(*) FROM tb_std_request WHERE status_code = 'REQUESTED') AS standard_requests,   /* [표준 신청] */
+               (SELECT COUNT(*) FROM tb_inquiry WHERE status_code = 'RECEIVED') AS inquiries,   /* [본인 문의] */
+               (SELECT COUNT(*) FROM tb_batch_run r WHERE r.status_code = 'FAILED'
+                   AND NOT EXISTS (SELECT 1 FROM tb_batch_run c WHERE c.retry_of_run_id = r.run_id)) AS failed_batches   /* [배치 실행 이력] */
+          FROM tb_sys WHERE sys_code = 'WCP'
+    </select>
+
+    <select id="countLoginsOn" resultType="int">
+        /* countLoginsOn: 기간 내 로그인 성공 건수 - 조건: from, toExclusive */
+        SELECT COUNT(*) FROM tb_sys_log   /* [통합 로그] */
+         WHERE log_cat_cd = 'ACCESS' AND result_code = 'SUCCESS' AND created_at &gt;= #{from} AND created_at &lt; #{toExclusive}
+    </select>
+
+    <select id="selectRecentErrors" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRecentErrors: 최근 오류 로그(요약) - 조건: 최신 limit 건. 본문(스택트레이스)은 조회하지 않는다 */
+        SELECT log_seq AS sys_log_id, trace_id, req_url, http_method, http_status, error_code, process_status_code, created_at
+          FROM tb_sys_log   /* [통합 로그] */
+         WHERE log_cat_cd = 'ERR' AND log_type_code = 'ERROR'
+         ORDER BY log_seq DESC
+         LIMIT #{limit}
+    </select>
+
+    <!-- ===================== 통계 ===================== -->
+
+    <select id="selectLoginDaily" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectLoginDaily: 일별 로그인 성공·실패 - 조건: from, toExclusive */
+        SELECT CAST(created_at AS DATE) AS stat_date,
+               SUM(CASE WHEN result_code = 'SUCCESS' THEN 1 ELSE 0 END) AS success_count,
+               SUM(CASE WHEN result_code = 'SUCCESS' THEN 0 ELSE 1 END) AS fail_count
+          FROM tb_sys_log   /* [통합 로그] */
+         WHERE log_cat_cd = 'ACCESS' AND created_at &gt;= #{from} AND created_at &lt; #{toExclusive}
+         GROUP BY CAST(created_at AS DATE)
+         ORDER BY stat_date
+    </select>
+
+    <select id="selectPostDaily" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPostDaily: 일별 게시글 등록 건수 - 조건: from, toExclusive */
+        SELECT CAST(created_at AS DATE) AS stat_date, COUNT(*) AS total_count
+          FROM tb_board_post   /* [게시글] */
+         WHERE created_at &gt;= #{from} AND created_at &lt; #{toExclusive}
+         GROUP BY CAST(created_at AS DATE)
+         ORDER BY stat_date
+    </select>
+
+    <select id="selectApprovalByStatus" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectApprovalByStatus: 기간 내 상신 결재 문서의 상태별 건수 - 조건: from, toExclusive */
+        SELECT status_code AS stat_key, COUNT(*) AS total_count
+          FROM tb_aprv_doc   /* [결재 문서] */
+         WHERE created_at &gt;= #{from} AND created_at &lt; #{toExclusive}
+         GROUP BY status_code
+         ORDER BY status_code
+    </select>
+
+    <select id="selectAttendanceByStatus" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectAttendanceByStatus: 기간 내 근태 상태별 건수 - 조건: from, toExclusive */
+        SELECT status_code AS stat_key, COUNT(*) AS total_count
+          FROM tb_attendance   /* [출퇴근 기록] */
+         WHERE work_date &gt;= #{from} AND work_date &lt; #{toExclusive}
+         GROUP BY status_code
+         ORDER BY status_code
+    </select>
+
+    <select id="selectNotificationByStatus" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectNotificationByStatus: 기간 내 알림 발송 상태별 건수 - 조건: from, toExclusive */
+        SELECT send_status_code AS stat_key, COUNT(*) AS total_count
+          FROM tb_ntcn_his   /* [알림 발송 이력] */
+         WHERE created_at &gt;= #{from} AND created_at &lt; #{toExclusive}
+         GROUP BY send_status_code
+         ORDER BY send_status_code
+    </select>
+
+    <select id="selectLeaveByStatus" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectLeaveByStatus: 기간 내 휴가 신청 상태별 건수 - 조건: from, toExclusive */
+        SELECT status_code AS stat_key, COUNT(*) AS total_count
+          FROM tb_leave_request   /* [휴가 신청] */
+         WHERE created_at &gt;= #{from} AND created_at &lt; #{toExclusive}
+         GROUP BY status_code
+         ORDER BY status_code
+    </select>
+
+    <!-- ===================== 사용자별 메뉴 노출 미리보기 ===================== -->
+
+    <select id="findLoginIdByUserId" resultType="java.lang.String">
+        /* findLoginIdByUserId: 사용자 PK -> 로그인 ID(사용 중인 계정만) - 조건: userId */
+        SELECT login_id FROM tb_user WHERE user_id = #{userId} AND use_yn = 'Y'   /* [사용자] */
+    </select>
+
+</mapper>

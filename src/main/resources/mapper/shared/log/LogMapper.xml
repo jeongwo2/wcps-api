@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/shared/log/LogMapper.xml
+    프로그램 목적: 공통 로그 기록 SQL - 통합 로그 tb_sys_log 에 분류(log_cat_cd)별로 기록: ERR 요청·오류, PII 개인정보 접근, ACCESS 로그인
+    연결 Java   : com.ruda.wcp.shared.log.LogMapper (호출은 LogRecorder 로만)
+    책임        : 공통 로그 INSERT (시스템 로그, 개인정보 접근 이력)
+    허용 의존   : PlatformSql.wcpSysId, tb_user(수행자 조회)
+    변경 영향   : LogRecorder 호출부 전체 (모든 API 요청 로그, 사용자 엑셀·잠금 해제 이력)
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 CamelHashMap(log) → #{log.키} 바인딩 (${} 금지)
+    - 시스템 PK 는 공통 조각 PlatformSql.wcpSysId 사용
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.shared.log.LogMapper">
+
+    <!--
+    .쿼리 Id : insertSysLog
+    .목적    : API 요청 시작(START)·종료(END)·오류(ERROR) 1행 기록
+    .사용처  : LogRecorder.recordSysLog (SysLogInterceptor)
+    .Request : log (CamelHashMap: traceId, logTypeCode, reqUrl, httpMethod, httpStatus, elapsedMs, connectIp,
+                    errorCode, exceptionClass, logCntnt, processStatusCode, createdBy)
+    .Response: int (1 = 기록됨)
+    -->
+    <insert id="insertSysLog">
+        /* insertSysLog: 시스템 로그 기록 - 구분: START, END, ERROR */
+        INSERT INTO tb_sys_log /* [통합 로그] */ (
+            sys_id /* 시스템 ID(PK) */,
+            log_cat_cd /* 로그 분류(ERR) */,
+            trace_id /* 분산 트랜잭션 추적 ID */,
+            log_type_code /* 로그 구분 코드(START/END/ERROR) */,
+            req_url /* 오류 발생 요청 URL */,
+            http_method /* HTTP 메서드(GET/POST 등) */,
+            http_status /* HTTP 응답 상태 코드 */,
+            elapsed_ms /* 요청 처리 시간(밀리초) */,
+            connect_ip /* 접속 IP */,
+            error_code /* 애플리케이션 오류 코드 */,
+            exception_class /* 발생 예외 클래스명 */,
+            log_cntnt /* 오류 상세 및 스택 추적 내용 */,
+            process_status_code /* 조치 상태 코드(OPEN/IN_PROGRESS/CLOSED) */,
+            created_by /* 최초 생성자 ID */,
+            updated_by /* 최종 수정자 ID */
+        ) VALUES (
+            <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>,   /* 시스템 (WCP) */
+            'ERR',                                           /* 분류: 요청·오류 */
+            #{log.traceId},                                  /* 요청 추적 ID */
+            #{log.logTypeCode},                              /* 로그 구분 */
+            #{log.reqUrl},                                   /* 요청 URL (쿼리스트링 제외) */
+            #{log.httpMethod},                               /* HTTP 메서드 */
+            #{log.httpStatus},                               /* 응답 상태 */
+            #{log.elapsedMs},                                /* 처리 시간 (ms) */
+            #{log.connectIp},                                /* 접속 IP */
+            #{log.errorCode},                                /* 오류 코드 */
+            #{log.exceptionClass},                           /* 예외 클래스 */
+            #{log.logCntnt},                                 /* 오류 상세 */
+            #{log.processStatusCode},                        /* 조치 상태 (ERROR 만) */
+            #{log.createdBy},
+            #{log.createdBy}
+        )
+    </insert>
+
+    <!--
+    .쿼리 Id : insertPersonalDataAccessLog
+    .목적    : 개인정보 접근 이력 기록 (조회·다운로드·잠금 해제 등)
+    .사용처  : LogRecorder.recordPersonalDataAccess (UserService 엑셀·잠금 해제)
+    .기능    : 수행자 user_id 는 로그인 ID 로 조회, 결과 코드는 기본값 SUCCESS
+    .Request : log (CamelHashMap: loginId, targetType, targetId, actionCode, purposeDesc, connectIp, traceId)
+    .Response: int (1 = 기록됨, 0 = 수행자 또는 시스템 없음)
+    -->
+    <insert id="insertPersonalDataAccessLog">
+        /* insertPersonalDataAccessLog: 개인정보 접근 이력 - 조건: loginId, 시스템 WCP */
+        INSERT INTO tb_sys_log /* [통합 로그] */ (
+            user_id /* 사용자 ID(PK) */,
+            sys_id /* 시스템 ID(PK) */,
+            log_cat_cd /* 로그 분류(PII) */,
+            result_code /* 처리 결과 */,
+            menu_id /* 메뉴 ID(PK) */,
+            target_type /* 조회 대상 업무 유형(USER/CUSTOMER 등) */,
+            target_id /* 조회 대상 식별값 */,
+            log_type_code /* 수행 행위(VIEW/EXPORT/UNLOCK 등) */,
+            purpose_desc /* 조회·다운로드 업무 목적 */,
+            connect_ip /* 접속 IP */,
+            trace_id /* 분산 트랜잭션 추적 ID */,
+            created_by /* 최초 생성자 ID */,
+            updated_by /* 최종 수정자 ID */
+        )
+        SELECT u.user_id                                     /* 수행자 */
+             , s.sys_id                                      /* 시스템 (WCP) */
+             , 'PII'                                         /* 분류: 개인정보 접근 */
+             , 'SUCCESS'                                     /* 결과 기본값 */
+             , NULL                                          /* 메뉴 - TODO 메뉴 식별 체계 확정 후 기록 */
+             , #{log.targetType}                             /* 대상 유형 */
+             , #{log.targetId}                               /* 대상 식별값 */
+             , #{log.actionCode}                             /* 행위 */
+             , #{log.purposeDesc}                            /* 사유 */
+             , #{log.connectIp}                              /* 접속 IP */
+             , #{log.traceId}                                /* 요청 추적 ID */
+             , #{log.loginId}
+             , #{log.loginId}
+          FROM tb_user /* [사용자 정보] */ u
+          JOIN tb_sys /* [시스템 정보] */ s ON s.sys_id /* 시스템 ID(PK) */ = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE u.login_id /* 로그인 계정 ID */ = #{log.loginId}
+    </insert>
+
+    <insert id="insertLoginHistory">
+        INSERT INTO tb_sys_log /* [통합 로그] */ (sys_id, log_cat_cd, user_id, login_id, log_type_code, result_code, connect_ip, trace_id, created_by)
+        VALUES(<include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>,'ACCESS',#{log.userId},#{log.loginId},'LOGIN',#{log.result},#{log.clientIp},#{log.traceId},'system')
+    </insert>
+</mapper>

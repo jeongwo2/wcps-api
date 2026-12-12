@@ -1,0 +1,7 @@
+# 테스트 전용 덮어쓰기 (classpath:/config/ 는 application-local.yml 보다 우선하며 속성 단위로 덮어쓴다)
+# 테스트는 건수·정렬 기대값이 고정돼 있으므로 기본 예제(h2_base_data.sql)만 적재한다.
+# 화면 예제 데이터(database/seed/U20261115_*.sql)는 local 실행(개발자 PC)에서만 추가 적재된다.
+spring:
+  sql:
+    init:
+      data-locations: optional:classpath:db/local/h2_base_data.sql

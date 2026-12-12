@@ -1,0 +1,342 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/system/organization/DepartmentMapper.xml
+    프로그램 목적: 조직·부서(tb_dept) 조회·등록·수정·상태 변경·삭제 SQL
+    연결 Java   : com.ruda.wcp.module.system.organization.mapper.DepartmentMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지)
+    - 조회 결과는 CamelHashMap (키 camelCase), 등록·수정 파라미터는 Department 모델
+    - dept_path·dept_level 은 서버(DepartmentService)가 계산한 값만 저장한다
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.system.organization.mapper.DepartmentMapper">
+
+    <!-- 부서 기본 컬럼 (목록·상세 공통) -->
+    <sql id="deptColumns">
+        d.dept_id                                            /* 부서 PK */
+      , d.parent_id                                          /* 상위 부서 PK */
+      , d.dept_code                                          /* 부서 코드 */
+      , d.dept_nm                                            /* 부서명 */
+      , d.dept_path                                          /* 계층 경로 (서버 계산) */
+      , d.dept_level                                         /* 계층 깊이 (서버 계산) */
+      , d.sort_ordr                                          /* 표시 순서 */
+      , d.use_yn                                             /* 사용 여부 */
+      , d.dept_nm_en, d.dept_type_code, d.source_code, d.portal_visible_yn, d.approval_auto_yn, d.valid_from, d.valid_to
+      , (SELECT COUNT(*) FROM tb_employee pe WHERE pe.dept_id=d.dept_id AND pe.use_yn='Y')
+        + (SELECT COUNT(*) FROM tb_user pu WHERE pu.dept_id=d.dept_id AND pu.employee_id IS NULL AND pu.use_yn='Y') AS primary_count
+    </sql>
+
+    <!--
+    .쿼리 Id : selectDepartmentList
+    .목적    : 부서 평면 목록 (Service 에서 트리 조립·검색·순환 검사·경로 계산)
+    .사용처  : DepartmentService.getDepartmentTree, getDepartmentOptions, validateParent, refreshPaths
+    .Request : includeInactive (boolean, false 면 사용 중만)
+    .Response: List<CamelHashMap>
+    -->
+    <!-- [변경 2026.11.12] selectActiveDepartmentOptions 를 이 쿼리로 통합 (선택 목록 = includeInactive false) -->
+    <select id="selectDepartmentList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDepartmentList: 부서 목록 - 조건: includeInactive */
+        SELECT <include refid="deptColumns"/>
+          FROM tb_dept d                                     /* [조직/부서] */
+        <if test="!includeInactive">
+         WHERE d.use_yn = 'Y'                                /* 사용 중인 부서만 */
+        </if>
+         ORDER BY d.sort_ordr, d.dept_id                     /* 형제 부서 표시 순서 (트리 조립 시 순서 유지) */
+    </select>
+
+    <!--
+    .쿼리 Id : selectDepartment
+    .목적    : 부서 상세 (상위 부서명·설명·소속 사용자 수·하위 부서 수·감사 정보)
+    .사용처  : DepartmentService.getDepartment, findDepartment(수정·상태 변경·삭제 전 확인)
+    .Request : deptId (Long)
+    .Response: Optional<CamelHashMap>
+    -->
+    <select id="selectDepartment" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDepartment: 부서 상세 - 조건: deptId */
+        SELECT <include refid="deptColumns"/>
+             , (SELECT m.user_id FROM tb_dept_manager m WHERE m.dept_id=d.dept_id AND m.manager_type_code='HEAD' AND m.use_yn='Y' AND m.start_date &lt;= CURRENT_DATE AND (m.end_date IS NULL OR m.end_date &gt;= CURRENT_DATE) ORDER BY m.start_date DESC, m.manager_id DESC LIMIT 1) AS manager_user_id
+             , (SELECT COALESCE(me.employee_nm, mu.user_nm) FROM tb_dept_manager m JOIN tb_user mu ON mu.user_id=m.user_id LEFT JOIN tb_employee me ON me.employee_id=mu.employee_id WHERE m.dept_id=d.dept_id AND m.manager_type_code='HEAD' AND m.use_yn='Y' AND m.start_date &lt;= CURRENT_DATE AND (m.end_date IS NULL OR m.end_date &gt;= CURRENT_DATE) ORDER BY m.start_date DESC, m.manager_id DESC LIMIT 1) AS manager_name
+             , (SELECT COUNT(DISTINCT c.user_id) FROM tb_user_concurrent_post c WHERE c.dept_id=d.dept_id AND c.use_yn='Y' AND c.start_date &lt;= CURRENT_DATE AND (c.end_date IS NULL OR c.end_date &gt;= CURRENT_DATE)) AS concurrent_count
+             , d.dept_desc                                   /* 부서 설명 */
+             , p.dept_nm AS parent_dept_nm                   /* 상위 부서명 (CamelHashMap 키: parentDeptNm) */
+             , (SELECT COUNT(*) FROM tb_user u LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id WHERE COALESCE(ue.dept_id, u.dept_id) = d.dept_id) AS user_count      /* 소속 사용자 수 */
+             , (SELECT COUNT(*) FROM tb_dept c WHERE c.parent_id = d.dept_id) AS child_count   /* 하위 부서 수 */
+             , d.created_at /* 최초 생성 일시 */
+             , d.created_by /* 최초 생성자 ID */
+             , d.updated_at                                  /* 수정 시 버전값 */
+             , d.updated_by /* 최종 수정자 ID */
+          FROM tb_dept d                                     /* [조직/부서] */
+          LEFT JOIN tb_dept p ON p.dept_id = d.parent_id     /* [상위 부서] */
+         WHERE d.dept_id /* 부서 ID(PK) */ = #{deptId}
+    </select>
+
+    <!-- countDeptCode: 부서 코드 중복 확인 (UNIQUE, 수정은 자기 자신 제외) -->
+    <select id="countDeptCode" resultType="int">
+        /* countDeptCode: 부서 코드 중복 검사 - 조건: deptCode */
+        SELECT COUNT(*)
+          FROM tb_dept /* [조직·부서 정보] */
+         WHERE dept_code /* 부서 코드 */ = #{deptCode}
+        <if test="excludeDeptId != null">
+           AND dept_id /* 부서 ID(PK) */ &lt;&gt; #{excludeDeptId}
+        </if>
+    </select>
+
+    <!-- [변경 2026.11.12] UserMapper.countActiveDepartment 를 부서 Mapper 로 이동 (부서 SQL 단일화) -->
+    <!-- countActiveDepartment: 지정 가능한(사용 중) 부서인지 확인 (UserService·DepartmentService 상위 부서 검증) -->
+    <select id="countActiveDepartment" resultType="int">
+        /* countActiveDepartment: 사용 중 부서 확인 - 조건: deptId */
+        SELECT COUNT(*)
+          FROM tb_dept /* [조직·부서 정보] */
+         WHERE dept_id /* 부서 ID(PK) */ = #{deptId}
+           AND use_yn /* 사용 여부(Y/N) */ = 'Y'
+    </select>
+
+    <!-- countChildDepartments: 하위 부서 건수 (삭제·미사용 전 확인) -->
+    <select id="countChildDepartments" resultType="int">
+        /* countChildDepartments: 하위 부서 건수 - 조건: deptId, activeOnly */
+        SELECT COUNT(*)
+          FROM tb_dept /* [조직·부서 정보] */
+         WHERE parent_id /* 상위 부서 ID */ = #{deptId}
+        <if test="activeOnly">
+           AND use_yn /* 사용 여부(Y/N) */ = 'Y'
+        </if>
+    </select>
+
+    <!-- countDepartmentUsers: 소속 사용자 건수 (삭제 전 확인) -->
+    <select id="countDepartmentUsers" resultType="int">
+        /* countDepartmentUsers: 소속 사용자 건수 - 조건: deptId */
+        SELECT (SELECT COUNT(*) FROM tb_user /* [사용자 정보] 직원 아닌 사용자 */ WHERE dept_id /* 부서 ID(PK) */ = #{deptId})
+             + (SELECT COUNT(*) FROM tb_employee /* [직원] */ WHERE dept_id = #{deptId})
+    </select>
+
+    <!-- insertDepartment: 부서 등록 (경로·깊이는 등록 후 updateDepartmentPath 로 서버 계산 값 저장) -->
+    <insert id="insertDepartment" parameterType="com.ruda.wcp.module.system.organization.model.Department"
+            useGeneratedKeys="true" keyProperty="deptId" keyColumn="dept_id">
+        /* insertDepartment: 부서 등록 */
+        INSERT INTO tb_dept /* [조직·부서 정보] */ (
+            dept_nm_en, dept_type_code, portal_visible_yn, approval_auto_yn, valid_from, valid_to,
+            parent_id /* 상위 부서 ID */,
+            dept_code /* 부서 코드 */,
+            dept_nm /* 부서명 */,
+            dept_desc /* 부서의 역할 및 담당 업무 설명 */,
+            sort_ordr /* 정렬 순서 */,
+            use_yn /* 사용 여부(Y/N) */,
+            created_by /* 최초 생성자 ID */,
+            updated_by /* 최종 수정자 ID */
+        ) VALUES (
+            #{deptNmEn}, #{deptTypeCode}, #{portalVisibleYn}, #{approvalAutoYn}, #{validFrom}, #{validTo},
+            #{parentId},                                       /* 상위 부서 ID */
+            #{deptCode},                                       /* 부서 코드 */
+            #{deptNm},                                         /* 부서명 */
+            #{deptDesc},                                       /* 부서의 역할 및 담당 업무 설명 */
+            #{sortOrdr},                                       /* 정렬 순서 */
+            #{useYn},                                          /* 사용 여부(Y/N) */
+            #{createdBy},                                      /* 최초 생성자 ID */
+            #{updatedBy}
+        )
+    </insert>
+
+    <!--
+    .쿼리 Id : updateDepartment
+    .목적    : 부서 수정 (낙관적 잠금: updated_at 이 요청 version 과 같을 때만)
+    .사용처  : DepartmentService.updateDepartment
+    .Request : dept (Department), version (LocalDateTime)
+    .Response: int (0 = 대상 없음 또는 다른 사용자가 먼저 수정)
+    -->
+    <update id="updateDepartment">
+        /* updateDepartment: 부서 수정 - 조건: deptId, version */
+        UPDATE tb_dept /* [조직·부서 정보] */
+           SET dept_nm_en=#{dept.deptNmEn}, dept_type_code=#{dept.deptTypeCode}, portal_visible_yn=#{dept.portalVisibleYn}, approval_auto_yn=#{dept.approvalAutoYn}, valid_from=#{dept.validFrom}, valid_to=#{dept.validTo},
+               parent_id /* 상위 부서 ID */ = #{dept.parentId},
+               dept_code /* 부서 코드 */ = #{dept.deptCode},
+               dept_nm /* 부서명 */ = #{dept.deptNm},
+               dept_desc /* 부서의 역할 및 담당 업무 설명 */ = #{dept.deptDesc},
+               sort_ordr /* 정렬 순서 */ = #{dept.sortOrdr},
+               use_yn /* 사용 여부(Y/N) */ = #{dept.useYn},
+               updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3),
+               updated_by /* 최종 수정자 ID */ = #{dept.updatedBy}
+         WHERE dept_id /* 부서 ID(PK) */ = #{dept.deptId}
+           AND updated_at = #{version}                       /* 낙관적 잠금 */
+    </update>
+
+    <!-- updateDepartmentPath: 서버 계산 경로·깊이 저장 (값이 같으면 갱신하지 않음, updated_at 은 명시적으로 유지) -->
+    <update id="updateDepartmentPath">
+        /* updateDepartmentPath: 부서 경로 갱신 - 조건: deptId */
+        UPDATE tb_dept /* [조직·부서 정보] */
+           SET dept_path /* 부서 계층 경로 */ = #{deptPath},
+               dept_level /* 조직 계층 깊이 */ = #{deptLevel},
+               updated_at = updated_at                       /* ON UPDATE 자동 갱신 방지 - 하위 부서 버전값 유지 */
+         WHERE dept_id /* 부서 ID(PK) */ = #{deptId}
+           AND (dept_path /* 부서 계층 경로 */ IS NULL OR dept_path /* 부서 계층 경로 */ &lt;&gt; #{deptPath} OR dept_level /* 조직 계층 깊이 */ &lt;&gt; #{deptLevel})
+    </update>
+
+    <!-- updateUseYn: 사용 상태 변경 -->
+    <update id="updateUseYn">
+        /* updateUseYn: 부서 사용 상태 변경 - 조건: deptId */
+        UPDATE tb_dept /* [조직·부서 정보] */
+           SET use_yn /* 사용 여부(Y/N) */ = #{useYn},
+               updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3),
+               updated_by /* 최종 수정자 ID */ = #{updatedBy}
+         WHERE dept_id /* 부서 ID(PK) */ = #{deptId}
+    </update>
+
+    <!-- deleteDepartment: 부서 삭제 (하위 부서·소속 사용자는 Service 에서 먼저 확인) -->
+    <delete id="deleteDepartment">
+        /* deleteDepartment: 부서 삭제 - 조건: deptId */
+        DELETE FROM tb_dept /* [조직·부서 정보] */
+         WHERE dept_id /* 부서 ID(PK) */ = #{deptId}
+    </delete>
+
+
+    <select id="lockOrganization" resultType="long" flushCache="true">SELECT dept_id FROM tb_dept ORDER BY dept_id FOR UPDATE</select>
+    <sql id="memberRows">
+        SELECT u.user_id, 'PRIMARY' AS affiliation, e.employee_no, e.employee_nm AS member_name,
+               e.position_code, e.duty_code, e.status_code AS employee_status, COALESCE(u.status_code,'UNISSUED') AS account_status,
+               CAST(NULL AS DATE) AS start_date, CAST(NULL AS DATE) AS end_date
+          FROM tb_employee e LEFT JOIN tb_user u ON u.employee_id=e.employee_id WHERE e.dept_id=#{deptId} AND e.use_yn='Y'
+        UNION ALL
+        SELECT u.user_id, 'PRIMARY', u.login_id, u.user_nm, u.position_code, u.duty_code, 'EXTERNAL', u.status_code,
+               CAST(NULL AS DATE), CAST(NULL AS DATE) FROM tb_user u WHERE u.dept_id=#{deptId} AND u.employee_id IS NULL AND u.use_yn='Y'
+        UNION ALL
+        SELECT u.user_id, 'CONCURRENT', COALESCE(e.employee_no,u.login_id), COALESCE(e.employee_nm,u.user_nm),
+               COALESCE(e.position_code,u.position_code), c.duty_code, COALESCE(e.status_code,'EXTERNAL'), u.status_code, c.start_date, c.end_date
+          FROM tb_user_concurrent_post c JOIN tb_user u ON u.user_id=c.user_id LEFT JOIN tb_employee e ON e.employee_id=u.employee_id
+         WHERE c.dept_id=#{deptId} AND c.use_yn='Y' AND c.start_date &lt;= #{today} AND (c.end_date IS NULL OR c.end_date &gt;= #{today})
+    </sql>
+    <sql id="memberFilter">
+        WHERE 1=1
+        <if test="search.affiliation != 'ALL'">AND r.affiliation=#{search.affiliation}</if>
+        <if test="search.keyword != null and search.keyword != ''">AND (r.member_name LIKE CONCAT('%',#{search.keyword},'%') OR r.employee_no LIKE CONCAT('%',#{search.keyword},'%'))</if>
+    </sql>
+    <sql id="directoryEmployeeWhere">
+        WHERE e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+          AND e.use_yn = 'Y'
+          AND e.status_code IN ('ACTIVE', 'ON_LEAVE')
+          AND d.use_yn = 'Y'
+          AND d.portal_visible_yn = 'Y'
+          AND (d.valid_from IS NULL OR d.valid_from &lt;= #{today})
+          AND (d.valid_to IS NULL OR d.valid_to &gt;= #{today})
+        <choose>
+          <when test="visibleDeptIds != null and visibleDeptIds.size() &gt; 0">
+            AND d.dept_id IN
+            <foreach collection="visibleDeptIds" item="visibleDeptId" open="(" separator="," close=")">
+              #{visibleDeptId}
+            </foreach>
+          </when>
+          <otherwise>AND 1 = 0</otherwise>
+        </choose>
+        <if test="search.deptId != null">AND e.dept_id = #{search.deptId}</if>
+        <if test="search.keyword != null and search.keyword != ''">
+          AND (e.employee_nm LIKE CONCAT('%', #{search.keyword}, '%')
+            OR d.dept_nm LIKE CONCAT('%', #{search.keyword}, '%')
+            OR COALESCE(pc.code_nm, e.position_code) LIKE CONCAT('%', #{search.keyword}, '%')
+            OR COALESCE(dc.code_nm, e.duty_code) LIKE CONCAT('%', #{search.keyword}, '%')
+            OR e.extension_no LIKE CONCAT('%', #{search.keyword}, '%'))
+        </if>
+    </sql>
+    <!--
+    .쿼리 Id : selectDirectoryDepartments
+    .목적    : 조직도 노출 정책을 Service 에서 계층 단위로 확인할 부서 목록 조회
+    .사용처  : DirectoryService.getDepartments
+    .기능    : 전사 부서 계층과 노출·유효기간 값 조회
+    .Request : 없음
+    .Response: CamelHashMap 목록
+    -->
+    <select id="selectDirectoryDepartments" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDirectoryDepartments: 일반 사용자 조직도 후보 조회 - 조건: 없음(전사 조직) */
+        SELECT d.dept_id /* 부서 ID */
+             , d.parent_id /* 상위 부서 ID */
+             , d.dept_code /* 부서 코드 */
+             , d.dept_nm /* 부서명 */
+             , d.dept_level /* 계층 */
+             , d.sort_ordr /* 정렬 순서 */
+             , d.use_yn /* 사용 여부 */
+             , d.portal_visible_yn /* 포털 노출 여부 */
+             , d.valid_from /* 유효 시작일 */
+             , d.valid_to /* 유효 종료일 */
+          FROM tb_dept d /* tb_dept 는 시스템 구분 컬럼이 없는 전사 단일 조직 */
+         ORDER BY d.sort_ordr, d.dept_id
+    </select>
+    <!--
+    .쿼리 Id : countDirectoryEmployees
+    .목적    : 일반 사용자 디렉터리 검색 결과 건수 조회
+    .사용처  : DirectoryService.searchEmployees
+    .기능    : 공개 부서 소속 재직·휴직 사원의 부서·이름·직급·직책·내선번호 검색
+    .Request : DirectorySearchRequest, today, visibleDeptIds
+    .Response: long
+    -->
+    <select id="countDirectoryEmployees" resultType="long">
+        /* countDirectoryEmployees: 공개 임직원 검색 건수 - 조건: deptId, keyword, today, visibleDeptIds */
+        SELECT COUNT(*)
+          FROM tb_employee e
+          JOIN tb_dept d ON d.dept_id = e.dept_id
+          LEFT JOIN tb_cmmn_code pc ON pc.code_val = e.position_code
+            AND pc.code_grp_id = (SELECT code_grp_id FROM tb_cmmn_code_grp
+              WHERE code_grp_code = 'POSI_CODE' AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+          LEFT JOIN tb_cmmn_code dc ON dc.code_val = e.duty_code
+            AND dc.code_grp_id = (SELECT code_grp_id FROM tb_cmmn_code_grp
+              WHERE code_grp_code = 'DUTY_CODE' AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+        <include refid="directoryEmployeeWhere"/>
+    </select>
+    <!--
+    .쿼리 Id : selectDirectoryEmployees
+    .목적    : 일반 사용자 임직원 찾기 결과를 페이지 단위로 조회
+    .사용처  : DirectoryService.searchEmployees
+    .기능    : 개인 연락처·사번·계정 식별자를 제외한 공개 업무 연락처 반환
+    .Request : DirectorySearchRequest, today, visibleDeptIds
+    .Response: CamelHashMap 목록
+    -->
+    <select id="selectDirectoryEmployees" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDirectoryEmployees: 공개 업무 연락처 조회 - 조건: deptId, keyword, today, visibleDeptIds, page, size */
+        SELECT e.employee_nm /* 성명 */ AS employee_nm
+             , d.dept_nm /* 부서명 */ AS dept_nm
+             , COALESCE(pc.code_nm, e.position_code) /* 직급명 */ AS position_nm
+             , COALESCE(dc.code_nm, e.duty_code) /* 직책명 */ AS duty_nm
+             , e.extension_no /* 업무 내선번호 */ AS extension_no
+          FROM tb_employee e
+          JOIN tb_dept d ON d.dept_id = e.dept_id
+          LEFT JOIN tb_cmmn_code pc ON pc.code_val = e.position_code
+            AND pc.code_grp_id = (SELECT code_grp_id FROM tb_cmmn_code_grp
+              WHERE code_grp_code = 'POSI_CODE' AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+          LEFT JOIN tb_cmmn_code dc ON dc.code_val = e.duty_code
+            AND dc.code_grp_id = (SELECT code_grp_id FROM tb_cmmn_code_grp
+              WHERE code_grp_code = 'DUTY_CODE' AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+        <include refid="directoryEmployeeWhere"/>
+         ORDER BY e.employee_nm, d.sort_ordr, e.employee_id
+         LIMIT #{search.size} OFFSET #{search.offset}
+    </select>
+    <select id="members" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT r.*, pc.code_nm AS position_name, dc.code_nm AS duty_name,
+          (SELECT COUNT(*) FROM tb_dept_manager m WHERE m.dept_id=#{deptId} AND m.user_id=r.user_id AND m.manager_type_code='HEAD'
+            AND m.use_yn='Y' AND m.start_date &lt;= #{today} AND (m.end_date IS NULL OR m.end_date &gt;= #{today})) AS head_count
+          FROM (<include refid="memberRows"/>) r
+          LEFT JOIN tb_cmmn_code pc ON pc.code_val=r.position_code AND pc.code_grp_id=(SELECT code_grp_id FROM tb_cmmn_code_grp WHERE code_grp_code='POSI_CODE' AND sys_id=<include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+          LEFT JOIN tb_cmmn_code dc ON dc.code_val=r.duty_code AND dc.code_grp_id=(SELECT code_grp_id FROM tb_cmmn_code_grp WHERE code_grp_code='DUTY_CODE' AND sys_id=<include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+          <include refid="memberFilter"/>
+         ORDER BY r.affiliation, r.member_name, r.employee_no LIMIT #{search.size} OFFSET #{search.offset}
+    </select>
+    <select id="memberCount" resultType="long">SELECT COUNT(*) FROM (<include refid="memberRows"/>) r <include refid="memberFilter"/></select>
+    <select id="eligibleHead" resultType="int">
+        SELECT COUNT(*) FROM tb_user u LEFT JOIN tb_employee e ON e.employee_id=u.employee_id
+         WHERE u.user_id=#{userId} AND u.use_yn='Y' AND u.status_code='ACTIVE' AND u.lock_yn='N'
+           AND (e.employee_id IS NULL OR (e.use_yn='Y' AND e.status_code='ACTIVE'))
+           AND (COALESCE(e.dept_id,u.dept_id)=#{deptId} OR EXISTS(SELECT 1 FROM tb_user_concurrent_post c WHERE c.user_id=u.user_id
+             AND c.dept_id=#{deptId} AND c.use_yn='Y' AND c.start_date &lt;= #{today} AND (c.end_date IS NULL OR c.end_date &gt;= #{today})))
+    </select>
+    <update id="closeHeads">UPDATE tb_dept_manager SET use_yn='N', updated_at=CURRENT_TIMESTAMP(3), updated_by=#{actor} WHERE dept_id=#{deptId} AND manager_type_code='HEAD' AND use_yn='Y' AND start_date &lt;= CURRENT_DATE AND (end_date IS NULL OR end_date &gt;= CURRENT_DATE)</update>
+    <insert id="assignHead">
+        INSERT INTO tb_dept_manager(dept_id,user_id,manager_type_code,start_date,use_yn,created_by,updated_by)
+        VALUES(#{deptId},#{userId},'HEAD',#{today},'Y',#{actor},#{actor})
+    </insert>
+    <select id="activeAssignments" resultType="int">
+        SELECT (SELECT COUNT(*) FROM tb_user_concurrent_post WHERE dept_id=#{deptId} AND use_yn='Y' AND (end_date IS NULL OR end_date &gt;= #{today}))
+             + (SELECT COUNT(*) FROM tb_dept_manager WHERE dept_id=#{deptId} AND use_yn='Y' AND (end_date IS NULL OR end_date &gt;= #{today}))
+    </select>
+    <update id="updateOrder">UPDATE tb_dept SET sort_ordr=#{sortOrdr}, updated_by=#{actor}, updated_at=CURRENT_TIMESTAMP(3) WHERE dept_id=#{deptId} AND updated_at=#{version}</update>
+
+    <select id="futureHeads" resultType="int">SELECT COUNT(*) FROM tb_dept_manager WHERE dept_id=#{deptId} AND manager_type_code='HEAD' AND use_yn='Y' AND start_date &gt; #{today}</select>
+</mapper>

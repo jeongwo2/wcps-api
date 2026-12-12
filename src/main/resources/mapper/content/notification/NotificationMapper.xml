@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/content/notification/NotificationMapper.xml
+    프로그램 목적: 알림 템플릿(tb_ntcn_tmpl) CRUD와 알림 발송 이력(tb_ntcn_his) 조회·재발송 요청 SQL
+    연결 Java   : com.ruda.wcp.module.content.notification.mapper.NotificationMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL
+    - 시스템은 이 플랫폼(WCP) 고정: PlatformSql.wcpSysId
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.content.notification.mapper.NotificationMapper">
+
+    <sql id="templateColumns">
+        ntcn_tmpl_id                                           /* 알림 템플릿 ID(PK) */
+      , tmpl_code                                              /* 알림 템플릿 코드 */
+      , tmpl_nm                                                /* 알림 템플릿명 */
+      , send_type_code                                         /* 발송 채널 코드(SMS/EMAIL/PUSH) */
+      , lang_code                                              /* 템플릿 언어 코드 */
+      , subject_tmpl                                           /* 알림 제목 템플릿 */
+      , tmpl_cntnt                                             /* 알림 본문 템플릿 */
+      , use_yn                                                 /* 사용 여부(Y/N) */
+      , created_at, created_by, updated_at, updated_by              /* 감사 컬럼 */
+    </sql>
+
+    <sql id="templateSearchWhere">
+        <where>
+            AND lang_code = 'ko'                                     /* 화면은 한국어 템플릿만 다룬다 */
+            <if test="tmplCode != null and tmplCode != ''">
+            AND tmpl_code LIKE CONCAT('%', #{tmplCode}, '%')         /* 코드 부분 일치 */
+            </if>
+            <if test="tmplNm != null and tmplNm != ''">
+            AND tmpl_nm LIKE CONCAT('%', #{tmplNm}, '%')             /* 이름 부분 일치 */
+            </if>
+            <if test="sendTypeCode != null and sendTypeCode != ''">
+            AND send_type_code = #{sendTypeCode}                     /* 발송 채널 */
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectTemplateList" parameterType="com.ruda.wcp.module.content.notification.dto.request.NotificationTemplateSearchRequest"
+            resultType="com.ruda.wcp.module.content.notification.model.NotificationTemplate">
+        /* selectTemplateList: 알림 템플릿 목록 - 조건: tmplCode, tmplNm, sendTypeCode, page, size */
+        SELECT <include refid="templateColumns"/>
+          FROM tb_ntcn_tmpl                                          /* [알림 템플릿] */
+        <include refid="templateSearchWhere"/>
+         ORDER BY tmpl_code
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countTemplateList" parameterType="com.ruda.wcp.module.content.notification.dto.request.NotificationTemplateSearchRequest"
+            resultType="long">
+        /* countTemplateList: 알림 템플릿 건수 - 조건: tmplCode, tmplNm, sendTypeCode */
+        SELECT COUNT(*)
+          FROM tb_ntcn_tmpl                                          /* [알림 템플릿] */
+        <include refid="templateSearchWhere"/>
+    </select>
+
+    <select id="selectTemplate" resultType="com.ruda.wcp.module.content.notification.model.NotificationTemplate">
+        /* selectTemplate: 알림 템플릿 단건 - 조건: ntcnTmplId */
+        SELECT <include refid="templateColumns"/>
+          FROM tb_ntcn_tmpl                                          /* [알림 템플릿] */
+         WHERE ntcn_tmpl_id = #{ntcnTmplId}                          /* PK 조건 */
+    </select>
+
+    <select id="countTemplateByCode" resultType="int">
+        /* countTemplateByCode: 템플릿 코드 중복 검사(한국어) - 조건: tmplCode */
+        SELECT COUNT(*)
+          FROM tb_ntcn_tmpl                                          /* [알림 템플릿] */
+         WHERE tmpl_code = #{tmplCode}                               /* 템플릿 코드 */
+           AND lang_code = 'ko'                                      /* 언어 (코드+언어 UNIQUE) */
+    </select>
+
+    <select id="countHistoryByTemplate" resultType="int">
+        /* countHistoryByTemplate: 템플릿을 사용한 발송 이력 건수 - 조건: ntcnTmplId */
+        SELECT COUNT(*)
+          FROM tb_ntcn_his                                           /* [알림 발송 이력] */
+         WHERE ntcn_tmpl_id = #{ntcnTmplId}                          /* 템플릿 조건 */
+    </select>
+
+    <insert id="insertTemplate" parameterType="com.ruda.wcp.module.content.notification.model.NotificationTemplate"
+            useGeneratedKeys="true" keyProperty="ntcnTmplId" keyColumn="ntcn_tmpl_id">
+        /* insertTemplate: 알림 템플릿 등록 - 값: tmplCode, tmplNm, sendTypeCode, langCode, subjectTmpl, tmplCntnt, useYn */
+        INSERT INTO tb_ntcn_tmpl (                                   /* [알림 템플릿] */
+               tmpl_code                                       /* 알림 템플릿 코드 */
+             , tmpl_nm                                         /* 알림 템플릿명 */
+             , send_type_code                                  /* 발송 채널 코드(SMS/EMAIL/PUSH) */
+             , lang_code                                       /* 템플릿 언어 코드 */
+             , subject_tmpl                                    /* 알림 제목 템플릿 */
+             , tmpl_cntnt                                      /* 알림 본문 템플릿 */
+             , use_yn                                          /* 사용 여부(Y/N) */
+             , created_by                                      /* 최초 생성자 ID */
+             , updated_by                                      /* 최종 수정자 ID */
+        ) VALUES (
+               #{tmplCode}                                     /* 알림 템플릿 코드 */
+             , #{tmplNm}                                       /* 알림 템플릿명 */
+             , #{sendTypeCode}                                 /* 발송 채널 코드(SMS/EMAIL/PUSH) */
+             , #{langCode}                                     /* 템플릿 언어 코드 */
+             , #{subjectTmpl}                                  /* 알림 제목 템플릿 */
+             , #{tmplCntnt}                                    /* 알림 본문 템플릿 */
+             , #{useYn}                                        /* 사용 여부(Y/N) */
+             , #{createdBy}                                    /* 최초 생성자 ID */
+             , #{updatedBy}                                    /* 최종 수정자 ID */
+        )
+    </insert>
+
+    <update id="updateTemplate" parameterType="com.ruda.wcp.module.content.notification.model.NotificationTemplate">
+        /* updateTemplate: 알림 템플릿 수정 - 조건: ntcnTmplId (코드·언어는 변경하지 않음) */
+        UPDATE tb_ntcn_tmpl                                          /* [알림 템플릿] */
+           SET tmpl_nm        = #{tmplNm}                            /* 템플릿명 */
+             , send_type_code = #{sendTypeCode}                      /* 발송 채널 */
+             , subject_tmpl   = #{subjectTmpl}                       /* 제목 */
+             , tmpl_cntnt     = #{tmplCntnt}                         /* 본문 */
+             , use_yn         = #{useYn}                             /* 사용 여부 */
+             , updated_at     = CURRENT_TIMESTAMP(3)                 /* 변경 일시 */
+             , updated_by     = #{updatedBy}                         /* 변경자 */
+         WHERE ntcn_tmpl_id = #{ntcnTmplId}                          /* PK 조건 */
+    </update>
+
+    <delete id="deleteTemplate">
+        /* deleteTemplate: 알림 템플릿 삭제 - 조건: ntcnTmplId */
+        DELETE FROM tb_ntcn_tmpl                                     /* [알림 템플릿] */
+         WHERE ntcn_tmpl_id = #{ntcnTmplId}                          /* PK 조건 */
+    </delete>
+
+    <sql id="historySearchWhere">
+        <where>
+            <if test="tmplCode != null and tmplCode != ''">
+            AND t.tmpl_code LIKE CONCAT('%', #{tmplCode}, '%')       /* 템플릿 코드 부분 일치 */
+            </if>
+            <if test="sendTypeCode != null and sendTypeCode != ''">
+            AND h.send_type_code = #{sendTypeCode}                   /* 발송 채널 */
+            </if>
+            <if test="sendStatusCode != null and sendStatusCode != ''">
+            AND h.send_status_code = #{sendStatusCode}               /* 발송 상태 */
+            </if>
+        </where>
+    </sql>
+
+    <!--
+    .쿼리 Id : selectHistoryList / countHistoryList
+    .목적    : 알림 발송 이력 목록(발송 일시 최신순)·건수. 발송 전(대기)은 등록 일시를 발송 일시 대신 쓴다
+    .사용처  : NotificationService.getHistories
+    -->
+    <select id="selectHistoryList" parameterType="com.ruda.wcp.module.content.notification.dto.request.NotificationHistorySearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectHistoryList: 알림 발송 이력 목록 - 조건: tmplCode, sendTypeCode, sendStatusCode, page, size */
+        SELECT h.ntcn_his_id                                         /* 이력 PK */
+             , COALESCE(h.sent_at, h.created_at) AS sent_at          /* 발송 일시 (미발송이면 등록 일시) */
+             , t.tmpl_code                                           /* 템플릿 코드 */
+             , h.send_type_code                                      /* 발송 채널 */
+             , h.receiver_addr                                       /* 수신자 주소 (응답에서 마스킹) */
+             , h.send_status_code                                    /* 발송 상태 */
+             , h.err_desc                                            /* 실패 사유 */
+          FROM tb_ntcn_his h                                         /* [알림 발송 이력] */
+          LEFT JOIN tb_ntcn_tmpl t ON t.ntcn_tmpl_id = h.ntcn_tmpl_id   /* [알림 템플릿] (삭제됐을 수 있음) */
+        <include refid="historySearchWhere"/>
+         ORDER BY COALESCE(h.sent_at, h.created_at) DESC, h.ntcn_his_id DESC   /* 최신순 고정 */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countHistoryList" parameterType="com.ruda.wcp.module.content.notification.dto.request.NotificationHistorySearchRequest"
+            resultType="long">
+        /* countHistoryList: 알림 발송 이력 건수 - 조건: tmplCode, sendTypeCode, sendStatusCode */
+        SELECT COUNT(*)
+          FROM tb_ntcn_his h                                         /* [알림 발송 이력] */
+          LEFT JOIN tb_ntcn_tmpl t ON t.ntcn_tmpl_id = h.ntcn_tmpl_id   /* [알림 템플릿] */
+        <include refid="historySearchWhere"/>
+    </select>
+
+    <update id="requestRetry">
+        /* requestRetry: 실패 건 재발송 대기 전환 - 조건: ntcnHisId, 상태 FAIL 만 */
+        UPDATE tb_ntcn_his                                           /* [알림 발송 이력] */
+           SET send_status_code = 'PENDING'                          /* 재발송 대기 */
+             , updated_at       = CURRENT_TIMESTAMP                  /* 변경 일시 */
+             , updated_by       = #{updatedBy}                       /* 요청자 */
+         WHERE ntcn_his_id = #{ntcnHisId}                            /* PK 조건 */
+           AND send_status_code = 'FAIL'                             /* 실패 건만 (성공 건 중복 발송 방지) */
+    </update>
+
+</mapper>

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/adminportal/content/BannerMapper.xml
+    프로그램 목적: 배너·팝업(tb_banner) 관리·노출 조회 SQL
+    연결 Java   : com.ruda.wcp.module.adminportal.content.mapper.BannerMapper
+    ============================================================================
+    [작성 규칙] #{} 바인딩만 사용 (${} 금지). 삭제는 use_yn = 'N' 논리 삭제.
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.adminportal.content.mapper.BannerMapper">
+
+    <sql id="columns">
+        banner_id, banner_type_code, position_code, title, content, link_url, start_date, end_date, sort_ordr, use_yn, updated_at
+    </sql>
+
+    <select id="selectAdminList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectAdminList: 배너·팝업 관리 목록 - 조건: type, 삭제 제외 */
+        SELECT <include refid="columns"/>
+          FROM tb_banner   /* [배너·팝업] */
+         WHERE use_yn = 'Y'
+        <if test="type != null">AND banner_type_code = #{type}</if>
+         ORDER BY banner_type_code, position_code, sort_ordr, banner_id
+    </select>
+
+    <select id="selectActive" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectActive: 오늘 노출 중인 배너·팝업 - 조건: 위치(선택), today */
+        SELECT <include refid="columns"/>
+          FROM tb_banner   /* [배너·팝업] */
+         WHERE use_yn = 'Y' AND start_date &lt;= #{today} AND end_date &gt;= #{today}
+        <if test="position != null">AND position_code = #{position}</if>
+         ORDER BY position_code, sort_ordr, banner_id
+    </select>
+
+    <select id="selectOne" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectOne: 배너·팝업 1건 - 조건: bannerId */
+        SELECT <include refid="columns"/>
+          FROM tb_banner   /* [배너·팝업] */
+         WHERE banner_id = #{bannerId} AND use_yn = 'Y'
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="bannerId">
+        /* insert: 배너·팝업 등록 - 값: 유형, 위치, 제목, 노출 기간 */
+        INSERT INTO tb_banner (banner_type_code, position_code, title, content, link_url, start_date, end_date, sort_ordr, use_yn, created_by, updated_by)   /* [배너·팝업] */
+        VALUES (#{typeCode}, #{positionCode}, #{title}, #{content}, #{linkUrl}, #{startDate}, #{endDate}, #{sortOrdr}, 'Y', #{loginId}, #{loginId})
+    </insert>
+
+    <update id="update">
+        /* update: 배너·팝업 수정 - 조건: bannerId */
+        UPDATE tb_banner   /* [배너·팝업] */
+           SET banner_type_code = #{typeCode}, position_code = #{positionCode}, title = #{title}, content = #{content},
+               link_url = #{linkUrl}, start_date = #{startDate}, end_date = #{endDate}, sort_ordr = #{sortOrdr},
+               updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE banner_id = #{bannerId} AND use_yn = 'Y'
+    </update>
+
+    <update id="disable">
+        /* disable: 배너·팝업 삭제(사용 안 함) - 조건: bannerId */
+        UPDATE tb_banner   /* [배너·팝업] */
+           SET use_yn = 'N', updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE banner_id = #{bannerId} AND use_yn = 'Y'
+    </update>
+
+</mapper>

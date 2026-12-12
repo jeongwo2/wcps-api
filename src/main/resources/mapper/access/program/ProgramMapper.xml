@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/access/program/ProgramMapper.xml
+    프로그램 목적: 프로그램·API(tb_prog) CRUD, 메뉴 연결(tb_menu_prog), 권한그룹별 API 호출 허용(tb_author_prog) SQL
+    연결 Java   : com.ruda.wcp.module.access.program.mapper.ProgramMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL
+    - 시스템은 이 플랫폼(WCP) 고정: PlatformSql.wcpSysId
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.access.program.mapper.ProgramMapper">
+
+    <sql id="programColumns">
+        p.prog_id                                              /* 프로그램·API ID */
+      , p.prog_code                                          /* 프로그램·API 코드 */
+      , p.prog_nm                                            /* 프로그램·API명 */
+      , p.prog_url                                           /* 요청 경로(URL) */
+      , p.http_method                                        /* HTTP 메서드 */
+      , p.use_yn                                               /* 사용 여부(Y/N) */
+      , p.updated_at                                           /* 최종 변경 일시 */
+      , p.prog_type_cd                                         /* 프로그램 유형(SCR/API/BAT) */
+      , p.biz_cd                                               /* 업무 구분 */
+      , p.prog_desc                                            /* 설명 */
+      , p.btn_codes                                            /* 화면 지원 버튼 */
+      , p.batch_job_id                                         /* 배치 Job/Bean ID */
+      , p.batch_cron                                           /* 배치 Cron */
+      , p.batch_desc                                           /* 배치 설명 */
+      , p.manual_run_yn                                        /* 배치 수동 실행 허용 */
+      , (SELECT MIN(m.menu_code)
+           FROM tb_menu_prog mp                                      /* [메뉴·API 매핑] */
+           JOIN tb_menu m ON m.menu_id = mp.menu_id                  /* [메뉴] */
+          WHERE mp.prog_id = p.prog_id) AS menu_code                 /* 연결된 메뉴 코드 */
+    </sql>
+
+    <sql id="programSearchWhere">
+        <where>
+            AND p.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            <if test="progCode != null and progCode != ''">
+            AND p.prog_code LIKE CONCAT('%', #{progCode}, '%')       /* API 코드 부분 일치 */
+            </if>
+            <if test="progUrl != null and progUrl != ''">
+            AND p.prog_url LIKE CONCAT('%', #{progUrl}, '%')         /* 경로 부분 일치 */
+            </if>
+            <if test="httpMethod != null and httpMethod != ''">
+            AND p.http_method = #{httpMethod}                        /* HTTP 방식 */
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectProgramList" parameterType="com.ruda.wcp.module.access.program.dto.request.ProgramSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectProgramList: 프로그램·API 목록 - 조건: progCode, progUrl, httpMethod, page, size */
+        SELECT <include refid="programColumns"/>
+          FROM tb_prog p                                             /* [프로그램·API] */
+        <include refid="programSearchWhere"/>
+         ORDER BY p.prog_code
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countProgramList" parameterType="com.ruda.wcp.module.access.program.dto.request.ProgramSearchRequest"
+            resultType="long">
+        /* countProgramList: 프로그램·API 건수 - 조건: progCode, progUrl, httpMethod */
+        SELECT COUNT(*)
+          FROM tb_prog p                                             /* [프로그램·API] */
+        <include refid="programSearchWhere"/>
+    </select>
+
+    <select id="selectProgramSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectProgramSummary: 프로그램·API 단건 - 조건: progId, 시스템 WCP */
+        SELECT <include refid="programColumns"/>
+          FROM tb_prog p                                             /* [프로그램·API] */
+         WHERE p.prog_id = #{progId}                                 /* PK 조건 */
+           AND p.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </select>
+
+    <select id="countProgramByCode" resultType="int">
+        /* countProgramByCode: API 코드 중복 검사 - 조건: 시스템 WCP, progCode */
+        SELECT COUNT(*)
+          FROM tb_prog                                               /* [프로그램·API] */
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND prog_code = #{progCode}                               /* API 코드 */
+    </select>
+
+    <select id="selectMenuIdByCode" resultType="long">
+        /* selectMenuIdByCode: 메뉴 코드로 메뉴 PK 조회 (없으면 NULL) - 조건: 시스템 WCP, menuCode */
+        SELECT MIN(menu_id)
+          FROM tb_menu                                               /* [메뉴] */
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND menu_code = #{menuCode}                               /* 메뉴 코드 */
+    </select>
+
+    <insert id="insertProgram" parameterType="com.ruda.wcp.module.access.program.model.Program"
+            useGeneratedKeys="true" keyProperty="progId" keyColumn="prog_id">
+        /* insertProgram: 프로그램·API 등록 - 값: progCode, progNm, progUrl, httpMethod, useYn */
+        INSERT INTO tb_prog (                                        /* [프로그램·API] */
+               sys_id                                          /* 시스템 ID */
+             , prog_code                                       /* 프로그램·API 코드 */
+             , prog_nm                                         /* 프로그램·API명 */
+             , prog_url                                        /* 요청 경로(URL) */
+             , http_method                                     /* HTTP 메서드(GET/POST 등) */
+             , use_yn                                          /* 사용 여부(Y/N) */
+             , prog_type_cd                                    /* 프로그램 유형 */
+             , biz_cd                                          /* 업무 구분 */
+             , prog_desc                                       /* 설명 */
+             , btn_codes                                       /* 화면 지원 버튼 */
+             , batch_job_id                                    /* 배치 Job ID */
+             , batch_cron                                      /* 배치 Cron */
+             , batch_desc                                      /* 배치 설명 */
+             , manual_run_yn                                   /* 수동 실행 허용 */
+             , created_by                                      /* 최초 생성자 ID */
+             , updated_by                                      /* 최종 수정자 ID */
+        ) VALUES (
+               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
+               #{progCode}                                     /* 프로그램·API 코드 */
+             , #{progNm}                                       /* 프로그램·API명 */
+             , #{progUrl}                                      /* 요청 경로(URL) */
+             , #{httpMethod}                                   /* HTTP 메서드(GET/POST 등) */
+             , #{useYn}                                        /* 사용 여부(Y/N) */
+             , #{progTypeCd}
+             , #{bizCd}
+             , #{progDesc}
+             , #{btnCodes}
+             , #{batchJobId}
+             , #{batchCron}
+             , #{batchDesc}
+             , #{manualRunYn}
+             , #{createdBy}                                    /* 최초 생성자 ID */
+             , #{updatedBy}                                    /* 최종 수정자 ID */
+        )
+    </insert>
+
+    <update id="updateProgram" parameterType="com.ruda.wcp.module.access.program.model.Program">
+        /* updateProgram: 프로그램·API 수정 - 조건: progId (API 코드는 변경하지 않음) */
+        UPDATE tb_prog                                               /* [프로그램·API] */
+           SET prog_nm     = #{progNm}                               /* 이름 */
+             , prog_url    = #{progUrl}                              /* 경로 */
+             , http_method = #{httpMethod}                           /* HTTP 방식 */
+             , use_yn      = #{useYn}                                /* 사용 여부 */
+             , prog_type_cd = #{progTypeCd}                          /* 유형 */
+             , biz_cd      = #{bizCd}                                /* 업무 구분 */
+             , prog_desc   = #{progDesc}                             /* 설명 */
+             , btn_codes   = #{btnCodes}                             /* 지원 버튼 */
+             , batch_job_id = #{batchJobId}                          /* 배치 Job ID */
+             , batch_cron  = #{batchCron}                            /* 배치 Cron */
+             , batch_desc  = #{batchDesc}                            /* 배치 설명 */
+             , manual_run_yn = #{manualRunYn}                        /* 수동 실행 허용 */
+             , updated_at  = CURRENT_TIMESTAMP(3)                    /* 변경 일시 */
+             , updated_by  = #{updatedBy}                            /* 변경자 */
+         WHERE prog_id = #{progId}                                   /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </update>
+
+    <delete id="deleteProgram">
+        /* deleteProgram: 프로그램·API 삭제 - 조건: progId, 시스템 WCP */
+        DELETE FROM tb_prog                                          /* [프로그램·API] */
+         WHERE prog_id = #{progId}                                   /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </delete>
+
+    <delete id="deleteMenuLinks">
+        /* deleteMenuLinks: 프로그램의 메뉴 연결 삭제 - 조건: progId */
+        DELETE FROM tb_menu_prog                                     /* [메뉴·API 매핑] */
+         WHERE prog_id = #{progId}                                   /* 프로그램 조건 */
+    </delete>
+
+    <insert id="insertMenuLink">
+        /* insertMenuLink: 메뉴 연결 등록 - 값: menuId, progId */
+        INSERT INTO tb_menu_prog (menu_id, prog_id, created_by)      /* [메뉴·API 매핑] */
+        VALUES (#{menuId}, #{progId}, #{loginId})
+    </insert>
+
+    <delete id="deleteAuthorLinksByProgram">
+        /* deleteAuthorLinksByProgram: 프로그램의 권한그룹 허용 기록 삭제 - 조건: progId */
+        DELETE FROM tb_author_prog                                   /* [권한그룹·API 매핑] */
+         WHERE prog_id = #{progId}                                   /* 프로그램 조건 */
+    </delete>
+
+    <select id="selectApiMappings" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectApiMappings: 화면의 API 보안 매핑 - 조건: progIds */
+        SELECT prog_id                                         /* 화면 프로그램 ID */
+             , http_method                                     /* HTTP 메서드 */
+             , api_path                                        /* API 경로 */
+             , action_cd                                       /* 요구 행위 권한 */
+             , audit_yn                                        /* 감사로그 여부 */
+          FROM tb_prog_api_map                                       /* [화면·API 보안 매핑] */
+         WHERE prog_id IN
+        <foreach collection="progIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+         ORDER BY prog_id, sort_no, map_id
+    </select>
+
+    <delete id="deleteApiMappings">
+        /* deleteApiMappings: 화면의 API 보안 매핑 전체 삭제 - 조건: progId */
+        DELETE FROM tb_prog_api_map                                  /* [화면·API 보안 매핑] */
+         WHERE prog_id = #{progId}                                   /* 화면 조건 */
+    </delete>
+
+    <insert id="insertApiMappings">
+        /* insertApiMappings: 화면의 API 보안 매핑 여러 건 등록 - 값: progId, mappings, loginId */
+        INSERT INTO tb_prog_api_map (prog_id, http_method, api_path, action_cd, audit_yn, sort_no, created_by)   /* [화면·API 보안 매핑] */
+        VALUES
+        <foreach collection="mappings" item="m" index="idx" separator=",">
+            (#{progId}, #{m.method}, #{m.path}, #{m.action}, #{m.auditYn}, #{idx}, #{loginId})
+        </foreach>
+    </insert>
+
+    <select id="countAuthorGroup" resultType="int">
+        /* countAuthorGroup: 권한그룹 존재 확인 - 조건: authorGrpId, 시스템 WCP */
+        SELECT COUNT(*)
+          FROM tb_author_grp                                         /* [권한그룹] */
+         WHERE author_grp_id = #{authorGrpId}                        /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </select>
+
+    <!--
+    .쿼리 Id : selectApiPermissions
+    .목적    : 사용 중인 전체 API 와 권한그룹의 호출 허용을 조인해 허용 기록이 없는 API 도 N(차단)으로 함께 조회
+    .사용처  : ProgramService.getApiPermissions
+    -->
+    <select id="selectApiPermissions" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectApiPermissions: 권한그룹별 API 호출 허용 - 조건: authorGrpId, 시스템 WCP */
+        SELECT p.prog_id                                       /* 프로그램·API ID(PK) */
+             , p.prog_code                                     /* 프로그램·API 코드 */
+             , p.prog_nm                                       /* 프로그램·API명 */
+             , p.prog_url                                      /* 요청 경로(URL) */
+             , p.http_method                                   /* HTTP 메서드(GET/POST 등) */
+             , COALESCE(ap.access_yn, 'N') AS access_yn              /* 허용 여부 (기록 없으면 N) */
+          FROM tb_prog p                                             /* [프로그램·API] */
+          LEFT JOIN tb_author_prog ap ON ap.prog_id = p.prog_id AND ap.author_grp_id = #{authorGrpId}   /* [권한그룹·API 매핑] */
+         WHERE p.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND p.use_yn = 'Y'                                        /* 사용 중인 API 만 */
+           AND p.prog_type_cd = 'API'                                /* 화면·배치는 API 호출 허용 대상이 아님 */
+         ORDER BY p.http_method, p.prog_url, p.prog_id
+    </select>
+
+    <select id="countUsablePrograms" resultType="int">
+        /* countUsablePrograms: 사용 중인 프로그램 수 - 조건: progIds, 시스템 WCP */
+        SELECT COUNT(*)
+          FROM tb_prog                                               /* [프로그램·API] */
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND use_yn = 'Y'                                          /* 사용 중인 API 만 */
+           AND prog_type_cd = 'API'                                  /* 화면·배치 제외 */
+           AND prog_id IN
+        <foreach collection="progIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <delete id="deleteAuthorLinks">
+        /* deleteAuthorLinks: 권한그룹의 API 호출 허용 전체 삭제 - 조건: authorGrpId */
+        DELETE FROM tb_author_prog                                   /* [권한그룹·API 매핑] */
+         WHERE author_grp_id = #{authorGrpId}                        /* 권한그룹 조건 */
+    </delete>
+
+    <insert id="insertAuthorLinks">
+        /* insertAuthorLinks: 권한그룹 API 호출 허용 여러 건 등록 - 값: authorGrpId, permissions, loginId */
+        INSERT INTO tb_author_prog (author_grp_id, prog_id, access_yn, created_by, updated_by)   /* [권한그룹·API 매핑] */
+        VALUES
+        <foreach collection="permissions" item="permission" separator=",">
+            (#{authorGrpId}, #{permission.progId}, #{permission.accessYn}, #{loginId}, #{loginId})
+        </foreach>
+    </insert>
+
+</mapper>

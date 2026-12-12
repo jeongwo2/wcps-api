@@ -1,0 +1,338 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.16</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.ruda.wcp</groupId>
+    <artifactId>wcps-api</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>wcps-api</name>
+    <description>Web Common Platform API</description>
+    <packaging>jar</packaging>
+
+    <properties>
+        <java.version>17</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <!-- Spring Boot BOM 에 없는 라이브러리 버전 (Boot 3.5 호환 라인) -->
+        <mybatis-spring-boot.version>3.0.5</mybatis-spring-boot.version>
+        <jjwt.version>0.11.5</jjwt.version>
+        <springdoc.version>2.8.17</springdoc.version>
+        <jasypt-spring-boot.version>3.0.5</jasypt-spring-boot.version>
+        <poi.version>5.5.1</poi.version>
+        <commons-io.version>2.22.0</commons-io.version>
+        <commons-text.version>1.15.0</commons-text.version>
+        <owasp-encoder.version>1.6.0</owasp-encoder.version>
+    </properties>
+
+    <dependencies>
+        <!-- =========================================================
+             1. Web / API 기본
+             ========================================================= -->
+
+        <!-- REST API 서버: Spring MVC + 내장 Tomcat + Jackson(JSON, jsr310 날짜 모듈 포함)
+             사용처: controller 패키지 (@RestController), RestClient 외부 API 호출 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- 입력값 검증(Bean Validation, Hibernate Validator)
+             사용처: Request DTO 의 @NotBlank/@Size/@Pattern, Controller 의 @Valid → 서버측 입력 검증(KISA 필수) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!-- AOP(AspectJ)
+             사용처: 공통 로깅/실행시간 측정 Aspect, 감사(audit) 로그, 권한 체크 등 횡단 관심사 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
+
+        <!-- 운영 모니터링 엔드포인트(/actuator/health, /actuator/info)
+             사용처: L4/Nginx 헬스체크, 운영 모니터링. 노출 범위는 application.yml 에서 제한 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- API 문서 자동화(OpenAPI 3 / Swagger UI)
+             사용처: /swagger-ui.html, /v3/api-docs. 연계/프런트 개발자 인터페이스 정의서 대체
+             운영에서는 비활성화(application.yml: springdoc.*.enabled) -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
+        </dependency>
+
+        <!-- =========================================================
+             2. 보안 / 인증
+             ========================================================= -->
+
+        <!-- 인증·인가·CSRF·보안헤더
+             사용처: config/SecurityConfig (SecurityFilterChain) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
+        <!-- JWT 발급/검증(JJWT) - api 는 컴파일, impl/jackson 은 런타임
+             사용처: 토큰 발급 서비스, JWT 인증 필터(OncePerRequestFilter) -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>${jjwt.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- 설정값 암호화(Jasypt): application.yml 의 DB 비밀번호 등을 ENC(...) 로 저장
+             사용처: application*.yml. 복호화 키는 환경변수 JASYPT_ENCRYPTOR_PASSWORD 로만 주입(하드코딩 금지)
+             기본 알고리즘 PBEWITHHMACSHA512ANDAES_256 사용 -->
+        <dependency>
+            <groupId>com.github.ulisesbocchio</groupId>
+            <artifactId>jasypt-spring-boot-starter</artifactId>
+            <version>${jasypt-spring-boot.version}</version>
+        </dependency>
+
+        <!-- 출력 인코딩(OWASP Java Encoder): XSS 방지용 HTML/JS/URL 컨텍스트별 이스케이프
+             사용처: 서버에서 HTML/메일 본문/엑셀 수식 등 사용자 입력을 출력하는 공통 유틸 (javax/jakarta 무관) -->
+        <dependency>
+            <groupId>org.owasp.encoder</groupId>
+            <artifactId>encoder</artifactId>
+            <version>${owasp-encoder.version}</version>
+        </dependency>
+
+        <!-- =========================================================
+             3. 데이터 접근 (MyBatis + MariaDB)
+             ========================================================= -->
+
+        <!-- MyBatis 매퍼(@Mapper + XML) - 파라미터는 #{} 바인딩만 사용
+             사용처: mapper 패키지 인터페이스, src/main/resources/mapper/**/*.xml
+             (spring-boot-starter-jdbc / HikariCP / 트랜잭션 매니저 포함) -->
+        <dependency>
+            <groupId>org.mybatis.spring.boot</groupId>
+            <artifactId>mybatis-spring-boot-starter</artifactId>
+            <version>${mybatis-spring-boot.version}</version>
+        </dependency>
+
+        <!-- MariaDB JDBC 드라이버 - dev / prod profile 에서 사용
+             (Oracle 은 ojdbc11, PostgreSQL 은 postgresql 로 교체) -->
+        <dependency>
+            <groupId>org.mariadb.jdbc</groupId>
+            <artifactId>mariadb-java-client</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- H2 인메모리 DB(MariaDB 호환 모드) - local profile 및 테스트 전용
+             사용처: application-local.yml. 실행 jar 에서는 제외(spring-boot-maven-plugin excludes) → 운영 배포본에 미포함 -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- =========================================================
+             4. 공통 유틸 / 파일
+             ========================================================= -->
+
+        <!-- 문자열/객체 유틸(StringUtils, ObjectUtils 등) - 버전은 Spring Boot BOM 관리
+             사용처: common.util, Service 의 null/공백 체크 -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
+        </dependency>
+
+        <!-- 텍스트 처리(StringEscapeUtils, 마스킹/치환 등)
+             사용처: common.util 의 문자열 이스케이프, 개인정보 마스킹 -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-text</artifactId>
+            <version>${commons-text.version}</version>
+        </dependency>
+
+        <!-- 파일 I/O(FilenameUtils, FileUtils)
+             사용처: 첨부파일 업로드/다운로드 - 확장자 화이트리스트 검사, 경로조작(Path Traversal) 방지 -->
+        <dependency>
+            <groupId>commons-io</groupId>
+            <artifactId>commons-io</artifactId>
+            <version>${commons-io.version}</version>
+        </dependency>
+
+        <!-- 엑셀(xlsx) 업로드/다운로드(Apache POI) - 대용량은 SXSSFWorkbook 사용
+             사용처: 목록 화면 엑셀 다운로드, 일괄 등록 엑셀 업로드 -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version}</version>
+        </dependency>
+
+        <!-- =========================================================
+             5. 개발 편의
+             ========================================================= -->
+
+        <!-- 보일러플레이트 제거(@Getter, @Builder, @RequiredArgsConstructor, @Slf4j)
+             사용처: DTO/VO, 생성자 주입. 컴파일 시점에만 사용(배포 jar 미포함) -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- @ConfigurationProperties 메타데이터 생성(IDE 자동완성)
+             사용처: config 패키지의 설정 바인딩 클래스 (예: JWT 만료시간, 파일 업로드 경로) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- 로컬 개발 자동 재시작/LiveReload - 패키징(jar) 시 자동 제외 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-devtools</artifactId>
+            <scope>runtime</scope>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- =========================================================
+             6. 테스트
+             ========================================================= -->
+
+        <!-- JUnit5, AssertJ, Mockito, MockMvc -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- 보안 테스트(@WithMockUser, csrf(), user()) - 사용처: SecurityConfigTest -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- 매퍼 단위 테스트(@MybatisTest) -->
+        <dependency>
+            <groupId>org.mybatis.spring.boot</groupId>
+            <artifactId>mybatis-spring-boot-starter-test</artifactId>
+            <version>${mybatis-spring-boot.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- local H2 기동 스크립트: 최종 스키마·최종 데이터(database/h2/h2_crt_*.sql, build_db_scripts.py 생성본)를 db/local 로 복사한다. -->
+            <resource>
+                <directory>../database/h2</directory>
+                <targetPath>db/local</targetPath>
+                <includes>
+                    <include>h2_crt_schema.sql</include>
+                    <include>h2_crt_data.sql</include>
+                </includes>
+            </resource>
+            <!-- 기본 예제 데이터(테스트가 건수·정렬을 고정해서 쓴다). crt_data 생성의 입력이기도 하다. -->
+            <resource>
+                <directory>../database/script-inputs</directory>
+                <targetPath>db/local</targetPath>
+                <includes>
+                    <include>h2_base_data.sql</include>
+                </includes>
+            </resource>
+            <!-- 월 단위 데이터 변경 스크립트(database/seed/CHANGESQL_*.sql)도 local H2 에 그대로 적재 → classpath:db/local/seed/
+                 (dev MariaDB 와 같은 파일을 쓰므로 예제 데이터를 두 벌로 관리하지 않는다) -->
+            <resource>
+                <directory>../database/seed</directory>
+                <targetPath>db/local/seed</targetPath>
+                <includes>
+                    <include>CHANGESQL_*.sql</include>
+                </includes>
+            </resource>
+            <!-- 채번 패치는 local 기본 데이터·월별 변경분 뒤 한 번 더 적용한다. -->
+            <resource>
+                <directory>../database/script-inputs</directory>
+                <targetPath>db/local/menu-id</targetPath>
+                <includes><include>P20261117_menu_ids_9_digits.sql</include></includes>
+            </resource>
+        </resources>
+        <plugins>
+            <!-- 배포 jar 에서 local 전용 스크립트(DROP 포함 DDL, 샘플 데이터) 제외 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <exclude>db/local/**</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+            <!-- Lombok / configuration-processor 를 어노테이션 프로세서로 명시 (JDK 21+ 권장 설정) -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.springframework.boot</groupId>
+                            <artifactId>spring-boot-configuration-processor</artifactId>
+                        </path>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <!-- repackage(실행 jar 생성) 단계에만 적용 → spring-boot:run(local) 에서는 H2 사용 가능
+                         실행 jar 에서 제외: Lombok(컴파일 전용), H2(local/테스트 전용, 운영 배포 금지) -->
+                    <execution>
+                        <id>repackage</id>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                        <configuration>
+                            <excludes>
+                                <exclude>
+                                    <groupId>org.projectlombok</groupId>
+                                    <artifactId>lombok</artifactId>
+                                </exclude>
+                                <exclude>
+                                    <groupId>com.h2database</groupId>
+                                    <artifactId>h2</artifactId>
+                                </exclude>
+                            </excludes>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

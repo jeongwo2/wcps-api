@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.adminportal.dashboard.mapper.StatisticsReportMapper">
+    <!-- Current direct department; unknown actors are included only in company totals. No payload or identity fields. -->
+    <sql id="departmentFilter"><if test="departmentId != null">AND COALESCE(e.dept_id, u.dept_id) = #{departmentId}</if></sql>
+    <select id="daily" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT stat_date, SUM(visitors) AS visitors, SUM(logins) AS logins, SUM(login_failures) AS login_failures, SUM(posts) AS posts, SUM(submitted) AS submitted, SUM(approved) AS approved, SUM(attendance) AS attendance, SUM(notifications) AS notifications, SUM(delivered) AS delivered FROM (
+        SELECT CAST(x.created_at AS DATE) AS stat_date, COUNT(DISTINCT CASE WHEN x.result_code = 'SUCCESS' THEN x.user_id END) AS visitors, SUM(CASE WHEN x.result_code = 'SUCCESS' THEN 1 ELSE 0 END) AS logins, SUM(CASE WHEN x.result_code = 'SUCCESS' THEN 0 ELSE 1 END) AS login_failures, 0 AS posts, 0 AS submitted, 0 AS approved, 0 AS attendance, 0 AS notifications, 0 AS delivered
+          FROM tb_sys_log x LEFT JOIN tb_user u ON u.user_id = x.user_id
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+         WHERE x.log_cat_cd = 'ACCESS' AND x.created_at &gt;= #{from} AND x.created_at &lt; #{to} AND x.log_type_code = 'LOGIN'
+         <include refid="departmentFilter"/>
+         GROUP BY CAST(x.created_at AS DATE)
+        UNION ALL
+        SELECT CAST(x.created_at AS DATE) AS stat_date, 0 AS visitors, 0 AS logins, 0 AS login_failures, COUNT(*) AS posts, 0 AS submitted, 0 AS approved, 0 AS attendance, 0 AS notifications, 0 AS delivered
+          FROM tb_board_post x LEFT JOIN tb_user u ON u.user_id = x.author_id
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+         WHERE x.created_at &gt;= #{from} AND x.created_at &lt; #{to} 
+         <include refid="departmentFilter"/>
+         GROUP BY CAST(x.created_at AS DATE)
+        UNION ALL
+        SELECT CAST(x.created_at AS DATE) AS stat_date, 0 AS visitors, 0 AS logins, 0 AS login_failures, 0 AS posts, COUNT(*) AS submitted, SUM(CASE WHEN x.status_code = 'APPROVED' THEN 1 ELSE 0 END) AS approved, 0 AS attendance, 0 AS notifications, 0 AS delivered
+          FROM tb_aprv_doc x LEFT JOIN tb_user u ON u.user_id = x.drafter_id
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+         WHERE x.created_at &gt;= #{from} AND x.created_at &lt; #{to} AND x.status_code != 'DRAFT'
+         <include refid="departmentFilter"/>
+         GROUP BY CAST(x.created_at AS DATE)
+        UNION ALL
+        SELECT CAST(x.work_date AS DATE) AS stat_date, 0 AS visitors, 0 AS logins, 0 AS login_failures, 0 AS posts, 0 AS submitted, 0 AS approved, COUNT(*) AS attendance, 0 AS notifications, 0 AS delivered
+          FROM tb_attendance x LEFT JOIN tb_user u ON u.user_id = x.user_id
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+         WHERE x.work_date &gt;= #{from} AND x.work_date &lt; #{to} 
+         <include refid="departmentFilter"/>
+         GROUP BY CAST(x.work_date AS DATE)
+        UNION ALL
+        SELECT CAST(x.created_at AS DATE) AS stat_date, 0 AS visitors, 0 AS logins, 0 AS login_failures, 0 AS posts, 0 AS submitted, 0 AS approved, 0 AS attendance, COUNT(*) AS notifications, SUM(CASE WHEN x.send_status_code = 'SUCCESS' THEN 1 ELSE 0 END) AS delivered
+          FROM tb_ntcn_his x LEFT JOIN tb_user u ON u.user_id = x.receiver_id
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+         WHERE x.created_at &gt;= #{from} AND x.created_at &lt; #{to} 
+         <include refid="departmentFilter"/>
+         GROUP BY CAST(x.created_at AS DATE)
+        ) daily_metrics GROUP BY stat_date ORDER BY stat_date
+    </select>
+    <select id="departments" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT d.dept_id, d.dept_nm,
+               (SELECT COUNT(*) FROM tb_employee e WHERE e.dept_id = d.dept_id AND e.status_code = 'ACTIVE' AND e.use_yn = 'Y'
+                 AND e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>) AS employees,
+               (SELECT COUNT(*) FROM tb_employee e JOIN tb_user u ON u.employee_id = e.employee_id
+                  WHERE e.dept_id = d.dept_id AND e.status_code = 'ACTIVE' AND e.use_yn = 'Y' AND u.use_yn = 'Y'
+                    AND e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+                    AND EXISTS (SELECT 1 FROM tb_sys_log l WHERE l.user_id = u.user_id
+                      AND l.log_cat_cd = 'ACCESS' AND l.log_type_code = 'LOGIN' AND l.result_code = 'SUCCESS' AND l.created_at &gt;= #{from} AND l.created_at &lt; #{to})) AS active
+          FROM tb_dept d WHERE d.use_yn = 'Y' ORDER BY d.sort_ordr, d.dept_id
+    </select>
+    <select id="holidays" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT start_date, end_date, repeat_yn FROM tb_biz_calendar
+         WHERE cal_type_code IN ('HOLIDAY', 'LEGAL_HOLIDAY', 'TEMPORARY_HOLIDAY')
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </select>
+</mapper>

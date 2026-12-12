@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/content/board/BoardMapper.xml
+    프로그램 목적: 게시물(tb_board_post) 조회·상태 변경·삭제 SQL. 게시판(tb_board)·작성자(tb_user)와 조인
+    연결 Java   : com.ruda.wcp.module.content.board.mapper.BoardMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL
+    - 시스템은 이 플랫폼(WCP) 고정: PlatformSql.wcpSysId
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.content.board.mapper.BoardMapper">
+
+    <sql id="postSearchFrom">
+          FROM tb_board_post p                                       /* [게시물] */
+          JOIN tb_board b ON b.board_id = p.board_id                 /* [게시판] */
+          JOIN tb_user u ON u.user_id = p.author_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id                  /* [사용자] 작성자 */
+    </sql>
+
+    <sql id="postSearchWhere">
+        <where>
+            AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 게시판 */
+            <if test="title != null and title != ''">
+            AND p.post_title LIKE CONCAT('%', #{title}, '%')         /* 제목 부분 일치 */
+            </if>
+            <if test="boardCode != null and boardCode != ''">
+            AND b.board_code = #{boardCode}                          /* 게시판 */
+            </if>
+            <if test="postStatusCode != null and postStatusCode != ''">
+            AND p.post_status_code = #{postStatusCode}               /* 상태 */
+            </if>
+        </where>
+    </sql>
+
+    <!--
+    .쿼리 Id : selectPostList / countPostList
+    .목적    : 게시물 목록(등록 일시 최신순)·건수. 본문은 조회하지 않는다
+    .사용처  : BoardService.getPosts
+    -->
+    <select id="selectPostList" parameterType="com.ruda.wcp.module.content.board.dto.request.BoardPostSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPostList: 게시물 목록 - 조건: title, boardCode, postStatusCode, page, size */
+        SELECT p.post_id                                             /* 게시물 PK */
+             , b.board_code                                          /* 게시판 코드 */
+             , b.board_nm                                            /* 게시판명 */
+             , p.post_title                                          /* 제목 */
+             , COALESCE(ue.employee_nm, u.user_nm) AS author_name                              /* 작성자 이름 (응답에서 마스킹) */
+             , p.created_at                                          /* 등록 일시 */
+             , p.view_cnt                                            /* 조회수 */
+             , (SELECT COUNT(*) FROM tb_board_comment c WHERE c.post_id = p.post_id) AS comment_cnt /* 실제 댓글 수 */
+             , p.post_status_code                                    /* 상태 */
+        <include refid="postSearchFrom"/>
+        <include refid="postSearchWhere"/>
+         ORDER BY p.created_at DESC, p.post_id DESC                  /* 최신순 고정 */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countPostList" parameterType="com.ruda.wcp.module.content.board.dto.request.BoardPostSearchRequest"
+            resultType="long">
+        /* countPostList: 게시물 건수 - 조건: title, boardCode, postStatusCode */
+        SELECT COUNT(*)
+        <include refid="postSearchFrom"/>
+        <include refid="postSearchWhere"/>
+    </select>
+
+    <update id="updatePostStatus">
+        /* updatePostStatus: 게시물 상태 변경 - 조건: postId */
+        UPDATE tb_board_post                                         /* [게시물] */
+           SET post_status_code = #{postStatusCode}                  /* NORMAL 또는 BLIND */
+             , updated_at       = CURRENT_TIMESTAMP                  /* 변경 일시 */
+             , updated_by       = #{updatedBy}                       /* 변경자 */
+         WHERE post_id = #{postId}                                   /* PK 조건 */
+    </update>
+
+    <delete id="deletePost">
+        /* deletePost: 게시물 삭제 - 조건: postId */
+        DELETE FROM tb_board_post                                    /* [게시물] */
+         WHERE post_id = #{postId}                                   /* PK 조건 */
+    </delete>
+
+</mapper>

@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/devportal/work/DevWorkMapper.xml
+    프로그램 목적: 개발자 할 일(tb_dev_task)·개발 일정(tb_dev_milestone)·빌드 이력(tb_dev_build)·개발 홈 집계 SQL
+    연결 Java   : com.ruda.wcp.module.devportal.work.mapper.DevWorkMapper
+    ============================================================================
+    [작성 규칙] #{} 바인딩만 사용 (${} 금지). 할 일은 항상 assignee_id 조건으로 본인 것만 다룬다.
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.devportal.work.mapper.DevWorkMapper">
+
+
+    <sql id="taskColumns">
+        task_id, task_type_code, title, status_code, due_date, ref_note
+    </sql>
+
+    <!-- ===================== 할 일 ===================== -->
+
+    <insert id="insertTask" useGeneratedKeys="true" keyProperty="taskId">
+        /* insertTask: 할 일 등록 - 값: assigneeId, 유형, 제목, 기한, 참조 */
+        INSERT INTO tb_dev_task (assignee_id, task_type_code, title, status_code, due_date, ref_note, created_by, updated_by)   /* [개발 할 일] */
+        VALUES (#{assigneeId}, #{taskTypeCode}, #{title}, 'TODO', #{dueDate}, #{refNote}, #{loginId}, #{loginId})
+    </insert>
+
+    <select id="selectMyTasks" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMyTasks: 내 할 일 목록 - 조건: assigneeId, status, type */
+        SELECT <include refid="taskColumns"/>
+          FROM tb_dev_task   /* [개발 할 일] */
+         WHERE assignee_id = #{assigneeId}
+        <if test="status != null">AND status_code = #{status}</if>
+        <if test="type != null">AND task_type_code = #{type}</if>
+         ORDER BY CASE WHEN status_code = 'DONE' THEN 1 ELSE 0 END, CASE WHEN due_date IS NULL THEN 1 ELSE 0 END, due_date, task_id
+    </select>
+
+    <select id="findMyTask" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* findMyTask: 내 할 일 1건 - 조건: assigneeId, taskId */
+        SELECT <include refid="taskColumns"/>
+          FROM tb_dev_task   /* [개발 할 일] */
+         WHERE assignee_id = #{assigneeId} AND task_id = #{taskId}
+    </select>
+
+    <update id="updateTaskStatus">
+        /* updateTaskStatus: 내 할 일 상태 변경 - 조건: assigneeId, taskId */
+        UPDATE tb_dev_task   /* [개발 할 일] */
+           SET status_code = #{status}, updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE assignee_id = #{assigneeId} AND task_id = #{taskId}
+    </update>
+
+    <update id="completeSupplementTask">
+        /* completeSupplementTask: 표준 보완 할 일 완료 처리 - 조건: assigneeId, refNote */
+        UPDATE tb_dev_task   /* [개발 할 일] */
+           SET status_code = 'DONE', updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE assignee_id = #{assigneeId} AND task_type_code = 'STD_SUPPLEMENT' AND ref_note = #{refNote} AND status_code &lt;&gt; 'DONE'
+    </update>
+
+    <select id="selectTasksInRange" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectTasksInRange: 기간 내 내 할 일(마감일 기준) - 조건: assigneeId, from, to */
+        SELECT <include refid="taskColumns"/>
+          FROM tb_dev_task   /* [개발 할 일] */
+         WHERE assignee_id = #{assigneeId} AND due_date &gt;= #{from} AND due_date &lt;= #{to}
+         ORDER BY due_date, task_id
+    </select>
+
+    <!-- ===================== 개발 일정 · 빌드 ===================== -->
+
+    <select id="selectMilestones" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMilestones: 기간 내 개발 일정 - 조건: from, to */
+        SELECT ms_id, project_name, ms_type_code, title, ms_date, status_code
+          FROM tb_dev_milestone   /* [개발 일정] */
+         WHERE ms_date &gt;= #{from} AND ms_date &lt;= #{to}
+         ORDER BY ms_date, ms_id
+    </select>
+
+    <insert id="insertMilestone" useGeneratedKeys="true" keyProperty="msId">
+        /* insertMilestone: 개발 일정 등록 - 값: 프로젝트, 유형, 제목, 일정일 */
+        INSERT INTO tb_dev_milestone (project_name, ms_type_code, title, ms_date, status_code, created_by, updated_by)   /* [개발 일정] */
+        VALUES (#{projectName}, #{msTypeCode}, #{title}, #{msDate}, 'PLANNED', #{loginId}, #{loginId})
+    </insert>
+
+    <insert id="insertBuild" useGeneratedKeys="true" keyProperty="buildId">
+        /* insertBuild: 빌드 결과 등록 - 값: 프로젝트, 빌드 번호, 상태 */
+        INSERT INTO tb_dev_build (project_name, build_no, status_code, finished_at, detail, created_by, updated_by)   /* [빌드 이력] */
+        VALUES (#{projectName}, #{buildNo}, #{statusCode}, #{finishedAt}, #{detail}, #{loginId}, #{loginId})
+    </insert>
+
+    <select id="selectRecentBuilds" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRecentBuilds: 최근 빌드 - 조건: 최신 limit 건 */
+        SELECT build_id, project_name, build_no, status_code, finished_at, detail
+          FROM tb_dev_build   /* [빌드 이력] */
+         ORDER BY build_id DESC
+         LIMIT #{limit}
+    </select>
+
+    <!-- ===================== 개발 홈 집계 ===================== -->
+
+    <select id="countDueOn" resultType="int">
+        /* countDueOn: 특정 날짜가 기한인 미완료 할 일 건수 - 조건: assigneeId, date */
+        SELECT COUNT(*) FROM tb_dev_task   /* [개발 할 일] */
+         WHERE assignee_id = #{assigneeId} AND status_code &lt;&gt; 'DONE' AND due_date = #{date}
+    </select>
+
+    <select id="countOverdue" resultType="int">
+        /* countOverdue: 기한이 지난 미완료 할 일 건수 - 조건: assigneeId, today */
+        SELECT COUNT(*) FROM tb_dev_task   /* [개발 할 일] */
+         WHERE assignee_id = #{assigneeId} AND status_code &lt;&gt; 'DONE' AND due_date &lt; #{today}
+    </select>
+
+    <select id="countOpenByType" resultType="int">
+        /* countOpenByType: 유형별 미완료 할 일 건수 - 조건: assigneeId, type */
+        SELECT COUNT(*) FROM tb_dev_task   /* [개발 할 일] */
+         WHERE assignee_id = #{assigneeId} AND status_code &lt;&gt; 'DONE' AND task_type_code = #{type}
+    </select>
+
+</mapper>

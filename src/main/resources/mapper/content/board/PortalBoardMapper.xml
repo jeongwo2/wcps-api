@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 사용자 게시판: 모든 게시물 접근에 WCP, 사용 중 게시판, 정상 상태를 적용한다. -->
+<mapper namespace="com.ruda.wcp.module.content.board.mapper.PortalBoardMapper">
+    <select id="listBoards" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* listBoards: 사용 중인 WCP 게시판 - 조건: 시스템, 사용 여부 */
+        SELECT board_id, board_nm FROM tb_board
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND use_yn = 'Y'
+         ORDER BY board_id
+    </select>
+    <select id="countBoard" resultType="int">
+        /* countBoard: 게시 가능한 게시판 - 조건: boardId, 시스템, 사용 여부 */
+        SELECT COUNT(*) FROM tb_board
+         WHERE board_id = #{boardId} AND use_yn = 'Y'
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </select>
+    <sql id="visibleFrom">
+        FROM tb_board_post p
+        JOIN tb_board b ON b.board_id = p.board_id
+        JOIN tb_user u ON u.user_id = p.author_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id
+    </sql>
+    <sql id="visibleWhere">
+        b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+        AND b.use_yn = 'Y' AND p.post_status_code = 'NORMAL'
+    </sql>
+    <sql id="searchWhere">
+        <include refid="visibleWhere"/>
+        <if test="boardId != null">AND p.board_id = #{boardId}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (p.post_title LIKE CONCAT('%', #{keyword}, '%') OR p.post_cntnt LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </sql>
+    <sql id="postColumns">
+        p.post_id, p.board_id, p.post_title AS title, p.author_id, COALESCE(ue.employee_nm, u.user_nm) AS author_name,
+        p.created_at, p.updated_at, p.view_cnt AS views,
+        (SELECT COUNT(*) FROM tb_board_comment c WHERE c.post_id = p.post_id) AS comment_count
+    </sql>
+    <select id="countPosts" resultType="long">
+        /* countPosts: 게시글 건수 - 조건: 게시판, 키워드 */
+        SELECT COUNT(*) <include refid="visibleFrom"/> WHERE <include refid="searchWhere"/>
+    </select>
+    <select id="listPosts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* listPosts: 게시글 목록 - 조건: 게시판, 키워드, 페이지 */
+        SELECT <include refid="postColumns"/>
+        <include refid="visibleFrom"/> WHERE <include refid="searchWhere"/>
+        ORDER BY p.created_at DESC, p.post_id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+    <select id="findPost" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* findPost: 게시글 상세 - 조건: postId, 정상 상태 */
+        SELECT <include refid="postColumns"/>, p.post_cntnt AS body
+        <include refid="visibleFrom"/> WHERE <include refid="visibleWhere"/> AND p.post_id = #{postId}
+    </select>
+    <update id="increaseViews">
+        /* increaseViews: 정상 게시글 조회수 증가 - 조건: postId */
+        UPDATE tb_board_post SET view_cnt = view_cnt + 1
+        WHERE post_id = #{postId} AND post_status_code = 'NORMAL'
+          AND board_id IN (SELECT board_id FROM tb_board WHERE use_yn = 'Y'
+              AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+    </update>
+    <insert id="insertPost" useGeneratedKeys="true" keyProperty="postId">
+        /* insertPost: 게시글 등록 - 조건: 사용 중인 게시판 */
+        INSERT INTO tb_board_post (board_id, post_title, post_cntnt, author_id, created_by, updated_by)
+        SELECT board_id, #{title}, #{body}, #{authorId}, #{createdBy}, #{updatedBy}
+          FROM tb_board WHERE board_id = #{boardId} AND use_yn = 'Y'
+          AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </insert>
+    <update id="updatePost">
+        /* updatePost: 작성자 본인 게시글 수정 - 조건: postId, authorId, 게시판 */
+        UPDATE tb_board_post SET board_id = #{boardId}, post_title = #{title}, post_cntnt = #{body},
+               updated_at = CURRENT_TIMESTAMP(3), updated_by = #{updatedBy}
+         WHERE post_id = #{postId} AND author_id = #{authorId} AND post_status_code = 'NORMAL'
+           AND board_id IN (SELECT board_id FROM tb_board WHERE use_yn = 'Y'
+               AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+           AND #{boardId} IN (SELECT board_id FROM tb_board WHERE use_yn = 'Y'
+               AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+    </update>
+    <delete id="deletePost">
+        /* deletePost: 작성자 본인 게시글 삭제 - 조건: postId, authorId */
+        DELETE FROM tb_board_post WHERE post_id = #{postId} AND author_id = #{authorId}
+          AND post_status_code = 'NORMAL' AND board_id IN
+          (SELECT board_id FROM tb_board WHERE use_yn = 'Y'
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+    </delete>
+    <select id="listComments" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* listComments: 댓글 목록 - 조건: postId */
+        SELECT c.comment_id, c.author_id, COALESCE(ue.employee_nm, u.user_nm) AS author_name,
+               c.comment_cntnt AS body, c.created_at
+          FROM tb_board_comment c JOIN tb_user u ON u.user_id = c.author_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id
+         WHERE c.post_id = #{postId} ORDER BY c.comment_id
+    </select>
+    <select id="findComment" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* findComment: 댓글 작성자 - 조건: postId, commentId */
+        SELECT comment_id, author_id FROM tb_board_comment
+         WHERE post_id = #{postId} AND comment_id = #{commentId}
+    </select>
+    <insert id="insertComment" useGeneratedKeys="true" keyProperty="commentId">
+        /* insertComment: 정상 게시글에 댓글 등록 - 조건: postId */
+        INSERT INTO tb_board_comment (post_id, author_id, comment_cntnt, created_by, updated_by)
+        SELECT p.post_id, #{authorId}, #{body}, #{createdBy}, #{updatedBy}
+          FROM tb_board_post p JOIN tb_board b ON b.board_id = p.board_id
+         WHERE p.post_id = #{postId} AND p.post_status_code = 'NORMAL' AND b.use_yn = 'Y'
+           AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </insert>
+    <delete id="deleteComment">
+        /* deleteComment: 본인 댓글 삭제 - 조건: postId, commentId, authorId */
+        DELETE FROM tb_board_comment WHERE post_id = #{postId} AND comment_id = #{commentId} AND author_id = #{authorId}
+          AND post_id IN (SELECT p.post_id FROM tb_board_post p JOIN tb_board b ON b.board_id = p.board_id
+              WHERE p.post_status_code = 'NORMAL' AND b.use_yn = 'Y'
+              AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+    </delete>
+</mapper>

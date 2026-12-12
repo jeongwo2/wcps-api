@@ -1,0 +1,497 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/access/usergroup/UserGroupMapper.xml
+    프로그램 목적: 사용자그룹(tb_user_group)·구성원(tb_user_group_member)·권한연계(tb_user_group_auth) SQL
+    연결 Java   : com.ruda.wcp.module.access.usergroup.mapper.UserGroupMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 (${} 금지). 정렬은 enum 이름으로 분기한 고정 SQL.
+    - 컬럼→필드 매핑은 map-underscore-to-camel-case 자동. 조인·집계 결과는 CamelHashMap.
+    - MariaDB 기준, local H2(MODE=MariaDB) 에서도 동작하는 표준 문법만 사용. 활성 판정은 CURRENT_DATE.
+    - 수정은 updated_at(version) 낙관적 잠금. 구성원·연계 종료는 valid_to 설정(소프트 종료).
+    - SQL 주석에는 물음표/세미콜론/샵 중괄호를 넣지 않는다.
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.access.usergroup.mapper.UserGroupMapper">
+
+    <!-- ================= 그룹 ================= -->
+
+    <!-- 그룹 조회 컬럼 (목록·상세·엑셀 공통). 활성 구성원/연계 수·상위명 포함 -->
+    <sql id="groupColumns">
+        g.user_group_id                                         /* 그룹 PK */
+      , g.group_code                                            /* 그룹 코드 */
+      , g.group_nm                                              /* 그룹명 */
+      , g.group_type_code                                       /* 그룹 유형 */
+      , g.parent_group_id                                       /* 상위 그룹 PK */
+      , pg.group_nm AS parent_group_nm                          /* 상위 그룹명 */
+      , g.group_desc                                            /* 그룹 설명 */
+      , g.valid_from                                            /* 적용 시작일 */
+      , g.valid_to                                              /* 적용 종료일 */
+      , g.use_yn                                                /* 사용 여부 */
+      , g.created_by                                            /* 등록자 */
+      , g.created_at                                            /* 등록 일시 */
+      , g.updated_by                                            /* 최종 변경자 */
+      , g.updated_at                                            /* 최종 변경 일시(=version) */
+      , (SELECT COUNT(*) FROM tb_user_group_member /* [사용자그룹 구성원] */ m
+          WHERE m.user_group_id /* 사용자그룹 ID(PK) */ = g.user_group_id /* 사용자그룹 ID(PK) */
+            AND (m.valid_to IS NULL OR m.valid_to >= CURRENT_DATE)) AS member_count   /* 활성 구성원 수 */
+      , (SELECT COUNT(*) FROM tb_user_group_auth /* [사용자그룹 권한연계] */ a
+          WHERE a.user_group_id /* 사용자그룹 ID(PK) */ = g.user_group_id /* 사용자그룹 ID(PK) */
+            AND (a.valid_to IS NULL OR a.valid_to >= CURRENT_DATE)) AS auth_count      /* 활성 연계 수 */
+    </sql>
+
+    <!-- 그룹 검색 조건 (목록·건수·엑셀 공통) -->
+    <sql id="groupSearchWhere">
+        <where>
+            <if test="groupTypeCode != null and groupTypeCode != ''">
+            AND g.group_type_code = #{groupTypeCode}             /* 유형 필터 */
+            </if>
+            <if test="useYn != null and useYn != ''">
+            AND g.use_yn = #{useYn}                              /* 사용 여부 */
+            </if>
+            <if test="groupName != null and groupName != ''">
+            AND g.group_nm LIKE CONCAT('%', #{groupName}, '%')   /* 그룹명 부분 일치 */
+            </if>
+            <if test="memberKeyword != null and memberKeyword != ''">
+            AND EXISTS (SELECT 1 FROM tb_user_group_member /* [사용자그룹 구성원] */ mk
+                          JOIN tb_user /* [사용자 정보] */ uk ON uk.user_id /* 사용자 ID(PK) */ = mk.user_id /* 사용자 ID(PK) */
+                          LEFT JOIN tb_employee uke ON uke.employee_id = uk.employee_id   /* [직원] */
+                         WHERE mk.user_group_id /* 사용자그룹 ID(PK) */ = g.user_group_id /* 사용자그룹 ID(PK) */
+                           AND (mk.valid_to /* 유효 종료일 */ IS NULL OR mk.valid_to /* 유효 종료일 */ >= CURRENT_DATE)
+                           AND (COALESCE(uke.employee_nm, uk.user_nm) /* 사용자 성명 */ LIKE CONCAT('%', #{memberKeyword}, '%')
+                                OR uk.login_id LIKE CONCAT('%', #{memberKeyword}, '%')))   /* 구성원 키워드 */
+            </if>
+        </where>
+    </sql>
+
+    <sql id="groupOrderBy">
+         ORDER BY
+        <choose>
+            <when test="sort != null and sort.name() == 'GROUP_NM'">g.group_nm, g.user_group_id        /* 그룹명순 */</when>
+            <when test="sort != null and sort.name() == 'UPDATED_AT'">g.updated_at DESC, g.user_group_id DESC /* 최근 수정순 */</when>
+            <otherwise>g.group_code                                                                    /* 기본: 코드순 */</otherwise>
+        </choose>
+    </sql>
+
+    <!-- selectGroupPage: 그룹 목록 -->
+    <select id="selectGroupPage"
+            parameterType="com.ruda.wcp.module.access.usergroup.dto.request.UserGroupSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectGroupPage: 그룹 목록 - 조건: groupTypeCode, useYn, groupName, memberKeyword */
+        SELECT <include refid="groupColumns"/>
+          FROM tb_user_group g                                  /* [사용자그룹] */
+          LEFT JOIN tb_user_group /* [사용자그룹] */ pg ON pg.user_group_id /* 사용자그룹 ID(PK) */ = g.parent_group_id /* 상위 그룹 ID(self) */
+        <include refid="groupSearchWhere"/>
+        <include refid="groupOrderBy"/>
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- countGroupPage: 그룹 목록 건수 -->
+    <select id="countGroupPage"
+            parameterType="com.ruda.wcp.module.access.usergroup.dto.request.UserGroupSearchRequest"
+            resultType="long">
+        /* countGroupPage: 그룹 목록 건수 */
+        SELECT COUNT(*)
+          FROM tb_user_group g                                  /* [사용자그룹] */
+        <include refid="groupSearchWhere"/>
+    </select>
+
+    <!-- selectGroupExportList: 엑셀용 그룹 목록 -->
+    <select id="selectGroupExportList"
+            parameterType="com.ruda.wcp.module.access.usergroup.dto.request.UserGroupSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectGroupExportList: 엑셀 목록 - 조건: 목록과 동일, 상한 100000 */
+        SELECT <include refid="groupColumns"/>
+          FROM tb_user_group g                                  /* [사용자그룹] */
+          LEFT JOIN tb_user_group /* [사용자그룹] */ pg ON pg.user_group_id /* 사용자그룹 ID(PK) */ = g.parent_group_id /* 상위 그룹 ID(self) */
+        <include refid="groupSearchWhere"/>
+        <include refid="groupOrderBy"/>
+         LIMIT 100000
+    </select>
+
+    <!-- selectGroupDetail: 그룹 상세(구성원/연계 수 포함) -->
+    <select id="selectGroupDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectGroupDetail: 그룹 상세 - 조건: groupId */
+        SELECT <include refid="groupColumns"/>
+          FROM tb_user_group g                                  /* [사용자그룹] */
+          LEFT JOIN tb_user_group /* [사용자그룹] */ pg ON pg.user_group_id /* 사용자그룹 ID(PK) */ = g.parent_group_id /* 상위 그룹 ID(self) */
+         WHERE g.user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
+    </select>
+
+    <!-- selectGroup: 그룹 단건(CRUD·검증용 모델) -->
+    <select id="selectGroup" resultType="com.ruda.wcp.module.access.usergroup.model.UserGroup">
+        /* selectGroup: 그룹 단건 - 조건: groupId */
+        SELECT user_group_id /* 사용자그룹 ID(PK) */, group_code /* 그룹 코드(유일) */, group_nm /* 그룹명 */, group_type_code /* 그룹 유형 코드(PROJECT/TASK/DEPT 등) */, parent_group_id /* 상위 그룹 ID(self) */, group_desc /* 그룹 설명 */,
+               valid_from /* 유효 시작일 */, valid_to /* 유효 종료일 */, use_yn /* 사용 여부(Y/N) */, created_at /* 최초 생성 일시 */, created_by /* 최초 생성자 ID */, updated_at /* 최종 변경 일시 */, updated_by /* 최종 수정자 ID */
+          FROM tb_user_group                                    /* [사용자그룹] */
+         WHERE user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
+    </select>
+
+    <!-- countByCode: 그룹 코드 중복(전체 유일) -->
+    <select id="countByCode" resultType="int">
+        /* countByCode: 그룹 코드 중복 - 조건: groupCode, excludeId */
+        SELECT COUNT(*)
+          FROM tb_user_group                                    /* [사용자그룹] */
+         WHERE group_code /* 그룹 코드(유일) */ = #{groupCode}
+        <if test="excludeId != null">
+           AND user_group_id /* 사용자그룹 ID(PK) */ != #{excludeId}
+        </if>
+    </select>
+
+    <!-- selectParentGroupId: 상위 그룹 PK(순환 검사용) -->
+    <select id="selectParentGroupId" resultType="java.lang.Long">
+        /* selectParentGroupId: 상위 그룹 PK - 조건: groupId */
+        SELECT parent_group_id /* 상위 그룹 ID(self) */ FROM tb_user_group /* [사용자그룹] */ WHERE user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
+    </select>
+
+    <!-- insertGroup: 그룹 등록 -->
+    <insert id="insertGroup" parameterType="com.ruda.wcp.module.access.usergroup.model.UserGroup"
+            useGeneratedKeys="true" keyProperty="userGroupId" keyColumn="user_group_id">
+        /* insertGroup: 그룹 등록 */
+        INSERT INTO tb_user_group (                             /* [사용자그룹] */
+               group_code /* 그룹 코드(유일) */, group_nm /* 그룹명 */, group_type_code /* 그룹 유형 코드(PROJECT/TASK/DEPT 등) */, parent_group_id /* 상위 그룹 ID(self) */, group_desc /* 그룹 설명 */,
+               valid_from /* 유효 시작일 */, valid_to /* 유효 종료일 */, use_yn /* 사용 여부(Y/N) */, created_by /* 최초 생성자 ID */, updated_by /* 최종 수정자 ID */
+        ) VALUES (
+               #{groupCode}                                    /* 그룹 코드(유일) */
+             , #{groupNm}                                      /* 그룹명 */
+             , #{groupTypeCode}                                /* 그룹 유형 코드(PROJECT/TASK/DEPT 등) */
+             , #{parentGroupId}                                /* 상위 그룹 ID(self) */
+             , #{groupDesc},                                   /* 그룹 설명 */
+               #{validFrom}                                    /* 적용 시작일 */
+             , #{validTo}                                      /* 적용 종료일 */
+             , #{useYn}                                        /* 사용 여부(Y/N) */
+             , #{createdBy}                                    /* 최초 생성자 ID */
+             , #{updatedBy}                                    /* 최종 수정자 ID */
+        )
+    </insert>
+
+    <!-- updateGroup: 그룹 수정(낙관적 잠금, 코드·사용여부 제외) -->
+    <update id="updateGroup">
+        /* updateGroup: 그룹 수정 - 조건: userGroupId, version */
+        UPDATE tb_user_group                                    /* [사용자그룹] */
+           SET group_nm /* 그룹명 */        = #{g.groupNm}
+             , group_type_code /* 그룹 유형 코드(PROJECT/TASK/DEPT 등) */ = #{g.groupTypeCode}
+             , parent_group_id /* 상위 그룹 ID(self) */ = #{g.parentGroupId}
+             , group_desc /* 그룹 설명 */      = #{g.groupDesc}
+             , valid_from /* 유효 시작일 */      = #{g.validFrom}
+             , valid_to /* 유효 종료일 */        = #{g.validTo}
+             , updated_at /* 최종 변경 일시 */      = CURRENT_TIMESTAMP(3)
+             , updated_by /* 최종 수정자 ID */      = #{g.updatedBy}
+         WHERE user_group_id /* 사용자그룹 ID(PK) */ = #{g.userGroupId}
+           AND updated_at    = #{version}                       /* 낙관적 잠금 */
+    </update>
+
+    <!-- updateGroupStatus: 사용여부 변경(낙관적 잠금) -->
+    <update id="updateGroupStatus">
+        /* updateGroupStatus: 사용여부 변경 - 조건: groupId, version */
+        UPDATE tb_user_group                                    /* [사용자그룹] */
+           SET use_yn /* 사용 여부(Y/N) */     = #{useYn}
+             , updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3)
+             , updated_by /* 최종 수정자 ID */ = #{updatedBy}
+         WHERE user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
+           AND updated_at    = #{version}                       /* 낙관적 잠금 */
+    </update>
+
+    <!-- ================= 구성원 ================= -->
+
+    <!-- 구성원 후보 검색 조건 (목록·건수 공통). groupId 는 포함여부 계산과 무관하게 조건에만 사용 안 함 -->
+    <sql id="candidateWhere">
+        <where>
+            u.use_yn = 'Y' AND u.status_code = 'ACTIVE'          /* 사용 가능한 사용자만 후보 */
+            <if test="deptId != null">
+            AND COALESCE(ue.dept_id, u.dept_id) = #{deptId}                            /* 부서 */
+            </if>
+            <if test="gradeCode != null and gradeCode != ''">
+            AND COALESCE(ue.position_code, u.position_code) = #{gradeCode}                   /* 직급 */
+            </if>
+            <if test="positionCode != null and positionCode != ''">
+            AND COALESCE(ue.duty_code, u.duty_code) = #{positionCode}                    /* 직책 */
+            </if>
+            <if test="keyword != null and keyword != ''">
+            AND (COALESCE(ue.employee_nm, u.user_nm) /* 사용자 성명 */ LIKE CONCAT('%', #{keyword}, '%')
+                 OR u.login_id LIKE CONCAT('%', #{keyword}, '%'))  /* 성명·로그인 ID */
+            </if>
+        </where>
+    </sql>
+
+    <!-- selectMemberCandidatePage: 구성원 후보(사용자) 목록 -->
+    <select id="selectMemberCandidatePage"
+            parameterType="com.ruda.wcp.module.access.usergroup.dto.request.MemberCandidateSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMemberCandidatePage: 구성원 후보 - 조건: groupId, deptId, gradeCode, positionCode, keyword */
+        SELECT u.user_id                                        /* 사용자 PK */
+             , u.login_id                                       /* 로그인 ID */
+             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm                                        /* 성명 */
+             , d.dept_nm                                        /* 부서명 */
+             , COALESCE(ue.position_code, u.position_code) AS position_code                                  /* 직급 */
+             , COALESCE(ue.duty_code, u.duty_code) AS duty_code                                      /* 직책 */
+             , <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameColumns"/>
+             , CASE WHEN EXISTS (SELECT 1 FROM tb_user_group_member /* [사용자그룹 구성원] */ mc
+                                  WHERE mc.user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
+                                    AND mc.user_id /* 사용자 ID(PK) */ = u.user_id /* 사용자 ID(PK) */
+                                    AND (mc.valid_to /* 유효 종료일 */ IS NULL OR mc.valid_to /* 유효 종료일 */ >= CURRENT_DATE))
+                    THEN 'Y' ELSE 'N' END AS included_yn         /* 그룹 활성 구성원 여부 */
+          FROM tb_user u                                        /* [사용자] */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+          LEFT JOIN tb_dept /* [조직·부서 정보] */ d ON d.dept_id /* 부서 ID(PK) */ = COALESCE(ue.dept_id, u.dept_id) /* 부서 ID(PK) */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameJoins"/>
+        <include refid="candidateWhere"/>
+         ORDER BY COALESCE(ue.employee_nm, u.user_nm) /* 사용자 성명 */, u.user_id /* 사용자 ID(PK) */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- countMemberCandidatePage: 구성원 후보 건수 -->
+    <select id="countMemberCandidatePage"
+            parameterType="com.ruda.wcp.module.access.usergroup.dto.request.MemberCandidateSearchRequest"
+            resultType="long">
+        /* countMemberCandidatePage: 구성원 후보 건수 */
+        SELECT COUNT(*)
+          FROM tb_user u                                        /* [사용자] */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+        <include refid="candidateWhere"/>
+    </select>
+
+    <!-- 구성원 목록 검색 조건 -->
+    <sql id="memberWhere">
+        <where>
+            m.user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
+            <if test="keyword != null and keyword != ''">
+            AND (COALESCE(ue.employee_nm, u.user_nm) /* 사용자 성명 */ LIKE CONCAT('%', #{keyword}, '%')
+                 OR u.login_id /* 로그인 계정 ID */ LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="memberStatus != null and memberStatus.name() == 'ACTIVE'">
+            AND (m.valid_to /* 유효 종료일 */ IS NULL OR m.valid_to /* 유효 종료일 */ >= CURRENT_DATE)
+            </if>
+            <if test="memberStatus != null and memberStatus.name() == 'ENDED'">
+            AND m.valid_to /* 유효 종료일 */ IS NOT NULL AND m.valid_to /* 유효 종료일 */ &lt; CURRENT_DATE
+            </if>
+        </where>
+    </sql>
+
+    <!-- selectMemberPage: 그룹 구성원 목록 -->
+    <select id="selectMemberPage"
+            parameterType="com.ruda.wcp.module.access.usergroup.dto.request.GroupMemberSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMemberPage: 그룹 구성원 - 조건: groupId, keyword, memberStatus */
+        SELECT m.user_group_member_id                           /* 구성원 PK */
+             , m.user_id                                        /* 사용자 PK */
+             , u.login_id                                       /* 로그인 ID */
+             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm                                        /* 성명 */
+             , d.dept_nm                                        /* 부서명 */
+             , COALESCE(ue.position_code, u.position_code) AS position_code                                  /* 직급 */
+             , COALESCE(ue.duty_code, u.duty_code) AS duty_code                                      /* 직책 */
+             , <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameColumns"/>
+             , m.group_role_code                                /* 그룹 내 역할 */
+             , m.valid_from                                     /* 적용 시작일 */
+             , m.valid_to                                       /* 적용 종료일 */
+             , m.updated_at                                     /* 최종 변경 일시 */
+          FROM tb_user_group_member m                           /* [그룹 구성원] */
+          JOIN tb_user /* [사용자 정보] */ u ON u.user_id /* 사용자 ID(PK) */ = m.user_id /* 사용자 ID(PK) */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+          LEFT JOIN tb_dept /* [조직·부서 정보] */ d ON d.dept_id /* 부서 ID(PK) */ = COALESCE(ue.dept_id, u.dept_id) /* 부서 ID(PK) */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameJoins"/>
+        <include refid="memberWhere"/>
+         ORDER BY COALESCE(ue.employee_nm, u.user_nm) /* 사용자 성명 */, m.user_group_member_id /* 그룹 구성원 ID(PK) */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- countMemberPage: 그룹 구성원 건수 -->
+    <select id="countMemberPage"
+            parameterType="com.ruda.wcp.module.access.usergroup.dto.request.GroupMemberSearchRequest"
+            resultType="long">
+        /* countMemberPage: 그룹 구성원 건수 */
+        SELECT COUNT(*)
+          FROM tb_user_group_member m                           /* [그룹 구성원] */
+          JOIN tb_user /* [사용자 정보] */ u ON u.user_id /* 사용자 ID(PK) */ = m.user_id /* 사용자 ID(PK) */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+        <include refid="memberWhere"/>
+    </select>
+
+    <!-- countActiveMembership: 활성 멤버십 중복 -->
+    <select id="countActiveMembership" resultType="int">
+        /* countActiveMembership: 활성 멤버십 중복 - 조건: groupId, userId, baseDate */
+        SELECT COUNT(*)
+          FROM tb_user_group_member                             /* [그룹 구성원] */
+         WHERE user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
+           AND user_id /* 사용자 ID(PK) */ = #{userId}
+           AND (valid_to /* 유효 종료일 */ IS NULL OR valid_to /* 유효 종료일 */ >= #{baseDate})
+    </select>
+
+    <!-- countUsableUser: 사용 가능한 사용자 -->
+    <select id="countUsableUser" resultType="int">
+        /* countUsableUser: 사용 가능한 사용자 - 조건: userId */
+        SELECT COUNT(*)
+          FROM tb_user                                          /* [사용자] */
+         WHERE user_id /* 사용자 ID(PK) */ = #{userId}
+           AND use_yn /* 사용 여부(Y/N) */ = 'Y'
+           AND status_code /* 계정 상태 코드 */ = 'ACTIVE'
+    </select>
+
+    <!-- insertMember: 구성원 추가 -->
+    <insert id="insertMember" parameterType="com.ruda.wcp.module.access.usergroup.model.UserGroupMember"
+            useGeneratedKeys="true" keyProperty="userGroupMemberId" keyColumn="user_group_member_id">
+        /* insertMember: 구성원 추가 */
+        INSERT INTO tb_user_group_member (                      /* [그룹 구성원] */
+               user_group_id /* 사용자그룹 ID(PK) */, user_id /* 사용자 ID(PK) */, group_role_code /* 그룹 내 역할 코드(OWNER/MANAGER/MEMBER) */, valid_from /* 유효 시작일 */, valid_to /* 유효 종료일 */, change_reason /* 변경 사유 */, created_by /* 최초 생성자 ID */, updated_by /* 최종 수정자 ID */
+        ) VALUES (
+               #{userGroupId}                                  /* 사용자그룹 ID */
+             , #{userId}                                       /* 사용자 ID */
+             , #{groupRoleCode}                                /* 그룹 내 역할 코드(OWNER/MANAGER/MEMBER) */
+             , #{validFrom}                                    /* 구성원 적용 시작일 */
+             , #{validTo}                                      /* 구성원 적용 종료일(종료 시 설정) */
+             , #{changeReason}                                 /* 최근 변경 사유 */
+             , #{createdBy}                                    /* 최초 생성자 ID */
+             , #{updatedBy}                                    /* 최종 수정자 ID */
+        )
+    </insert>
+
+    <!-- endMembers: 구성원 일괄 종료(valid_to 설정) -->
+    <update id="endMembers">
+        /* endMembers: 구성원 일괄 종료 - 조건: groupId, ids */
+        UPDATE tb_user_group_member                             /* [그룹 구성원] */
+           SET valid_to /* 유효 종료일 */      = #{endDate}
+             , change_reason /* 변경 사유 */ = #{changeReason}
+             , updated_at /* 최종 변경 일시 */    = CURRENT_TIMESTAMP(3)
+             , updated_by /* 최종 수정자 ID */    = #{updatedBy}
+         WHERE user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
+           AND user_group_member_id /* 그룹 구성원 ID(PK) */ IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+               #{id}
+        </foreach>
+    </update>
+
+    <!-- ================= 권한연계 ================= -->
+
+    <!-- selectAuthCandidatePage: 권한그룹 후보(연계 여부 포함, WCP 소속) -->
+    <select id="selectAuthCandidatePage"
+            parameterType="com.ruda.wcp.module.access.usergroup.dto.request.AuthGroupSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectAuthCandidatePage: 권한그룹 후보 - 조건: groupId, keyword */
+        SELECT ag.author_grp_id                                 /* 권한그룹 PK */
+             , ag.author_grp_code                               /* 권한그룹 코드 */
+             , ag.author_grp_nm                                 /* 권한그룹명 */
+             , CASE WHEN EXISTS (SELECT 1 FROM tb_user_group_auth /* [사용자그룹 권한연계] */ ac
+                                  WHERE ac.user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
+                                    AND ac.author_grp_id /* 권한그룹 ID(PK) */ = ag.author_grp_id /* 권한그룹 ID(PK) */
+                                    AND (ac.valid_to /* 유효 종료일 */ IS NULL OR ac.valid_to /* 유효 종료일 */ >= CURRENT_DATE))
+                    THEN 'Y' ELSE 'N' END AS linked_yn           /* 활성 연계 여부 */
+          FROM tb_author_grp ag                                 /* [권한그룹] */
+         WHERE ag.use_yn /* 사용 여부(Y/N) */ = 'Y'
+           AND ag.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 권한그룹 */
+        <if test="keyword != null and keyword != ''">
+           AND (ag.author_grp_code /* 권한그룹 코드 */ LIKE CONCAT('%', #{keyword}, '%')
+                OR ag.author_grp_nm /* 권한그룹명 */ LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+         ORDER BY ag.author_grp_code /* 권한그룹 코드 */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- countAuthCandidatePage: 권한그룹 후보 건수 -->
+    <select id="countAuthCandidatePage"
+            parameterType="com.ruda.wcp.module.access.usergroup.dto.request.AuthGroupSearchRequest"
+            resultType="long">
+        /* countAuthCandidatePage: 권한그룹 후보 건수 */
+        SELECT COUNT(*)
+          FROM tb_author_grp ag                                 /* [권한그룹] */
+         WHERE ag.use_yn /* 사용 여부(Y/N) */ = 'Y'
+           AND ag.sys_id /* 시스템 ID(PK) */ = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+        <if test="keyword != null and keyword != ''">
+           AND (ag.author_grp_code /* 권한그룹 코드 */ LIKE CONCAT('%', #{keyword}, '%')
+                OR ag.author_grp_nm /* 권한그룹명 */ LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </select>
+
+    <!-- selectAuthLinkPage: 그룹에 연계된 권한그룹(활성) -->
+    <select id="selectAuthLinkPage"
+            parameterType="com.ruda.wcp.module.access.usergroup.dto.request.AuthGroupSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectAuthLinkPage: 연계 권한그룹 - 조건: groupId, keyword */
+        SELECT a.user_group_auth_id                             /* 연계 PK */
+             , a.author_grp_id                                  /* 권한그룹 PK */
+             , ag.author_grp_code                               /* 권한그룹 코드 */
+             , ag.author_grp_nm                                 /* 권한그룹명 */
+             , a.data_scope_code                                /* 데이터 범위 */
+             , a.valid_from                                     /* 적용 시작일 */
+             , a.valid_to                                       /* 적용 종료일 */
+             , a.updated_at                                     /* 최종 변경 일시 */
+          FROM tb_user_group_auth a                             /* [그룹 권한연계] */
+          JOIN tb_author_grp /* [권한그룹 정보] */ ag ON ag.author_grp_id /* 권한그룹 ID(PK) */ = a.author_grp_id /* 권한그룹 ID(PK) */
+         WHERE a.user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
+           AND (a.valid_to IS NULL OR a.valid_to >= CURRENT_DATE)   /* 활성 연계만 */
+        <if test="keyword != null and keyword != ''">
+           AND (ag.author_grp_code /* 권한그룹 코드 */ LIKE CONCAT('%', #{keyword}, '%')
+                OR ag.author_grp_nm /* 권한그룹명 */ LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+         ORDER BY ag.author_grp_code /* 권한그룹 코드 */, a.user_group_auth_id /* 그룹 권한연계 ID(PK) */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- countAuthLinkPage: 연계 권한그룹 건수 -->
+    <select id="countAuthLinkPage"
+            parameterType="com.ruda.wcp.module.access.usergroup.dto.request.AuthGroupSearchRequest"
+            resultType="long">
+        /* countAuthLinkPage: 연계 권한그룹 건수 */
+        SELECT COUNT(*)
+          FROM tb_user_group_auth a                             /* [그룹 권한연계] */
+          JOIN tb_author_grp /* [권한그룹 정보] */ ag ON ag.author_grp_id /* 권한그룹 ID(PK) */ = a.author_grp_id /* 권한그룹 ID(PK) */
+         WHERE a.user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
+           AND (a.valid_to /* 유효 종료일 */ IS NULL OR a.valid_to /* 유효 종료일 */ >= CURRENT_DATE)
+        <if test="keyword != null and keyword != ''">
+           AND (ag.author_grp_code /* 권한그룹 코드 */ LIKE CONCAT('%', #{keyword}, '%')
+                OR ag.author_grp_nm /* 권한그룹명 */ LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </select>
+
+    <!-- countActiveAuthLink: 활성 연계 중복 -->
+    <select id="countActiveAuthLink" resultType="int">
+        /* countActiveAuthLink: 활성 연계 중복 - 조건: groupId, authGroupId, baseDate */
+        SELECT COUNT(*)
+          FROM tb_user_group_auth                               /* [그룹 권한연계] */
+         WHERE user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
+           AND author_grp_id /* 권한그룹 ID(PK) */ = #{authGroupId}
+           AND (valid_to /* 유효 종료일 */ IS NULL OR valid_to /* 유효 종료일 */ >= #{baseDate})
+    </select>
+
+    <!-- countUsableAuthGroup: 사용 가능한 권한그룹 -->
+    <select id="countUsableAuthGroup" resultType="int">
+        /* countUsableAuthGroup: 사용 가능한 권한그룹 - 조건: authGroupId */
+        SELECT COUNT(*)
+          FROM tb_author_grp                                    /* [권한그룹] */
+         WHERE author_grp_id /* 권한그룹 ID(PK) */ = #{authGroupId}
+           AND use_yn /* 사용 여부(Y/N) */ = 'Y'
+    </select>
+
+    <!-- insertAuthLink: 권한그룹 연계 추가 -->
+    <insert id="insertAuthLink" parameterType="com.ruda.wcp.module.access.usergroup.model.UserGroupAuth"
+            useGeneratedKeys="true" keyProperty="userGroupAuthId" keyColumn="user_group_auth_id">
+        /* insertAuthLink: 권한그룹 연계 추가 */
+        INSERT INTO tb_user_group_auth (                        /* [그룹 권한연계] */
+               user_group_id /* 사용자그룹 ID(PK) */, author_grp_id /* 권한그룹 ID(PK) */, data_scope_code /* 데이터 접근범위 코드 */, valid_from /* 유효 시작일 */, valid_to /* 유효 종료일 */, created_by /* 최초 생성자 ID */, updated_by /* 최종 수정자 ID */
+        ) VALUES (
+               #{userGroupId}                                  /* 사용자그룹 ID */
+             , #{authorGrpId}                                  /* 권한그룹 ID(tb_author_grp) */
+             , #{dataScopeCode}                                /* 데이터 범위 코드(ALL/DEPT/SELF 등) */
+             , #{validFrom}                                    /* 연계 적용 시작일 */
+             , #{validTo}                                      /* 연계 적용 종료일(종료 시 설정) */
+             , #{createdBy}                                    /* 최초 생성자 ID */
+             , #{updatedBy}                                    /* 최종 수정자 ID */
+        )
+    </insert>
+
+    <!-- endAuthLinks: 권한그룹 연계 일괄 종료(valid_to 설정) -->
+    <update id="endAuthLinks">
+        /* endAuthLinks: 연계 일괄 종료 - 조건: groupId, ids */
+        UPDATE tb_user_group_auth                               /* [그룹 권한연계] */
+           SET valid_to /* 유효 종료일 */   = #{endDate}
+             , updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3)
+             , updated_by /* 최종 수정자 ID */ = #{updatedBy}
+         WHERE user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
+           AND user_group_auth_id /* 그룹 권한연계 ID(PK) */ IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+               #{id}
+        </foreach>
+    </update>
+
+</mapper>

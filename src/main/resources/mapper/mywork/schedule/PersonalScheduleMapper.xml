@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.mywork.schedule.mapper.PersonalScheduleMapper">
+    <sql id="columns">
+        schedule_id AS id, user_id, kind, title, schedule_date AS `date`, schedule_time AS `time`, memo, done_yn
+    </sql>
+    <!-- .쿼리 Id: list / .목적: 월별 본인 일정 / .사용처: 목록 / .Request: userId, 기간 / .Response: 일정 목록 -->
+    <select id="list" resultType="com.ruda.wcp.module.mywork.schedule.model.PersonalSchedule">
+        /* list: 월별 개인 일정 - 조건: userId, 날짜 범위 */
+        SELECT <include refid="columns"/> FROM tb_personal_schedule
+        WHERE user_id = #{userId} AND schedule_date &gt;= #{start} AND schedule_date &lt;= #{end}
+        ORDER BY schedule_date, schedule_time, schedule_id
+    </select>
+    <!-- .쿼리 Id: find / .목적: 본인 일정 조회 / .사용처: 완료 전환·이동 / .Request: userId, id / .Response: 일정 -->
+    <select id="find" resultType="com.ruda.wcp.module.mywork.schedule.model.PersonalSchedule">
+        /* find: 본인 일정 조회 - 조건: userId, id */
+        SELECT <include refid="columns"/> FROM tb_personal_schedule WHERE user_id = #{userId} AND schedule_id = #{id}
+    </select>
+    <!-- .쿼리 Id: insert / .목적: 개인 일정 등록 / .사용처: 등록 / .Request: 일정 모델 / .Response: 생성 ID -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        /* insert: 개인 일정 등록 - 조건: 사용자, 입력값 */
+        INSERT INTO tb_personal_schedule (user_id, kind, title, schedule_date, schedule_time, memo, done_yn, created_by, updated_by)
+        VALUES (#{userId}, #{kind}, #{title}, #{date}, #{time}, #{memo}, 'N', #{createdBy}, #{updatedBy})
+    </insert>
+    <!-- .쿼리 Id: toggle / .목적: 할 일 완료 상태 전환 / .사용처: 완료 처리 / .Request: userId, id / .Response: 변경 건수 -->
+    <update id="toggle">
+        /* toggle: 본인 할 일 완료 전환 - 조건: userId, id, TODO */
+        UPDATE tb_personal_schedule SET done_yn = CASE WHEN done_yn = 'Y' THEN 'N' ELSE 'Y' END,
+            updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+        WHERE user_id = #{userId} AND schedule_id = #{id} AND kind = 'TODO'
+    </update>
+    <!-- .쿼리 Id: move / .목적: 본인 일정 이동 / .사용처: 달력 드래그·날짜 변경 / .기능: 날짜·시간·감사 정보 갱신 / .Request: userId, id, date, time, loginId / .Response: 변경 건수 -->
+    <update id="move">
+        /* move: 본인 일정 날짜·시간 변경 - 조건: userId, id */
+        UPDATE tb_personal_schedule SET schedule_date = #{date}, /* 이동 날짜 */
+            schedule_time = #{time}, /* 이동 시간 */
+            updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+        WHERE user_id = #{userId} AND schedule_id = #{id}
+    </update>
+    <!-- .쿼리 Id: delete / .목적: 본인 일정 삭제 / .사용처: 삭제 / .Request: userId, id / .Response: 삭제 건수 -->
+    <delete id="delete">
+        /* delete: 본인 일정 삭제 - 조건: userId, id */
+        DELETE FROM tb_personal_schedule WHERE user_id = #{userId} AND schedule_id = #{id}
+    </delete>
+</mapper>

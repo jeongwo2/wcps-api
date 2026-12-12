@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/operation/history/HistoryQueryMapper.xml
+    프로그램 목적: 사용자 변경·접속, 조직 개편, 부서 발령, 기준정보 변경 이력 조회와 공통코드 복원 SQL
+    연결 Java   : com.ruda.wcp.module.operation.history.mapper.HistoryQueryMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL
+    - 시스템은 이 플랫폼(WCP) 고정: PlatformSql.wcpSysId
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.operation.history.mapper.HistoryQueryMapper">
+
+    <!-- 사용자 변경 이력(tb_master_change_his, target_code USER)과 로그인 이력(tb_user_lgn_his)을 한 목록으로 묶는다. 이름은 직원 연결 시 직원명, 아니면 사용자 자체 이름 -->
+    <sql id="userHistoryUnion">
+        SELECT CONCAT('H', h.change_his_id) AS row_key                 /* 이력 구분 키 (H: 변경, L: 접속) */
+             , h.created_at AS changed_at                            /* 일시 */
+             , u.login_id AS login_id                                /* 로그인 ID */
+             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm        /* 이름 (응답에서 마스킹) */
+             , h.action_code AS action_code                          /* 구분 */
+             , h.after_val AS detail                                 /* 내용 */
+             , h.created_by AS changed_by                            /* 처리자 */
+             , h.connect_ip AS connect_ip                            /* IP (응답에서 마스킹) */
+          FROM tb_master_change_his h                                /* [변경 이력 통합] */
+          JOIN tb_user u ON u.user_id = h.ref_id                     /* [사용자] */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id /* [직원] */
+         WHERE h.target_code = 'USER'                                /* 사용자 변경 이력만 */
+         UNION ALL
+        SELECT CONCAT('L', l.log_seq)
+           , l.created_at                                      /* 기록 일시 */
+             , COALESCE(u.login_id, l.login_id)                      /* 미등록 계정 시도는 입력한 ID */
+           , COALESCE(ue.employee_nm, u.user_nm)               /* 사용자 성명 */
+             , 'LOGIN'
+             , CASE WHEN l.result_code = 'SUCCESS' THEN '웹 공통 플랫폼 로그인 성공' ELSE '로그인 실패' END
+             , COALESCE(u.login_id, l.login_id)
+           , l.connect_ip                                      /* 처리 요청 IP */
+          FROM tb_sys_log l                                          /* [통합 로그] */
+          LEFT JOIN tb_user u ON u.user_id = l.user_id               /* [사용자] */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id /* [직원] */
+         WHERE l.log_cat_cd = 'ACCESS' AND l.log_type_code = 'LOGIN'  /* 로그인 이벤트만 */
+    </sql>
+
+    <sql id="userHistoryWhere">
+        <where>
+            <if test="keyword != null and keyword != ''">
+            AND t.login_id LIKE CONCAT('%', #{keyword}, '%')         /* 로그인 ID 부분 일치 */
+            </if>
+            <if test="code != null and code != ''">
+            AND t.action_code = #{code}                              /* 구분 */
+            </if>
+            <if test="fromDate != null">
+            AND t.changed_at &gt;= #{fromDate}                             /* 조회 시작일 0시 이상 */
+            </if>
+            <if test="toDateExclusive != null">
+            AND t.changed_at &lt; #{toDateExclusive}                       /* 종료일 다음 날 0시 미만 = 종료일 포함 */
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectUserHistoryList" parameterType="com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserHistoryList: 사용자 변경·접속 이력 - 조건: keyword, code, 기간, page, size */
+        SELECT t.row_key                                     /* 행 식별 키 */
+             , t.changed_at                                  /* 변경 일시 */
+             , t.login_id                                      /* 로그인 계정 ID */
+             , t.user_nm                                       /* 사용자 성명 */
+             , t.action_code                                   /* 변경 유형(REGISTER/MODIFY/LOCK/UNLOCK) */
+             , t.detail                                      /* 변경 상세 내용 */
+             , t.changed_by                                  /* 변경자 */
+             , t.connect_ip                                    /* 처리 요청 IP */
+          FROM (<include refid="userHistoryUnion"/>) t
+        <include refid="userHistoryWhere"/>
+         ORDER BY t.changed_at DESC, t.row_key DESC                  /* 최신순 고정 */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countUserHistoryList" parameterType="com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest"
+            resultType="long">
+        /* countUserHistoryList: 사용자 변경·접속 이력 건수 - 조건: keyword, code, 기간 */
+        SELECT COUNT(*)
+          FROM (<include refid="userHistoryUnion"/>) t
+        <include refid="userHistoryWhere"/>
+    </select>
+
+    <sql id="deptHistoryWhere">
+        <where>
+            AND h.target_code = 'DEPT'                               /* 조직 개편 이력만 */
+            <if test="keyword != null and keyword != ''">
+            AND h.target_nm LIKE CONCAT('%', #{keyword}, '%')        /* 부서명 부분 일치 */
+            </if>
+            <if test="code != null and code != ''">
+            AND h.action_code = #{code}                              /* 구분 */
+            </if>
+            <if test="fromDate != null">
+            AND h.created_at &gt;= #{fromDate}                             /* 조회 시작일 0시 이상 */
+            </if>
+            <if test="toDateExclusive != null">
+            AND h.created_at &lt; #{toDateExclusive}                       /* 종료일 다음 날 0시 미만 = 종료일 포함 */
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectDeptHistoryList" parameterType="com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDeptHistoryList: 조직 개편 이력 - 조건: keyword, code, 기간, page, size */
+        SELECT h.change_his_id AS dept_his_id                    /* 조직 개편 이력 ID(PK) */
+             , h.created_at AS changed_at                      /* 기록 일시 */
+             , h.target_key AS dept_code                       /* 부서 코드 스냅샷 */
+             , h.target_nm AS dept_nm                          /* 부서명 스냅샷 */
+             , h.action_code                                   /* 변경 유형(CREATE/RENAME/MOVE/CLOSE) */
+             , h.before_val                                    /* 변경 전 내용 */
+             , h.after_val                                     /* 변경 후 내용 */
+           , h.change_reason                                   /* 변경 사유 */
+           , h.created_by AS changed_by                        /* 기록 주체 ID */
+          FROM tb_master_change_his h                                /* [변경 이력 통합] */
+        <include refid="deptHistoryWhere"/>
+         ORDER BY h.created_at DESC, h.change_his_id DESC            /* 최신순 고정 */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countDeptHistoryList" parameterType="com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest"
+            resultType="long">
+        /* countDeptHistoryList: 조직 개편 이력 건수 - 조건: keyword, code, 기간 */
+        SELECT COUNT(*)
+          FROM tb_master_change_his h                                /* [변경 이력 통합] */
+        <include refid="deptHistoryWhere"/>
+    </select>
+
+    <sql id="transferFrom">
+          FROM tb_user_transfer t                                    /* [부서 발령] */
+          JOIN tb_user u ON u.user_id = t.user_id                    /* [사용자] */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id /* [직원] */
+          LEFT JOIN tb_dept fd ON fd.dept_id = t.from_dept_id        /* [이전 부서] */
+          LEFT JOIN tb_dept td ON td.dept_id = t.to_dept_id          /* [이동 부서] */
+    </sql>
+
+    <sql id="transferWhere">
+        <where>
+            <if test="userName != null and userName != ''">
+            AND COALESCE(ue.employee_nm, u.user_nm) LIKE CONCAT('%', #{userName}, '%')   /* 이름 부분 일치 */
+            </if>
+            <if test="typeCode != null and typeCode != ''">
+            AND t.transfer_type_code = #{typeCode}                   /* 발령 구분 */
+            </if>
+            <if test="statusCode != null and statusCode != ''">
+            AND t.transfer_status_code = #{statusCode}               /* 발령 상태 */
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectTransferList" parameterType="com.ruda.wcp.module.operation.history.dto.request.TransferSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectTransferList: 부서 발령·이동 이력 - 조건: userName, typeCode, statusCode, page, size */
+        SELECT t.transfer_id                                   /* 발령 ID(PK) */
+             , t.effective_date                                /* 시행일 */
+             , u.login_id                                      /* 로그인 계정 ID */
+             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm  /* 사용자 성명 */
+             , t.transfer_type_code                            /* 발령 구분(TRANSFER/CONCURRENT/DISPATCH) */
+           , fd.dept_nm AS from_dept                           /* 부서명 스냅샷 */
+           , td.dept_nm AS to_dept                             /* 부서명 스냅샷 */
+           , t.from_pos_nm                                     /* 이전 직급명 스냅샷 */
+           , t.to_pos_nm                                       /* 이동 후 직급명 스냅샷 */
+           , t.transfer_status_code                            /* 발령 상태(PLANNED/DONE) */
+        <include refid="transferFrom"/>
+        <include refid="transferWhere"/>
+         ORDER BY t.effective_date DESC, t.transfer_id DESC          /* 시행일 최신순 고정 */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countTransferList" parameterType="com.ruda.wcp.module.operation.history.dto.request.TransferSearchRequest"
+            resultType="long">
+        /* countTransferList: 부서 발령·이동 이력 건수 - 조건: userName, typeCode, statusCode */
+        SELECT COUNT(*)
+        <include refid="transferFrom"/>
+        <include refid="transferWhere"/>
+    </select>
+
+    <sql id="masterChangeWhere">
+        <where>
+            AND h.target_code NOT IN ('USER', 'DEPT')                /* 기준정보만(사용자·조직 개편 이력은 각 화면에서 조회) */
+            <if test="keyword != null and keyword != ''">
+            AND h.target_key LIKE CONCAT('%', #{keyword}, '%')       /* 기준 키 부분 일치 */
+            </if>
+            <if test="code != null and code != ''">
+            AND h.target_code = #{code}                              /* 대상 구분 */
+            </if>
+            <if test="fromDate != null">
+            AND h.created_at &gt;= #{fromDate}                             /* 조회 시작일 0시 이상 */
+            </if>
+            <if test="toDateExclusive != null">
+            AND h.created_at &lt; #{toDateExclusive}                       /* 종료일 다음 날 0시 미만 = 종료일 포함 */
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectMasterChangeList" parameterType="com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMasterChangeList: 기준정보 변경 이력 - 조건: keyword, code, 기간, page, size */
+        SELECT h.change_his_id                                 /* 기준정보 변경 이력 ID(PK) */
+             , h.created_at AS changed_at                      /* 기록 일시 */
+             , h.target_code                                   /* 대상 구분(CODE/POSITION/ORG) */
+             , h.target_key                                    /* 대상 키(예: 코드그룹.코드값) */
+             , h.action_code                                   /* 변경 유형(CREATE/UPDATE/DELETE) */
+             , h.before_val                                    /* 변경 전 값(복원할 값) */
+             , h.after_val                                     /* 변경 후 값 */
+           , h.created_by AS changed_by                        /* 기록 주체 ID */
+           , h.restored_yn                                     /* 복원 처리 여부(Y/N) */
+          FROM tb_master_change_his h                                /* [기준정보 변경 이력] */
+        <include refid="masterChangeWhere"/>
+         ORDER BY h.created_at DESC, h.change_his_id DESC            /* 최신순 고정 */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countMasterChangeList" parameterType="com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest"
+            resultType="long">
+        /* countMasterChangeList: 기준정보 변경 이력 건수 - 조건: keyword, code, 기간 */
+        SELECT COUNT(*)
+          FROM tb_master_change_his h                                /* [기준정보 변경 이력] */
+        <include refid="masterChangeWhere"/>
+    </select>
+
+    <select id="selectMasterChange" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMasterChange: 기준정보 변경 이력 단건 - 조건: changeHisId */
+        SELECT change_his_id                                   /* 기준정보 변경 이력 ID(PK) */
+             , target_code                                     /* 대상 구분(CODE/POSITION/ORG) */
+             , target_key                                      /* 대상 키(예: 코드그룹.코드값) */
+             , ref_id                                          /* 대상 행 PK(복원 시 사용) */
+             , action_code                                     /* 변경 유형(CREATE/UPDATE/DELETE) */
+             , before_val                                      /* 변경 전 값(복원할 값) */
+             , after_val                                       /* 변경 후 값 */
+             , restored_yn                                     /* 복원 처리 여부(Y/N) */
+          FROM tb_master_change_his                                  /* [기준정보 변경 이력] */
+         WHERE change_his_id = #{changeHisId}                        /* PK 조건 */
+    </select>
+
+    <select id="selectCodeForRestore" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectCodeForRestore: 복원 대상 공통코드 현재 상태 - 조건: cmmnCodeId */
+        SELECT cmmn_code_id                                    /* 공통코드 상세 ID(PK) */
+             , code_grp_id                                     /* 코드그룹 ID */
+          FROM tb_cmmn_code                                          /* [공통코드 상세] */
+         WHERE cmmn_code_id = #{cmmnCodeId}                          /* PK 조건 */
+    </select>
+
+    <select id="countDuplicateCodeValue" resultType="int">
+        /* countDuplicateCodeValue: 같은 그룹의 코드값 중복 검사(복원 대상 제외) - 조건: codeGrpId, codeVal, excludeCodeId */
+        SELECT COUNT(*)
+          FROM tb_cmmn_code                                          /* [공통코드 상세] */
+         WHERE code_grp_id = #{codeGrpId}                            /* 그룹 조건 */
+           AND code_val = #{codeVal}                                 /* 코드값 */
+           AND cmmn_code_id != #{excludeCodeId}                      /* 복원 대상 자신 제외 */
+    </select>
+
+    <update id="restoreCode">
+        /* restoreCode: 공통코드를 이전 값으로 되돌림 - 조건: cmmnCodeId */
+        UPDATE tb_cmmn_code                                          /* [공통코드 상세] */
+           SET code_val   = #{codeVal}                               /* 코드값 */
+             , code_nm    = #{codeNm}                                /* 코드명 */
+             , sort_ordr  = #{sortOrdr}                              /* 정렬 순서 */
+             , use_yn     = #{useYn}                                 /* 사용 여부 */
+             , updated_at = CURRENT_TIMESTAMP(3)                     /* 변경 일시 */
+             , updated_by = #{updatedBy}                             /* 변경자 */
+         WHERE cmmn_code_id = #{cmmnCodeId}                          /* PK 조건 */
+    </update>
+
+    <update id="markRestored">
+        /* markRestored: 복원 완료 표시 - 조건: changeHisId, 아직 복원하지 않은 건만 */
+        UPDATE tb_master_change_his                                  /* [기준정보 변경 이력] */
+           SET restored_yn = 'Y'                                     /* 복원 처리 */
+             , restored_at = CURRENT_TIMESTAMP(3)                    /* 복원 일시 */
+             , restored_by = #{restoredBy}                           /* 복원자 */
+         WHERE change_his_id = #{changeHisId}                        /* PK 조건 */
+           AND restored_yn = 'N'                                     /* 중복 복원 방지 */
+    </update>
+
+</mapper>

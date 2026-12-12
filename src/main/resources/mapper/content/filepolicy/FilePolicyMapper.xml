@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/content/filepolicy/FilePolicyMapper.xml
+    프로그램 목적: 파일 업로드 정책(tb_file_policy)과 허용 확장자(tb_file_policy_ext) 조회·등록·수정·삭제 SQL
+    연결 Java   : com.ruda.wcp.module.content.filepolicy.mapper.FilePolicyMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL
+    - 시스템은 이 플랫폼(WCP) 고정: PlatformSql.wcpSysId
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.content.filepolicy.mapper.FilePolicyMapper">
+
+    <!-- 정책 + 허용 확장자(쉼표 연결) 조회 컬럼. 목록·단건 공통 -->
+    <sql id="policyColumns">
+        p.file_policy_id                                             /* 정책 PK */
+      , p.policy_code                                                /* 정책 코드 */
+      , p.policy_nm                                                  /* 정책명 */
+      , p.max_file_size_bytes                                        /* 최대 파일 크기(Byte) */
+      , p.max_file_count                                             /* 최대 첨부 개수 */
+      , p.use_yn                                                     /* 사용 여부 */
+      , p.updated_at                                                 /* 최종 변경 일시 */
+      , (SELECT GROUP_CONCAT(e.file_extn ORDER BY e.file_extn SEPARATOR ',')
+           FROM tb_file_policy_ext e                                 /* [허용 확장자] */
+          WHERE e.file_policy_id = p.file_policy_id) AS extensions   /* 허용 확장자 목록 */
+    </sql>
+
+    <sql id="policySearchWhere">
+        <where>
+            AND p.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            <if test="keyword != null and keyword != ''">
+            AND (p.policy_code LIKE CONCAT('%', #{keyword}, '%')
+                 OR p.policy_nm LIKE CONCAT('%', #{keyword}, '%'))   /* 코드·정책명 부분 일치 */
+            </if>
+            <if test="useYn != null and useYn != ''">
+            AND p.use_yn = #{useYn}                                  /* 사용 여부 */
+            </if>
+        </where>
+    </sql>
+
+    <!--
+    .쿼리 Id : selectPolicyList / countPolicyList
+    .목적    : 파일 정책 목록(정책 코드순)·건수
+    .사용처  : FilePolicyService.getPolicies
+    .Request : FilePolicySearchRequest (keyword, useYn, size, offset)
+    .Response: List of CamelHashMap / long
+    -->
+    <select id="selectPolicyList" parameterType="com.ruda.wcp.module.content.filepolicy.dto.request.FilePolicySearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPolicyList: 파일 정책 목록 - 조건: keyword, useYn, page, size */
+        SELECT <include refid="policyColumns"/>
+          FROM tb_file_policy p                                      /* [파일 업로드 정책] */
+        <include refid="policySearchWhere"/>
+         ORDER BY p.policy_code
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countPolicyList" parameterType="com.ruda.wcp.module.content.filepolicy.dto.request.FilePolicySearchRequest"
+            resultType="long">
+        /* countPolicyList: 파일 정책 건수 - 조건: keyword, useYn */
+        SELECT COUNT(*)
+          FROM tb_file_policy p                                      /* [파일 업로드 정책] */
+        <include refid="policySearchWhere"/>
+    </select>
+
+    <select id="selectPolicySummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPolicySummary: 파일 정책 단건 - 조건: filePolicyId, 시스템 WCP */
+        SELECT <include refid="policyColumns"/>
+          FROM tb_file_policy p                                      /* [파일 업로드 정책] */
+         WHERE p.file_policy_id = #{filePolicyId}                    /* PK 조건 */
+           AND p.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </select>
+
+    <select id="countPolicyByCode" resultType="int">
+        /* countPolicyByCode: 정책 코드 중복 검사 - 조건: 시스템 WCP, policyCode */
+        SELECT COUNT(*)
+          FROM tb_file_policy                                        /* [파일 업로드 정책] */
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND policy_code = #{policyCode}                           /* 정책 코드 (시스템 내 UNIQUE) */
+    </select>
+
+    <insert id="insertPolicy" parameterType="com.ruda.wcp.module.content.filepolicy.model.FilePolicy"
+            useGeneratedKeys="true" keyProperty="filePolicyId" keyColumn="file_policy_id">
+        /* insertPolicy: 파일 정책 등록 - 값: policyCode, policyNm, maxFileSizeBytes, maxFileCount, useYn */
+        INSERT INTO tb_file_policy (                                 /* [파일 업로드 정책] */
+               sys_id                                          /* 시스템 ID */
+             , policy_code                                     /* 파일 정책 코드 */
+             , policy_nm                                       /* 파일 정책명 */
+             , max_file_size_bytes                             /* 최대 파일 크기(Byte) */
+             , max_file_count                                  /* 최대 첨부 개수 */
+             , use_yn                                          /* 사용 여부(Y/N) */
+             , created_by                                      /* 최초 생성자 ID */
+             , updated_by                                      /* 최종 수정자 ID */
+        ) VALUES (
+               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
+               #{policyCode}                                   /* 파일 정책 코드 */
+             , #{policyNm}                                     /* 파일 정책명 */
+             , #{maxFileSizeBytes}                             /* 최대 파일 크기(Byte) */
+             , #{maxFileCount}                                 /* 최대 첨부 개수 */
+             , #{useYn}                                        /* 사용 여부(Y/N) */
+             , #{createdBy}                                    /* 최초 생성자 ID */
+             , #{updatedBy}                                    /* 최종 수정자 ID */
+        )
+    </insert>
+
+    <update id="updatePolicy" parameterType="com.ruda.wcp.module.content.filepolicy.model.FilePolicy">
+        /* updatePolicy: 파일 정책 수정 - 조건: filePolicyId (정책 코드는 변경하지 않음) */
+        UPDATE tb_file_policy                                        /* [파일 업로드 정책] */
+           SET policy_nm           = #{policyNm}                     /* 정책명 */
+             , max_file_size_bytes = #{maxFileSizeBytes}             /* 최대 크기 */
+             , max_file_count      = #{maxFileCount}                 /* 최대 개수 */
+             , use_yn              = #{useYn}                        /* 사용 여부 */
+             , updated_at          = CURRENT_TIMESTAMP(3)            /* 변경 일시 */
+             , updated_by          = #{updatedBy}                    /* 변경자 */
+         WHERE file_policy_id = #{filePolicyId}                      /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </update>
+
+    <delete id="deletePolicy">
+        /* deletePolicy: 파일 정책 삭제 - 조건: filePolicyId, 시스템 WCP */
+        DELETE FROM tb_file_policy                                   /* [파일 업로드 정책] */
+         WHERE file_policy_id = #{filePolicyId}                      /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </delete>
+
+    <delete id="deleteExtensions">
+        /* deleteExtensions: 정책의 허용 확장자 전체 삭제 - 조건: filePolicyId */
+        DELETE FROM tb_file_policy_ext                               /* [허용 확장자] */
+         WHERE file_policy_id = #{filePolicyId}                      /* 정책 조건 */
+    </delete>
+
+    <insert id="insertExtensions">
+        /* insertExtensions: 허용 확장자 여러 건 등록 - 값: filePolicyId, extensions, loginId */
+        INSERT INTO tb_file_policy_ext (file_policy_id, file_extn, created_by, updated_by)   /* [허용 확장자] */
+        VALUES
+        <foreach collection="extensions" item="extension" separator=",">
+            (#{filePolicyId}, #{extension}, #{loginId}, #{loginId})
+        </foreach>
+    </insert>
+
+</mapper>

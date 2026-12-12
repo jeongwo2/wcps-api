@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/shared/history/HistoryMapper.xml
+    프로그램 목적: 이력 INSERT SQL (사용자 변경·조직 개편·기준정보는 tb_master_change_his 한 테이블에 target_code 로 구분, 발령은 tb_user_transfer)
+    연결 Java   : com.ruda.wcp.shared.history.HistoryMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 CamelHashMap(his) 1개, #{his.키} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL
+    - 시스템은 이 플랫폼(WCP) 고정: PlatformSql.wcpSysId
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.shared.history.HistoryMapper">
+
+    <insert id="insertUserHistory">
+        /* insertUserHistory: 사용자 변경 이력(target_code USER) - 값: userId, actionCode, detail, connectIp */
+        INSERT INTO tb_master_change_his (target_code, target_key, ref_id, action_code, after_val, connect_ip, created_by)   /* [변경 이력 통합] */
+        VALUES ('USER', (SELECT u.login_id FROM tb_user u WHERE u.user_id = #{his.userId}), #{his.userId}, #{his.actionCode}, #{his.detail}, #{his.connectIp}, #{his.loginId})
+    </insert>
+
+    <insert id="insertDeptHistory">
+        /* insertDeptHistory: 조직 개편 이력(target_code DEPT) - 값: deptId, deptCode, deptNm, actionCode, beforeVal, afterVal */
+        INSERT INTO tb_master_change_his (target_code, target_key, target_nm, ref_id, action_code, before_val, after_val, change_reason, created_by)   /* [변경 이력 통합] */
+        VALUES ('DEPT', #{his.deptCode}, #{his.deptNm}, #{his.deptId}, #{his.actionCode}, #{his.beforeVal}, #{his.afterVal}, #{his.reason}, #{his.loginId})
+    </insert>
+
+    <insert id="insertUserTransfer">
+        /* insertUserTransfer: 부서 발령 이력 - 값: userId, typeCode, effectiveDate, fromDeptId, toDeptId, fromPos, toPos, statusCode */
+        INSERT INTO tb_user_transfer (user_id, transfer_type_code, effective_date, from_dept_id, to_dept_id, from_pos_nm, to_pos_nm,
+                                      transfer_status_code, created_by, updated_by)   /* [부서 발령] */
+        VALUES (#{his.userId}, #{his.typeCode}, #{his.effectiveDate}, #{his.fromDeptId}, #{his.toDeptId}, #{his.fromPos}, #{his.toPos}, #{his.statusCode}, #{his.loginId}, #{his.loginId})
+    </insert>
+
+    <insert id="insertMasterChange">
+        /* insertMasterChange: 기준정보 변경 이력 - 값: targetCode, targetKey, refId, actionCode, beforeVal, afterVal */
+        INSERT INTO tb_master_change_his (target_code, target_key, ref_id, action_code, before_val, after_val, created_by)   /* [기준정보 변경 이력] */
+        VALUES (#{his.targetCode}, #{his.targetKey}, #{his.refId}, #{his.actionCode}, #{his.beforeVal}, #{his.afterVal}, #{his.loginId})
+    </insert>
+
+</mapper>

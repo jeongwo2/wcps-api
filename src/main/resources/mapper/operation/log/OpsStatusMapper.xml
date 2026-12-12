@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.operation.log.mapper.OpsStatusMapper">
+    <!-- .목적: 한국 업무일 반개방 구간의 운영 KPI. 동시 세션을 로그인 이력으로 추정하지 않는다. -->
+    <select id="summary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* summary: 금일 로그인·오류·알림 집계 */
+        SELECT (SELECT COUNT(*) FROM tb_sys_log WHERE log_cat_cd='ACCESS' AND log_type_code='LOGIN' AND created_at &gt;= #{from} AND created_at &lt; #{to}) AS login_count,
+               (SELECT COUNT(*) FROM tb_sys_log WHERE log_cat_cd='ACCESS' AND log_type_code='LOGIN' AND result_code='SUCCESS' AND created_at &gt;= #{from} AND created_at &lt; #{to}) AS login_success,
+               (SELECT COUNT(*) FROM tb_sys_log WHERE log_cat_cd='ERR' AND log_type_code='ERROR' AND created_at &gt;= #{from} AND created_at &lt; #{to}) AS errors,
+               (SELECT COUNT(*) FROM tb_sys_log WHERE log_cat_cd='ERR' AND log_type_code='ERROR' AND COALESCE(process_status_code,'OPEN') IN ('OPEN','IN_PROGRESS') AND created_at &gt;= #{from} AND created_at &lt; #{to}) AS open_errors,
+               (SELECT COUNT(*) FROM tb_ntcn_his WHERE send_status_code='FAIL' AND created_at &gt;= #{from} AND created_at &lt; #{to}) AS notification_failures
+    </select>
+    <!-- .목적: 시간대별 성공 로그인 사용자(시간 내 중복 제거)와 ERROR 기록 수 -->
+    <select id="hours" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* hours: 동시 접속자가 아닌 시간대별 접속자 집계 */
+        SELECT hour_of_day, SUM(visitors) AS visitors, SUM(errors) AS errors FROM (
+            SELECT HOUR(created_at) AS hour_of_day, COUNT(DISTINCT user_id) AS visitors, 0 AS errors
+              FROM tb_sys_log WHERE log_cat_cd='ACCESS' AND log_type_code='LOGIN' AND result_code='SUCCESS' AND created_at &gt;= #{from} AND created_at &lt; #{to} GROUP BY HOUR(created_at)
+            UNION ALL
+            SELECT HOUR(created_at) AS hour_of_day, 0 AS visitors, COUNT(*) AS errors
+              FROM tb_sys_log WHERE log_cat_cd='ERR' AND log_type_code='ERROR' AND created_at &gt;= #{from} AND created_at &lt; #{to} GROUP BY HOUR(created_at)
+        ) h GROUP BY hour_of_day ORDER BY hour_of_day
+    </select>
+    <select id="channels" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* channels: 금일 생성된 발송 요청의 현재 상태 집계 */
+        SELECT send_type_code AS channel, COUNT(*) AS total,
+               SUM(CASE WHEN send_status_code='SUCCESS' THEN 1 ELSE 0 END) AS success,
+               SUM(CASE WHEN send_status_code='FAIL' THEN 1 ELSE 0 END) AS failed,
+               SUM(CASE WHEN send_status_code='PENDING' THEN 1 ELSE 0 END) AS pending
+          FROM tb_ntcn_his WHERE created_at &gt;= #{from} AND created_at &lt; #{to} GROUP BY send_type_code ORDER BY send_type_code
+    </select>
+    <select id="batches" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* batches: 금일 최근 실행 상태. 실행 건수를 작업 개수로 대체하지 않는다. */
+        SELECT job_name, last_result_code AS status, last_run_at FROM tb_batch_job
+         WHERE last_run_at &gt;= #{from} AND last_run_at &lt; #{to} ORDER BY last_run_at DESC, job_id DESC LIMIT 20
+    </select>
+    <select id="detail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* detail: 오류 타입만 조회. 원본 로그는 Service 화이트리스트로 요약한다. */
+        SELECT l.*, l.log_seq AS sys_log_id, s.sys_nm FROM tb_sys_log l LEFT JOIN tb_sys s ON s.sys_id=l.sys_id
+         WHERE l.log_seq=#{id} AND l.log_cat_cd='ERR' AND l.log_type_code='ERROR'
+    </select>
+    <select id="recent" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* recent: 날짜 제한 없이 미조치·분석중 오류를 최근순으로 표시한다. */
+        SELECT log_seq AS sys_log_id, trace_id, created_at, error_code, http_method, req_url, http_status, elapsed_ms, process_status_code
+          FROM tb_sys_log WHERE log_cat_cd='ERR' AND log_type_code='ERROR' AND COALESCE(process_status_code,'OPEN') IN ('OPEN','IN_PROGRESS')
+         ORDER BY created_at DESC, log_seq DESC LIMIT 8
+    </select>
+    <update id="save">
+        /* save: 버전 조건부 갱신으로 다른 운영자의 조치를 덮어쓰지 않는다. */
+        UPDATE tb_sys_log SET process_status_code=#{action.status}, process_memo=#{action.memo},
+               action_version=action_version+1, updated_at=CURRENT_TIMESTAMP, updated_by=#{actor}
+         WHERE log_seq=#{id} AND log_cat_cd='ERR' AND log_type_code='ERROR' AND action_version=#{action.version}
+    </update>
+    <insert id="audit">
+        /* audit: 조치 이력(AUDIT)은 수정 행과 같은 트랜잭션에 저장한다. 상위 오류 로그의 시스템 ID 를 이어받는다. */
+        INSERT INTO tb_sys_log(sys_id, log_cat_cd, log_type_code, parent_log_seq, process_status_code, process_memo, action_version, created_by)
+        SELECT p.sys_id, 'AUDIT', 'ACTION', p.log_seq, #{action.status}, #{action.memo}, #{action.version}+1, #{actor}
+          FROM tb_sys_log p WHERE p.log_seq=#{id}
+    </insert>
+</mapper>

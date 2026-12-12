@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/access/menu/MenuMapper.xml
+    프로그램 목적: 메뉴(tb_menu) 조회·등록·수정·순서 변경·삭제 SQL
+    연결 Java   : com.ruda.wcp.module.access.menu.mapper.MenuMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지)
+    - 조회 결과는 CamelHashMap (키 camelCase), 등록·수정 파라미터는 Menu 모델
+    - 모든 메뉴 SQL 은 경로의 sys_id 조건을 함께 건다 (다른 시스템 메뉴 접근 차단)
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.access.menu.mapper.MenuMapper">
+
+    <!-- 9자리 메뉴 PK는 시스템 간에도 유일하므로 시스템 행을 같은 순서로 잠근다. -->
+    <select id="lockMenuNamespace" resultType="long">
+        SELECT sys_id FROM tb_sys ORDER BY sys_id FOR UPDATE
+    </select>
+    <select id="selectAllMenuIds" resultType="long">
+        SELECT menu_id FROM tb_menu ORDER BY menu_id FOR UPDATE
+    </select>
+    <!-- FK를 끄지 않고 새 식별자로 복제한 뒤 참조 이전·구행 삭제·코드 복원을 수행한다. -->
+    <insert id="cloneMenuId">
+        INSERT INTO tb_menu (menu_id, sys_id, parent_menu_id, menu_code, menu_nm, menu_type_code,
+            menu_url, icon_code, sort_ordr, display_yn, use_yn, created_at, created_by, updated_at, updated_by)
+        SELECT #{newId}, sys_id, #{parentId}, CONCAT('~MOVE', #{newId}), menu_nm, menu_type_code,
+            menu_url                                           /* 화면 이동 URL */
+          , icon_code                                          /* 메뉴 아이콘 코드 */
+          , sort_ordr                                          /* 정렬 순서 */
+          , display_yn                                         /* 화면 표시 여부(Y/N) */
+          , use_yn                                             /* 사용 여부(Y/N) */
+          , created_at                                         /* 최초 생성 일시 */
+          , created_by                                         /* 최초 생성자 ID */
+          , updated_at                                         /* 최종 변경 일시 */
+          , updated_by                                         /* 최종 수정자 ID */
+          FROM tb_menu WHERE sys_id = #{sysId} AND menu_id = #{oldId}
+    </insert>
+    <update id="moveMenuParents">
+        UPDATE tb_menu SET parent_menu_id = #{newId} WHERE parent_menu_id = #{oldId}
+    </update>
+    <update id="moveAuthorReferences">
+        UPDATE tb_author_menu SET menu_id = #{newId}, updated_at = updated_at WHERE menu_id = #{oldId}
+    </update>
+    <update id="moveProgramReferences">
+        UPDATE tb_menu_prog SET menu_id = #{newId} WHERE menu_id = #{oldId}
+    </update>
+    <update id="moveAuditReferences">
+        UPDATE tb_sys_log SET menu_id = #{newId}, updated_at = updated_at WHERE menu_id = #{oldId}
+    </update>
+    <update id="restoreMenuCode">
+        UPDATE tb_menu SET menu_code = #{code}, updated_at = updated_at WHERE menu_id = #{newId}
+    </update>
+
+    <!-- 메뉴 기본 컬럼 (목록·상세 공통) -->
+    <sql id="menuColumns">
+        m.menu_id                                            /* 메뉴 PK */
+      , m.sys_id                                             /* 시스템 PK */
+      , m.parent_menu_id                                     /* 상위 메뉴 PK */
+      , m.menu_code                                          /* 메뉴 코드 */
+      , m.menu_nm                                            /* 메뉴명 */
+      , m.menu_type_code                                     /* 유형 GROUP, PAGE, LINK */
+      , m.menu_url                                           /* 화면 URL */
+      , m.icon_code                                          /* 아이콘 코드 */
+      , m.sort_ordr                                          /* 정렬 순서 */
+      , m.display_yn                                         /* 표시 여부 */
+      , m.use_yn                                             /* 사용 여부 */
+    </sql>
+
+    <!--
+    .쿼리 Id : selectMenuList
+    .목적    : 시스템의 전체 메뉴 평면 목록 (Service 에서 트리 조립·키워드 필터)
+    .사용처  : MenuService.getMenuTree, validateParent(순환 검사), reorderMenus(형제 확인)
+    .Request : sysId (Long)
+    .Response: List<CamelHashMap>
+    -->
+    <select id="selectMenuList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMenuList: 시스템 메뉴 전체 - 조건: sysId */
+        SELECT <include refid="menuColumns"/>
+          FROM tb_menu m                                     /* [메뉴] */
+         WHERE m.sys_id /* 시스템 ID(PK) */ = #{sysId}
+         ORDER BY m.sort_ordr, m.menu_id                     /* 형제 메뉴 표시 순서 (트리 조립 시 순서 유지) */
+    </select>
+
+    <!--
+    .쿼리 Id : selectMenu
+    .목적    : 메뉴 상세 (상위 메뉴명·감사 정보 포함)
+    .사용처  : MenuService.getMenu, findMenu(수정·삭제 전 존재 확인)
+    .Request : sysId, menuId
+    .Response: Optional<CamelHashMap>
+    -->
+    <select id="selectMenu" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMenu: 메뉴 상세 - 조건: sysId, menuId */
+        SELECT <include refid="menuColumns"/>
+             , p.menu_nm AS parent_menu_nm                   /* 상위 메뉴명 (CamelHashMap 키: parentMenuNm) */
+             , m.created_at /* 최초 생성 일시 */
+             , m.created_by /* 최초 생성자 ID */
+             , m.updated_at                                  /* 수정 시 버전값 */
+             , m.updated_by /* 최종 수정자 ID */
+          FROM tb_menu m                                     /* [메뉴] */
+          LEFT JOIN tb_menu p ON p.menu_id = m.parent_menu_id   /* [상위 메뉴] */
+         WHERE m.sys_id /* 시스템 ID(PK) */ = #{sysId}
+           AND m.menu_id /* 메뉴 ID(PK) */ = #{menuId}
+    </select>
+
+    <!-- countMenuCode: 메뉴 코드 중복 확인 (시스템 내 UNIQUE, 수정은 자기 자신 제외) -->
+    <select id="countMenuCode" resultType="int">
+        /* countMenuCode: 메뉴 코드 중복 검사 - 조건: sysId, menuCode */
+        SELECT COUNT(*)
+          FROM tb_menu /* [메뉴 정보] */
+         WHERE sys_id /* 시스템 ID(PK) */ = #{sysId}
+           AND menu_code /* 메뉴 코드 */ = #{menuCode}
+        <if test="excludeMenuId != null">
+           AND menu_id /* 메뉴 ID(PK) */ &lt;&gt; #{excludeMenuId}
+        </if>
+    </select>
+
+    <!-- insertMenu: 메뉴 등록 (발급 PK 는 menu.menuId) -->
+    <insert id="insertMenu" parameterType="com.ruda.wcp.module.access.menu.model.Menu">
+        /* insertMenu: 메뉴 등록 */
+        INSERT INTO tb_menu /* [메뉴 정보] */ (
+            menu_id /* 9자리 계층 식별자 */,
+            sys_id /* 시스템 ID(PK) */,
+            parent_menu_id /* 상위 메뉴 ID */,
+            menu_code /* 메뉴 코드 */,
+            menu_nm /* 메뉴명 */,
+            menu_type_code /* 메뉴 유형 코드(group/main/popup/link) */,
+            menu_url /* 화면 이동 URL */,
+            icon_code /* 메뉴 아이콘 코드 */,
+            sort_ordr /* 정렬 순서 */,
+            display_yn /* 화면 표시 여부(Y/N) */,
+            use_yn /* 사용 여부(Y/N) */,
+            created_by /* 최초 생성자 ID */,
+            updated_by /* 최종 수정자 ID */
+        ) VALUES (
+            #{menuId},                                         /* 메뉴 ID(PK) */
+            #{sysId},                                          /* 시스템 ID */
+            #{parentMenuId},                                   /* 상위 메뉴 ID */
+            #{menuCode},                                       /* 메뉴 코드 */
+            #{menuNm},                                         /* 메뉴명 */
+            #{menuTypeCode},                                   /* 메뉴 유형 코드(group/main/popup/link) */
+            #{menuUrl},                                        /* 화면 이동 URL */
+            #{iconCode},                                       /* 메뉴 아이콘 코드 */
+            #{sortOrdr},                                       /* 정렬 순서 */
+            #{displayYn},                                      /* 화면 표시 여부(Y/N) */
+            #{useYn},                                          /* 사용 여부(Y/N) */
+            #{createdBy},                                      /* 최초 생성자 ID */
+            #{updatedBy}
+        )
+    </insert>
+
+    <!--
+    .쿼리 Id : updateMenu
+    .목적    : 메뉴 수정 (낙관적 잠금: updated_at 이 요청 version 과 같을 때만)
+    .사용처  : MenuService.updateMenu
+    .Request : menu (Menu), version (LocalDateTime)
+    .Response: int (0 = 대상 없음 또는 다른 사용자가 먼저 수정)
+    -->
+    <update id="updateMenu">
+        /* updateMenu: 메뉴 수정 - 조건: sysId, menuId, version */
+        UPDATE tb_menu /* [메뉴 정보] */
+           SET parent_menu_id /* 상위 메뉴 ID */ = #{menu.parentMenuId},
+               menu_code /* 메뉴 코드 */ = #{menu.menuCode},
+               menu_nm /* 메뉴명 */ = #{menu.menuNm},
+               menu_type_code /* 메뉴 유형 코드(group/main/popup/link) */ = #{menu.menuTypeCode},
+               menu_url /* 화면 이동 URL */ = #{menu.menuUrl},
+               icon_code /* 메뉴 아이콘 코드 */ = #{menu.iconCode},
+               sort_ordr /* 정렬 순서 */ = #{menu.sortOrdr},
+               display_yn /* 화면 표시 여부(Y/N) */ = #{menu.displayYn},
+               use_yn /* 사용 여부(Y/N) */ = #{menu.useYn},
+               updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3),
+               updated_by /* 최종 수정자 ID */ = #{menu.updatedBy}
+         WHERE sys_id /* 시스템 ID(PK) */ = #{menu.sysId}
+           AND menu_id /* 메뉴 ID(PK) */ = #{menu.menuId}
+           AND updated_at = #{version}                       /* 낙관적 잠금 */
+    </update>
+
+    <!-- selectMenuVersion: 저장 후 새 버전값 (MenuService 등록·수정 응답) -->
+    <select id="selectMenuVersion" resultType="java.time.LocalDateTime">
+        /* selectMenuVersion: 메뉴 버전값 - 조건: menuId */
+        SELECT updated_at /* 최종 변경 일시 */
+          FROM tb_menu /* [메뉴 정보] */
+         WHERE menu_id /* 메뉴 ID(PK) */ = #{menuId}
+    </select>
+
+    <!--
+    .쿼리 Id : updateSortOrders
+    .목적    : 형제 메뉴의 표시 순서를 요청 순서대로 1부터 다시 매김 (UPDATE 1회)
+    .사용처  : MenuService.reorderMenus
+    .Request : sysId, menuIds (최종 순서), updatedBy
+    .Response: int (변경 건수)
+    -->
+    <update id="updateSortOrders">
+        /* updateSortOrders: 메뉴 순서 일괄 변경 - 조건: sysId, menuIds */
+        UPDATE tb_menu /* [메뉴 정보] */
+           SET sort_ordr /* 정렬 순서 */ = CASE menu_id /* 메뉴 ID(PK) */
+        <foreach collection="menuIds" item="menuId" index="idx">
+                               WHEN #{menuId} THEN #{idx} + 1
+        </foreach>
+                           END,
+               updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3),
+               updated_by /* 최종 수정자 ID */ = #{updatedBy}
+         WHERE sys_id /* 시스템 ID(PK) */ = #{sysId}
+           AND menu_id /* 메뉴 ID(PK) */ IN
+        <foreach collection="menuIds" item="menuId" open="(" separator="," close=")">
+            #{menuId}
+        </foreach>
+    </update>
+
+    <!-- countChildMenus: 하위 메뉴 건수 (삭제 전 확인) -->
+    <select id="countChildMenus" resultType="int">
+        /* countChildMenus: 하위 메뉴 건수 - 조건: menuId */
+        SELECT COUNT(*)
+          FROM tb_menu /* [메뉴 정보] */
+         WHERE parent_menu_id /* 상위 메뉴 ID */ = #{menuId}
+    </select>
+
+    <!-- countMenuReferences: 권한그룹 메뉴 권한 + 메뉴·API 연결 건수 (삭제 전 확인) -->
+    <select id="countMenuReferences" resultType="int">
+        /* countMenuReferences: 메뉴 연결 건수 - 조건: menuId */
+        SELECT (SELECT COUNT(*) FROM tb_author_menu WHERE menu_id = #{menuId})   /* 권한그룹 메뉴 권한 */
+             + (SELECT COUNT(*) FROM tb_menu_prog WHERE menu_id = #{menuId})     /* 메뉴·API 연결 */
+    </select>
+
+    <!-- deleteMenu: 메뉴 삭제 (연결 여부는 Service 에서 먼저 확인, 동시 추가는 FK 제약이 차단) -->
+    <delete id="deleteMenu">
+        /* deleteMenu: 메뉴 삭제 - 조건: sysId, menuId */
+        DELETE FROM tb_menu /* [메뉴 정보] */
+         WHERE sys_id /* 시스템 ID(PK) */ = #{sysId}
+           AND menu_id /* 메뉴 ID(PK) */ = #{menuId}
+    </delete>
+
+</mapper>

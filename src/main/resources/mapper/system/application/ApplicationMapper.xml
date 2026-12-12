@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/system/application/ApplicationMapper.xml
+    프로그램 목적: 시스템(tb_sys) 조회·등록·수정 SQL
+    연결 Java   : com.ruda.wcp.module.system.application.mapper.ApplicationMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지)
+    - 조회 결과는 CamelHashMap (키 camelCase), 등록·수정 파라미터는 System 모델
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.system.application.mapper.ApplicationMapper">
+
+    <!-- 시스템 기본 컬럼 (목록·상세 공통) -->
+    <sql id="systemColumns">
+        sys_id                                               /* 시스템 PK */
+      , sys_code                                             /* 시스템 코드 */
+      , sys_nm                                               /* 시스템명 */
+      , sys_desc                                             /* 시스템 설명 */
+      , domain_url                                           /* 대표 URL */
+      , use_yn                                               /* 사용 여부 */
+      , created_at                                           /* 최초 등록 일시 */
+      , created_by                                           /* 최초 등록자 */
+      , updated_at                                           /* 최종 수정 일시 (수정 시 버전값) */
+      , updated_by                                           /* 최종 수정자 */
+    </sql>
+
+    <!-- 시스템 관리 목록·엑셀 공통 검색 조건 (키워드 부분일치, 사용 여부) -->
+    <sql id="searchWhere">
+        <where>
+            <if test="keyword != null and keyword != ''">
+            AND (sys_code /* 시스템 코드 */ LIKE CONCAT('%', #{keyword}, '%') OR sys_nm /* 시스템명 */ LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="useYn != null and useYn != ''">
+            AND use_yn /* 사용 여부(Y/N) */ = #{useYn}
+            </if>
+        </where>
+    </sql>
+
+    <!--
+    .쿼리 Id : selectSystemList
+    .목적    : 시스템 목록 (메뉴관리 화면 시스템 선택)
+    .사용처  : ApplicationService.getSystems
+    .Request : useYn (String, null 이면 전체)
+    .Response: List<CamelHashMap>
+    -->
+    <select id="selectSystemList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectSystemList: 시스템 목록 - 조건: useYn */
+        SELECT sys_id                                        /* 시스템 PK */
+             , sys_code                                      /* 시스템 코드 */
+             , sys_nm                                        /* 시스템명 */
+             , domain_url                                    /* 대표 URL */
+             , use_yn                                        /* 사용 여부 */
+          FROM tb_sys                                        /* [시스템] */
+        <where>
+            <if test="useYn != null and useYn != ''">
+            AND use_yn /* 사용 여부(Y/N) */ = #{useYn}
+            </if>
+        </where>
+         ORDER BY sys_code /* 시스템 코드 */, sys_id /* 시스템 ID(PK) */
+    </select>
+
+    <!-- countSystem: 경로 sysId 존재 확인 (MenuService.requireSystem) -->
+    <select id="countSystem" resultType="int">
+        /* countSystem: 시스템 존재 확인 - 조건: sysId */
+        SELECT COUNT(*)
+          FROM tb_sys /* [시스템 정보] */
+         WHERE sys_id /* 시스템 ID(PK) */ = #{sysId}
+    </select>
+
+    <!--
+    .쿼리 Id : selectSystemPage
+    .목적    : 시스템 관리 목록 (키워드·사용여부 + 페이징)
+    .사용처  : ApplicationService.searchSystems
+    .Request : SystemSearchRequest (keyword, useYn, size, offset)
+    .Response: List<CamelHashMap>
+    -->
+    <select id="selectSystemPage" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectSystemPage: 시스템 관리 목록 - 조건: keyword, useYn */
+        SELECT <include refid="systemColumns"/>
+          FROM tb_sys                                        /* [시스템] */
+        <include refid="searchWhere"/>
+         ORDER BY sys_code /* 시스템 코드 */, sys_id /* 시스템 ID(PK) */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- countSystemPage: 시스템 관리 목록 전체 건수 (페이징 totalCount) -->
+    <select id="countSystemPage" resultType="long">
+        /* countSystemPage: 시스템 관리 목록 건수 - 조건: keyword, useYn */
+        SELECT COUNT(*)
+          FROM tb_sys /* [시스템 정보] */
+        <include refid="searchWhere"/>
+    </select>
+
+    <!-- selectSystemExportList: 엑셀 다운로드용 전체 목록 (페이징 없이 검색 조건만) -->
+    <select id="selectSystemExportList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectSystemExportList: 시스템 엑셀 목록 - 조건: keyword, useYn */
+        SELECT <include refid="systemColumns"/>
+          FROM tb_sys                                        /* [시스템] */
+        <include refid="searchWhere"/>
+         ORDER BY sys_code /* 시스템 코드 */, sys_id /* 시스템 ID(PK) */
+    </select>
+
+    <!--
+    .쿼리 Id : selectSystem
+    .목적    : 시스템 상세 (감사 정보 포함)
+    .사용처  : ApplicationService.getSystem, findSystem(수정 전 확인)
+    .Request : sysId (Long)
+    .Response: Optional<CamelHashMap>
+    -->
+    <select id="selectSystem" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectSystem: 시스템 상세 - 조건: sysId */
+        SELECT <include refid="systemColumns"/>
+          FROM tb_sys                                        /* [시스템] */
+         WHERE sys_id /* 시스템 ID(PK) */ = #{sysId}
+    </select>
+
+    <!-- countSysCode: 시스템 코드 중복 확인 (수정은 자기 자신 제외) -->
+    <select id="countSysCode" resultType="int">
+        /* countSysCode: 시스템 코드 중복 검사 - 조건: sysCode */
+        SELECT COUNT(*)
+          FROM tb_sys /* [시스템 정보] */
+         WHERE sys_code /* 시스템 코드 */ = #{sysCode}
+        <if test="excludeSysId != null">
+           AND sys_id /* 시스템 ID(PK) */ &lt;&gt; #{excludeSysId}
+        </if>
+    </select>
+
+    <!--
+    .쿼리 Id : selectOperationSummary
+    .목적    : 시스템별 운영 기준 현황 (사용 중 건수: 보안정책·시스템설정·권한그룹)
+    .사용처  : ApplicationService.getOperationSummary
+    .Request : sysId (Long)
+    .Response: CamelHashMap (securityPolicyCount, systemConfigCount, roleGroupCount)
+    -->
+    <select id="selectOperationSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectOperationSummary: 운영 기준 현황 - 조건: sysId, 사용(use_yn = Y) 기준 */
+        SELECT (SELECT COUNT(*) FROM tb_sec_policy WHERE sys_id = #{sysId} AND use_yn = 'Y') AS security_policy_count  /* 보안 정책 */
+             , (SELECT COUNT(*) FROM tb_sys_config WHERE sys_id = #{sysId} AND use_yn = 'Y') AS system_config_count    /* 시스템 설정 */
+             , (SELECT COUNT(*) FROM tb_author_grp WHERE sys_id = #{sysId} AND use_yn = 'Y') AS role_group_count       /* 권한그룹 */
+    </select>
+
+    <!-- insertSystem: 시스템 등록 (sys_id 자동 채번) -->
+    <insert id="insertSystem" parameterType="com.ruda.wcp.module.system.application.model.System"
+            useGeneratedKeys="true" keyProperty="sysId" keyColumn="sys_id">
+        /* insertSystem: 시스템 등록 */
+        INSERT INTO tb_sys /* [시스템 정보] */ (
+            sys_code /* 시스템 코드 */,
+            sys_nm /* 시스템명 */,
+            sys_desc /* 시스템 설명 */,
+            domain_url /* 대표 접속 URL */,
+            use_yn /* 사용 여부(Y/N) */,
+            created_by /* 최초 생성자 ID */,
+            updated_by /* 최종 수정자 ID */
+        ) VALUES (
+            #{sysCode},                                        /* 시스템 코드 */
+            #{sysNm},                                          /* 시스템명 */
+            #{sysDesc},                                        /* 시스템 설명 */
+            #{domainUrl},                                      /* 대표 접속 URL */
+            #{useYn},                                          /* 사용 여부(Y/N) */
+            #{createdBy},                                      /* 최초 생성자 ID */
+            #{updatedBy}
+        )
+    </insert>
+
+    <!--
+    .쿼리 Id : updateSystem
+    .목적    : 시스템 수정 (낙관적 잠금: updated_at 이 요청 version 과 같을 때만)
+    .사용처  : ApplicationService.updateSystem
+    .Request : sys (System), version (LocalDateTime)
+    .Response: int (0 = 대상 없음 또는 다른 사용자가 먼저 수정)
+    -->
+    <update id="updateSystem">
+        /* updateSystem: 시스템 수정 - 조건: sysId, version */
+        UPDATE tb_sys /* [시스템 정보] */
+           SET sys_code /* 시스템 코드 */ = #{sys.sysCode},
+               sys_nm /* 시스템명 */ = #{sys.sysNm},
+               sys_desc /* 시스템 설명 */ = #{sys.sysDesc},
+               domain_url /* 대표 접속 URL */ = #{sys.domainUrl},
+               use_yn /* 사용 여부(Y/N) */ = #{sys.useYn},
+               updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3),
+               updated_by /* 최종 수정자 ID */ = #{sys.updatedBy}
+         WHERE sys_id /* 시스템 ID(PK) */ = #{sys.sysId}
+           AND updated_at = #{version}                       /* 낙관적 잠금 */
+    </update>
+
+</mapper>

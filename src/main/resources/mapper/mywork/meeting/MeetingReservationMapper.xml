@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 회의실 예약(tb_meet_room·tb_meet_rsv) SQL. 파라미터는 #{} 바인딩만 사용한다. 본인 데이터 변경은 user_id 조건으로 제한한다. -->
+<mapper namespace="com.ruda.wcp.module.mywork.meeting.mapper.MeetingReservationMapper">
+
+    <sql id="roomColumns">
+        r.room_id, r.room_code, r.room_nm, r.location_desc, r.capacity, r.room_meta_json
+    </sql>
+
+    <sql id="reservationFrom">
+          FROM tb_meet_rsv v                                              /* [회의실 예약] */
+          JOIN tb_meet_room rm ON rm.room_id = v.room_id                  /* [회의실] */
+          JOIN tb_user u ON u.user_id = v.user_id                         /* [사용자] 예약자 */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id      /* [직원] */
+          LEFT JOIN tb_dept d ON d.dept_id = v.dept_id                    /* [부서] 예약 시점 소속 */
+    </sql>
+
+    <sql id="reservationColumns">
+          v.rsv_id, v.room_id, rm.room_nm, v.user_id
+        , COALESCE(ue.employee_nm, u.user_nm) AS owner_name              /* 예약자명 */
+        , d.dept_nm, v.rsv_date, v.start_hm, v.end_hm, v.title, v.attendee_json, v.memo_txt, v.status_code
+        , (SELECT COUNT(*) FROM tb_personal_schedule s WHERE s.rsv_id = v.rsv_id) AS sync_cnt   /* 일정 연동 여부 */
+    </sql>
+
+    <!-- .쿼리 Id: selectUser / .목적: 로그인 사용자 PK·소속 부서 / .Request: loginId -->
+    <select id="selectUser" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUser: 인증 사용자 - 조건: loginId */
+        SELECT u.user_id, COALESCE(e.dept_id, u.dept_id) AS dept_id
+          FROM tb_user u
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+         WHERE u.login_id = #{loginId} AND u.use_yn = 'Y'
+    </select>
+
+    <select id="selectRooms" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRooms: 사용 중인 회의실 목록 */
+        SELECT <include refid="roomColumns"/>
+          FROM tb_meet_room r
+         WHERE r.use_yn = 'Y'
+         ORDER BY r.room_code
+    </select>
+
+    <select id="lockRoom" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* lockRoom: 회의실 행 잠금 - 조건: roomId, 사용 중 */
+        SELECT <include refid="roomColumns"/>
+          FROM tb_meet_room r
+         WHERE r.room_id = #{roomId} AND r.use_yn = 'Y'
+           FOR UPDATE
+    </select>
+
+    <select id="selectReservationsByDate" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectReservationsByDate: 하루 예약확정 목록 - 조건: date */
+        SELECT <include refid="reservationColumns"/>
+        <include refid="reservationFrom"/>
+         WHERE v.rsv_date = #{date} AND v.status_code = 'RESERVED'
+         ORDER BY v.start_hm, v.rsv_id
+    </select>
+
+    <select id="selectMine" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMine: 내 예약 - 조건: userId, view(UPCOMING 예정 / PAST 지난 / ALL 전체) */
+        SELECT <include refid="reservationColumns"/>
+        <include refid="reservationFrom"/>
+         WHERE v.user_id = #{userId}
+        <choose>
+            <when test="view == 'UPCOMING'">AND v.status_code = 'RESERVED' AND v.rsv_date &gt;= #{today}</when>
+            <when test="view == 'PAST'">AND v.status_code = 'RESERVED' AND v.rsv_date &lt; #{today}</when>
+        </choose>
+         ORDER BY v.rsv_date, v.start_hm, v.rsv_id
+         LIMIT 200
+    </select>
+
+    <select id="selectOne" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectOne: 예약 1건 - 조건: rsvId */
+        SELECT <include refid="reservationColumns"/>
+        <include refid="reservationFrom"/>
+         WHERE v.rsv_id = #{rsvId}
+    </select>
+
+    <select id="countOverlap" resultType="int">
+        /* countOverlap: 시간이 겹치는 예약확정 건수 - 조건: roomId, date, 시각 범위, 제외 예약 */
+        SELECT COUNT(*)
+          FROM tb_meet_rsv
+         WHERE room_id = #{roomId} AND rsv_date = #{date} AND status_code = 'RESERVED'
+           AND start_hm &lt; #{endHm} AND end_hm &gt; #{startHm}
+        <if test="excludeId != null">AND rsv_id &lt;&gt; #{excludeId}</if>
+    </select>
+
+    <delete id="deleteCanceledSlot">
+        /* deleteCanceledSlot: UNIQUE(room, date, start, end) 충돌을 막으려고 같은 시간대의 취소 건 삭제 */
+        DELETE FROM tb_meet_rsv
+         WHERE room_id = #{roomId} AND rsv_date = #{date} AND start_hm = #{startHm} AND end_hm = #{endHm}
+           AND status_code = 'CANCELED'
+        <if test="excludeId != null">AND rsv_id &lt;&gt; #{excludeId}</if>
+    </delete>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="rsvId" keyColumn="rsv_id">
+        /* insert: 회의실 예약 등록(상태 RESERVED) */
+        INSERT INTO tb_meet_rsv (room_id, user_id, dept_id, rsv_date, start_hm, end_hm, title, attendee_json, memo_txt, status_code, created_by, updated_by)
+        VALUES (#{roomId}, #{userId}, #{deptId}, #{rsvDate}, #{startHm}, #{endHm}, #{title}, #{attendeeJson}, #{memoTxt}, 'RESERVED', #{createdBy}, #{updatedBy})
+    </insert>
+
+    <update id="update">
+        /* update: 본인 예약확정 건 수정 - 조건: rsvId, userId, RESERVED */
+        UPDATE tb_meet_rsv
+           SET room_id = #{roomId}, rsv_date = #{rsvDate}, start_hm = #{startHm}, end_hm = #{endHm}, title = #{title},
+               attendee_json = #{attendeeJson}, memo_txt = #{memoTxt}, updated_by = #{updatedBy}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE rsv_id = #{rsvId} AND user_id = #{userId} AND status_code = 'RESERVED'
+    </update>
+
+    <update id="cancel">
+        /* cancel: 본인 예약확정 건 취소 - 조건: rsvId, userId, RESERVED */
+        UPDATE tb_meet_rsv
+           SET status_code = 'CANCELED', updated_by = #{loginId}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE rsv_id = #{rsvId} AND user_id = #{userId} AND status_code = 'RESERVED'
+    </update>
+
+    <select id="searchAttendees" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* searchAttendees: 참석자 후보(이름 부분 일치, 재직 사용자, 본인 제외, 최대 20건) - 조건: keyword */
+        SELECT u.user_id, COALESCE(ue.employee_nm, u.user_nm) AS user_nm, d.dept_nm
+          FROM tb_user u
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id
+          LEFT JOIN tb_dept d ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)
+         WHERE u.use_yn = 'Y' AND u.status_code = 'ACTIVE' AND u.user_id &lt;&gt; #{excludeUserId}
+           AND COALESCE(ue.employee_nm, u.user_nm) LIKE CONCAT('%', #{keyword}, '%')
+         ORDER BY 2, u.user_id
+         LIMIT 20
+    </select>
+
+    <select id="countActiveUsers" resultType="int">
+        /* countActiveUsers: 재직 사용자 수 - 조건: userIds */
+        SELECT COUNT(DISTINCT user_id)
+          FROM tb_user
+         WHERE use_yn = 'Y' AND status_code = 'ACTIVE'
+           AND user_id IN
+        <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <insert id="insertSchedule">
+        /* insertSchedule: 예약과 연동된 개인 일정 등록 */
+        INSERT INTO tb_personal_schedule (user_id, kind, title, schedule_date, schedule_time, memo, done_yn, rsv_id, created_by, updated_by)
+        VALUES (#{userId}, 'EVENT', #{title}, #{date}, #{time}, #{memo}, 'N', #{rsvId}, #{loginId}, #{loginId})
+    </insert>
+
+    <update id="updateSchedule">
+        /* updateSchedule: 연동 일정 동기화 - 조건: rsvId, userId */
+        UPDATE tb_personal_schedule
+           SET title = #{title}, schedule_date = #{date}, schedule_time = #{time}, memo = #{memo},
+               updated_by = #{loginId}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE rsv_id = #{rsvId} AND user_id = #{userId}
+    </update>
+
+    <delete id="deleteSchedule">
+        /* deleteSchedule: 연동 일정 삭제 - 조건: rsvId, userId */
+        DELETE FROM tb_personal_schedule WHERE rsv_id = #{rsvId} AND user_id = #{userId}
+    </delete>
+</mapper>

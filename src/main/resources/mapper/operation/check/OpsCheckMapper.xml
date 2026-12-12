@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/operation/check/OpsCheckMapper.xml
+    프로그램 목적: 백업·정합성 점검 항목(tb_ops_check) 조회·결과 저장과 정합성 점검(읽기 전용) SQL
+    연결 Java   : com.ruda.wcp.module.operation.check.mapper.OpsCheckMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL
+    - 시스템은 이 플랫폼(WCP) 고정: PlatformSql.wcpSysId
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.operation.check.mapper.OpsCheckMapper">
+
+    <sql id="checkColumns">
+        check_id                                               /* 점검 항목 ID(PK) */
+      , check_code                                             /* 점검 코드(업무 키) */
+      , check_nm                                               /* 점검명 */
+      , check_type_code                                        /* 구분(BACKUP/INTEGRITY) */
+      , schedule_desc                                          /* 실행 주기 설명 */
+      , last_run_at                                            /* 최근 실행 일시 */
+      , last_result_code                                       /* 최근 결과(OK/WARN/NG/NONE) */
+      , last_detail                                            /* 최근 결과 상세 */
+      , run_requested_at                                       /* 실행 요청 일시(백업 실행기가 처리 후 비움) */
+      , use_yn                                                 /* 사용 여부(Y/N) */
+      , created_at, created_by, updated_at, updated_by              /* 감사 컬럼 */
+    </sql>
+
+    <sql id="checkSearchWhere">
+        <where>
+            AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            <if test="name != null and name != ''">
+            AND check_nm LIKE CONCAT('%', #{name}, '%')              /* 점검명 부분 일치 */
+            </if>
+            <if test="typeCode != null and typeCode != ''">
+            AND check_type_code = #{typeCode}                        /* 구분 */
+            </if>
+            <if test="resultCode != null and resultCode != ''">
+            AND last_result_code = #{resultCode}                     /* 최근 결과 */
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectCheckList" parameterType="com.ruda.wcp.module.operation.check.dto.request.OpsCheckSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectCheckList: 점검 항목 목록 - 조건: name, typeCode, resultCode, page, size */
+        SELECT <include refid="checkColumns"/>
+          FROM tb_ops_check                                          /* [점검 항목] */
+        <include refid="checkSearchWhere"/>
+         ORDER BY check_type_code, check_code
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countCheckList" parameterType="com.ruda.wcp.module.operation.check.dto.request.OpsCheckSearchRequest"
+            resultType="long">
+        /* countCheckList: 점검 항목 건수 - 조건: name, typeCode, resultCode */
+        SELECT COUNT(*)
+          FROM tb_ops_check                                          /* [점검 항목] */
+        <include refid="checkSearchWhere"/>
+    </select>
+
+    <select id="selectCheck" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectCheck: 점검 항목 단건 - 조건: checkId, 시스템 WCP */
+        SELECT <include refid="checkColumns"/>
+          FROM tb_ops_check                                          /* [점검 항목] */
+         WHERE check_id = #{checkId}                                 /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </select>
+
+    <update id="saveCheckResult">
+        /* saveCheckResult: 정합성 점검 결과 저장 - 조건: checkId */
+        UPDATE tb_ops_check                                          /* [점검 항목] */
+           SET last_run_at      = CURRENT_TIMESTAMP(3)               /* 실행 일시 */
+             , last_result_code = #{resultCode}                      /* 결과 */
+             , last_detail      = #{detail}                          /* 결과 상세 */
+             , updated_at       = CURRENT_TIMESTAMP(3)               /* 변경 일시 */
+             , updated_by       = #{updatedBy}                       /* 실행자 */
+         WHERE check_id = #{checkId}                                 /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </update>
+
+    <update id="requestRun">
+        /* requestRun: 백업 점검 실행 요청 기록 - 조건: checkId */
+        UPDATE tb_ops_check                                          /* [점검 항목] */
+           SET run_requested_at = CURRENT_TIMESTAMP(3)               /* 실행 요청 일시 */
+             , updated_at       = CURRENT_TIMESTAMP(3)               /* 변경 일시 */
+             , updated_by       = #{updatedBy}                       /* 요청자 */
+         WHERE check_id = #{checkId}                                 /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </update>
+
+    <select id="countUsersWithMissingDept" resultType="long">
+        /* countUsersWithMissingDept: 존재하지 않는 부서를 가리키는 사용자 수 (읽기 전용 점검) */
+        SELECT COUNT(*)
+          FROM tb_user u                                             /* [사용자] */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id /* [직원] 직원 연결 시 직원 부서 */
+         WHERE COALESCE(ue.dept_id, u.dept_id) IS NOT NULL           /* 부서를 지정한 사용자 */
+           AND NOT EXISTS (SELECT 1 FROM tb_dept d WHERE d.dept_id = COALESCE(ue.dept_id, u.dept_id))   /* 부서가 없는 경우 */
+    </select>
+
+    <select id="countUsersWithoutDept" resultType="long">
+        /* countUsersWithoutDept: 소속 부서가 없는 사용 중 사용자 수 (읽기 전용 점검) */
+        SELECT COUNT(*)
+          FROM tb_user u                                             /* [사용자] */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id /* [직원] 직원 연결 시 직원 부서 */
+         WHERE COALESCE(ue.dept_id, u.dept_id) IS NULL               /* 부서 미지정 */
+           AND u.use_yn = 'Y'                                        /* 사용 중인 계정 */
+    </select>
+
+    <select id="countMenusWithoutPermission" resultType="long">
+        /* countMenusWithoutPermission: 어느 권한그룹에도 허용되지 않은 사용 중 화면 메뉴 수 - 조건: 시스템 WCP */
+        SELECT COUNT(*)
+          FROM tb_menu m                                             /* [메뉴] */
+         WHERE m.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND m.use_yn = 'Y'                                        /* 사용 중인 메뉴 */
+           AND m.menu_url IS NOT NULL                                /* 화면 경로가 있는 메뉴만 (폴더 제외) */
+           AND NOT EXISTS (SELECT 1 FROM tb_author_menu am WHERE am.menu_id = m.menu_id AND am.inquire_yn = 'Y')   /* 조회 허용 그룹 없음 */
+    </select>
+
+    <select id="countCodesWithoutGroup" resultType="long">
+        /* countCodesWithoutGroup: 소속 그룹이 없는 공통코드 수 (읽기 전용 점검) */
+        SELECT COUNT(*)
+          FROM tb_cmmn_code c                                        /* [공통코드 상세] */
+         WHERE NOT EXISTS (SELECT 1 FROM tb_cmmn_code_grp g WHERE g.code_grp_id = c.code_grp_id)   /* 그룹이 없는 경우 */
+    </select>
+
+    <select id="countActiveCodesInInactiveGroup" resultType="long">
+        /* countActiveCodesInInactiveGroup: 미사용 그룹의 사용 중 공통코드 수 (읽기 전용 점검) */
+        SELECT COUNT(*)
+          FROM tb_cmmn_code c                                        /* [공통코드 상세] */
+          JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id   /* [공통코드 그룹] */
+         WHERE c.use_yn = 'Y'                                        /* 사용 중인 코드 */
+           AND g.use_yn = 'N'                                        /* 미사용 그룹 */
+    </select>
+
+</mapper>

@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/operation/batch/BatchJobMapper.xml
+    프로그램 목적: 배치 작업(tb_batch_job) 조회·등록·수정·삭제·수동 실행 요청 SQL
+    연결 Java   : com.ruda.wcp.module.operation.batch.mapper.BatchJobMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL
+    - 시스템은 이 플랫폼(WCP) 고정: PlatformSql.wcpSysId
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.operation.batch.mapper.BatchJobMapper">
+
+    <sql id="jobColumns">
+        job_id                                                 /* 배치 작업 ID(PK) */
+      , job_name                                               /* 작업명(업무 키) */
+      , cron_expr                                              /* 실행 주기(크론식 5칸) */
+      , job_desc                                               /* 작업 설명 */
+      , use_yn                                                 /* 사용 여부(Y/N) */
+      , last_run_at                                            /* 최근 실행 일시(실행기가 기록) */
+      , last_result_code                                       /* 최근 실행 결과(SUCCESS/FAIL/NONE) */
+      , run_requested_at                                       /* 수동 실행 요청 일시(실행기가 처리 후 비움) */
+      , created_at, created_by, updated_at, updated_by              /* 감사 컬럼 */
+    </sql>
+
+    <sql id="jobSearchWhere">
+        <where>
+            AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            <if test="jobName != null and jobName != ''">
+            AND job_name LIKE CONCAT('%', #{jobName}, '%')           /* 작업명 부분 일치 */
+            </if>
+            <if test="useYn != null and useYn != ''">
+            AND use_yn = #{useYn}                                    /* 사용 여부 */
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectJobList" parameterType="com.ruda.wcp.module.operation.batch.dto.request.BatchJobSearchRequest"
+            resultType="com.ruda.wcp.module.operation.batch.model.BatchJob">
+        /* selectJobList: 배치 작업 목록 - 조건: jobName, useYn, page, size */
+        SELECT <include refid="jobColumns"/>
+          FROM tb_batch_job                                          /* [배치 작업] */
+        <include refid="jobSearchWhere"/>
+         ORDER BY job_name
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countJobList" parameterType="com.ruda.wcp.module.operation.batch.dto.request.BatchJobSearchRequest"
+            resultType="long">
+        /* countJobList: 배치 작업 건수 - 조건: jobName, useYn */
+        SELECT COUNT(*)
+          FROM tb_batch_job                                          /* [배치 작업] */
+        <include refid="jobSearchWhere"/>
+    </select>
+
+    <select id="selectJob" resultType="com.ruda.wcp.module.operation.batch.model.BatchJob">
+        /* selectJob: 배치 작업 단건 - 조건: jobId, 시스템 WCP */
+        SELECT <include refid="jobColumns"/>
+          FROM tb_batch_job                                          /* [배치 작업] */
+         WHERE job_id = #{jobId}                                     /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </select>
+
+    <select id="countJobByName" resultType="int">
+        /* countJobByName: 작업명 중복 검사 - 조건: 시스템 WCP, jobName */
+        SELECT COUNT(*)
+          FROM tb_batch_job                                          /* [배치 작업] */
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND job_name = #{jobName}                                 /* 작업명 */
+    </select>
+
+    <insert id="insertJob" parameterType="com.ruda.wcp.module.operation.batch.model.BatchJob"
+            useGeneratedKeys="true" keyProperty="jobId" keyColumn="job_id">
+        /* insertJob: 배치 작업 등록 - 값: jobName, cronExpr, jobDesc, useYn */
+        INSERT INTO tb_batch_job (                                   /* [배치 작업] */
+               sys_id                                          /* 시스템 ID */
+             , job_name                                        /* 작업명(업무 키) */
+             , cron_expr                                       /* 실행 주기(크론식 5칸) */
+             , job_desc                                        /* 작업 설명 */
+             , use_yn                                          /* 사용 여부(Y/N) */
+             , created_by                                      /* 최초 생성자 ID */
+             , updated_by                                      /* 최종 수정자 ID */
+        ) VALUES (
+               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
+               #{jobName}                                      /* 작업명(업무 키) */
+             , #{cronExpr}                                     /* 실행 주기(크론식 5칸) */
+             , #{jobDesc}                                      /* 작업 설명 */
+             , #{useYn}                                        /* 사용 여부(Y/N) */
+             , #{createdBy}                                    /* 최초 생성자 ID */
+             , #{updatedBy}                                    /* 최종 수정자 ID */
+        )
+    </insert>
+
+    <update id="updateJob" parameterType="com.ruda.wcp.module.operation.batch.model.BatchJob">
+        /* updateJob: 배치 작업 수정 - 조건: jobId (작업명·최근 실행 정보는 변경하지 않음) */
+        UPDATE tb_batch_job                                          /* [배치 작업] */
+           SET cron_expr  = #{cronExpr}                              /* 실행 주기 */
+             , job_desc   = #{jobDesc}                               /* 설명 */
+             , use_yn     = #{useYn}                                 /* 사용 여부 */
+             , updated_at = CURRENT_TIMESTAMP(3)                     /* 변경 일시 */
+             , updated_by = #{updatedBy}                             /* 변경자 */
+         WHERE job_id = #{jobId}                                     /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </update>
+
+    <delete id="deleteJob">
+        /* deleteJob: 배치 작업 삭제 - 조건: jobId, 시스템 WCP */
+        DELETE FROM tb_batch_job                                     /* [배치 작업] */
+         WHERE job_id = #{jobId}                                     /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND use_yn = 'N'                                          /* 미사용 배치만 삭제 */
+    </delete>
+
+    <update id="requestRun">
+        /* requestRun: 수동 실행 요청 기록 - 조건: jobId, 사용 중인 작업만 */
+        UPDATE tb_batch_job                                          /* [배치 작업] */
+           SET run_requested_at = CURRENT_TIMESTAMP(3)               /* 실행 요청 일시 */
+             , updated_at       = CURRENT_TIMESTAMP(3)               /* 변경 일시 */
+             , updated_by       = #{updatedBy}                       /* 요청자 */
+         WHERE job_id = #{jobId}                                     /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND use_yn = 'Y'                                          /* 사용 중인 작업만 */
+    </update>
+
+    <update id="claimRun">
+        UPDATE tb_batch_job SET run_requested_at = CURRENT_TIMESTAMP(3), updated_by = #{updatedBy}
+        WHERE job_id = #{jobId} AND use_yn = 'Y' AND run_requested_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM tb_batch_run r WHERE r.job_id = #{jobId} AND r.status_code = 'RUNNING')
+          AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </update>
+    <select id="countRunning" resultType="int">
+        SELECT COUNT(*) FROM tb_batch_run WHERE job_id = #{jobId} AND status_code = 'RUNNING'
+    </select>
+    <insert id="insertRun" useGeneratedKeys="true" keyProperty="runId" keyColumn="run_id">
+        INSERT INTO tb_batch_run (job_id, status_code, started_at, created_by, updated_by)
+        VALUES (#{jobId}, 'RUNNING', CURRENT_TIMESTAMP(3), #{user}, #{user})
+    </insert>
+    <update id="finishRun">
+        UPDATE tb_batch_run SET status_code = #{status}, finished_at = CURRENT_TIMESTAMP(3), message = #{message}
+        WHERE run_id = #{runId} AND status_code = 'RUNNING'
+    </update>
+    <update id="finishJob">
+        UPDATE tb_batch_job SET run_requested_at = NULL, last_run_at = CURRENT_TIMESTAMP(3), last_result_code = #{result}
+        WHERE job_id = #{jobId}
+    </update>
+    <insert id="insertRunAudit">
+        INSERT INTO tb_master_change_his (target_code, target_key, ref_id, action_code, after_val, created_by)
+        VALUES ('BATCH', #{jobName}, #{jobId}, 'RUN', 'MANUAL', #{user})
+    </insert>
+    <insert id="insertLegalHoliday">
+        INSERT INTO tb_biz_calendar (sys_id, cal_type_code, cal_nm, start_date, end_date, repeat_yn, created_by, updated_by)
+        SELECT <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, 'LEGAL_HOLIDAY', #{name}, #{date}, #{date}, 'N', #{user}, #{user}
+        WHERE NOT EXISTS (
+            SELECT 1 FROM tb_biz_calendar
+             WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+               AND cal_type_code = 'LEGAL_HOLIDAY' AND start_date = #{date} AND end_date = #{date} AND cal_nm = #{name}
+        )
+    </insert>
+</mapper>

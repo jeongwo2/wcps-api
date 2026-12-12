@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.auth.mapper.AccountRequestMapper">
+
+    <sql id="requestColumns">
+        auth_request_id AS authRequestId,
+        request_type_code AS requestTypeCode,
+        applicant_name AS applicantName,
+        login_id AS loginId,
+        dept_nm AS departmentName,
+        email,
+        mobile_no AS mobileNo,
+        message,
+        status_code AS statusCode,
+        admin_comment AS adminComment,
+        processed_at AS processedAt,
+        processed_by AS processedBy,
+        created_at AS createdAt,
+        created_by AS createdBy,
+        updated_at AS updatedAt,
+        updated_by AS updatedBy
+    </sql>
+
+    <!-- .insertRequest/.로그인 전 계정 요청 등록/.AccountRequestService.submit/.요청 필드 저장/.AccountRequestSubmission/.저장 건수 -->
+    <insert id="insertRequest" parameterType="com.ruda.wcp.module.auth.model.AccountRequest"
+            useGeneratedKeys="true" keyProperty="authRequestId" keyColumn="auth_request_id">
+        /* insertRequest: 계정 요청 접수 - 조건: 요청 유형과 연락처 입력 검증 완료 */
+        INSERT INTO tb_auth_request (
+            request_type_code, applicant_name, login_id, dept_nm, email, mobile_no, message,
+            status_code, created_by, updated_by
+        ) VALUES (
+            #{requestTypeCode}, #{applicantName}, #{loginId}, #{departmentName}, #{email}, #{mobileNo}, #{message},
+            'REQUESTED', #{createdBy}, #{updatedBy}
+        )
+    </insert>
+
+    <!-- .countRecentByEmail/.이메일별 최근 요청 수 제한/.AccountRequestService.submit/.계정 정보 열거 없이 요청 남용 제한/.email,since/.요청 수 -->
+    <select id="countRecentByEmail" resultType="long">
+        /* countRecentByEmail: 최근 이메일별 계정 요청 수 - 조건: 같은 이메일, 최근 24시간 */
+        SELECT COUNT(*)
+          FROM tb_auth_request
+         WHERE email = #{email}
+           AND created_at >= #{since}
+    </select>
+
+    <!-- .countRequests/.관리자 요청 목록 건수/.AccountRequestService.list/.상태·유형 필터/.AccountRequestSearchRequest/.전체 건수 -->
+    <select id="countRequests" parameterType="com.ruda.wcp.module.auth.dto.request.AccountRequestSearchRequest" resultType="long">
+        /* countRequests: 관리자 계정 요청 건수 - 조건: 선택한 상태·요청 유형 */
+        SELECT COUNT(*)
+          FROM tb_auth_request
+         WHERE 1 = 1
+        <if test="statusCode != null and statusCode != ''">
+           AND status_code = #{statusCode}
+        </if>
+        <if test="requestTypeCode != null and requestTypeCode != ''">
+           AND request_type_code = #{requestTypeCode}
+        </if>
+    </select>
+
+    <!-- .selectRequests/.관리자 요청 목록 조회/.AccountRequestService.list/.개인정보 없는 목록 열 조회/.AccountRequestSearchRequest/.AccountRequest 목록 -->
+    <select id="selectRequests" parameterType="com.ruda.wcp.module.auth.dto.request.AccountRequestSearchRequest"
+            resultType="com.ruda.wcp.module.auth.model.AccountRequest">
+        /* selectRequests: 관리자 계정 요청 목록 - 조건: 상태·요청 유형, 최신순 */
+        SELECT auth_request_id AS authRequestId,
+               request_type_code AS requestTypeCode,
+               applicant_name AS applicantName,
+               email,
+               status_code AS statusCode,
+               created_at AS createdAt
+          FROM tb_auth_request
+         WHERE 1 = 1
+        <if test="statusCode != null and statusCode != ''">
+           AND status_code = #{statusCode}
+        </if>
+        <if test="requestTypeCode != null and requestTypeCode != ''">
+           AND request_type_code = #{requestTypeCode}
+        </if>
+         ORDER BY CASE status_code WHEN 'REQUESTED' THEN 0 WHEN 'IN_PROGRESS' THEN 1 ELSE 2 END,
+                  created_at DESC, auth_request_id DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- .selectRequest/.관리자 요청 상세 조회/.AccountRequestService.get/.전체 신청 정보 조회/.authRequestId/.AccountRequest -->
+    <select id="selectRequest" resultType="com.ruda.wcp.module.auth.model.AccountRequest">
+        /* selectRequest: 계정 요청 상세 - 조건: 요청 ID */
+        SELECT <include refid="requestColumns"/>
+          FROM tb_auth_request
+         WHERE auth_request_id = #{authRequestId}
+    </select>
+
+    <!-- .lockRequestStatus/.관리자 처리 전 상태 잠금/.AccountRequestService.update/.동시 처리 방지/.authRequestId/.현재 상태 -->
+    <select id="lockRequestStatus" resultType="string">
+        /* lockRequestStatus: 계정 요청 상태 잠금 - 조건: 요청 ID */
+        SELECT status_code
+          FROM tb_auth_request
+         WHERE auth_request_id = #{authRequestId}
+         FOR UPDATE
+    </select>
+
+    <!-- .updateRequestStatus/.관리자 처리 상태 변경/.AccountRequestService.update/.미처리 상태만 갱신/.AccountRequestUpdateRequest/.반영 건수 -->
+    <update id="updateRequestStatus">
+        /* updateRequestStatus: 관리자 계정 요청 처리 - 조건: REQUESTED 또는 IN_PROGRESS */
+        UPDATE tb_auth_request
+           SET status_code = #{statusCode},
+               admin_comment = #{adminComment},
+               processed_at = CASE WHEN #{statusCode} IN ('COMPLETED', 'REJECTED') THEN CURRENT_TIMESTAMP(3) ELSE NULL END,
+               processed_by = CASE WHEN #{statusCode} IN ('COMPLETED', 'REJECTED') THEN #{processedBy} ELSE NULL END,
+               updated_by = #{updatedBy}
+         WHERE auth_request_id = #{authRequestId}
+           AND status_code IN ('REQUESTED', 'IN_PROGRESS')
+    </update>
+
+    <!-- .deleteClosedBefore/.완료 요청 개인정보 보관기간 삭제/.AccountRequestService.purgeExpired/.완료·반려 후 90일/.cutoff/.삭제 건수 -->
+    <delete id="deleteClosedBefore">
+        /* deleteClosedBefore: 보관기간이 지난 완료 계정 요청 삭제 - 조건: 완료·반려, cutoff 이전 */
+        DELETE FROM tb_auth_request
+         WHERE status_code IN ('COMPLETED', 'REJECTED')
+           AND processed_at &lt; #{cutoff}
+    </delete>
+</mapper>

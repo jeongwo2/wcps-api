@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/portal/InboxMapper.xml
+    프로그램 목적: 알림함(tb_ntcn_his, 채널 PUSH)과 알림 수신 설정(tb_user_ntcn_setting) SQL
+    연결 Java   : com.ruda.wcp.module.portal.mapper.InboxMapper
+    ============================================================================
+    [작성 규칙] 파라미터는 #{} 바인딩만 사용 (${} 금지). 모든 조회·변경은 receiver_id(user_id) 로 본인 데이터만 다룬다.
+    SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.portal.mapper.InboxMapper">
+
+    <!-- 내 알림함 조건: 본인 수신 PUSH 알림, 수신을 끈 분류 제외, 선택 시 미확인만 -->
+    <sql id="inboxWhere">
+         WHERE h.receiver_id = #{userId} AND h.send_type_code = 'PUSH'
+           AND NOT EXISTS (
+               SELECT 1 FROM tb_user_ntcn_setting st   /* [알림 설정] */
+                WHERE st.user_id = h.receiver_id AND st.category_code = h.category_code AND st.use_yn = 'N')
+        <if test="unread">AND h.read_at IS NULL</if>
+    </sql>
+
+    <select id="countInbox" resultType="java.lang.Long">
+        /* countInbox: 알림함 건수 - 조건: userId, unread */
+        SELECT COUNT(*) FROM tb_ntcn_his h   /* [알림 발송 이력] */
+        <include refid="inboxWhere"/>
+    </select>
+
+    <select id="selectInbox" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectInbox: 알림함 목록 - 조건: userId, unread, 페이징 */
+        SELECT h.ntcn_his_id, h.category_code, h.subject_snapshot, h.content_snapshot, h.link_path, h.read_at, h.created_at
+          FROM tb_ntcn_his h   /* [알림 발송 이력] */
+        <include refid="inboxWhere"/>
+         ORDER BY h.created_at DESC, h.ntcn_his_id DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <update id="markRead">
+        /* markRead: 선택 알림 읽음 처리 - 조건: userId(본인), ids, 미확인만 */
+        UPDATE tb_ntcn_his   /* [알림 발송 이력] */
+           SET read_at = CURRENT_TIMESTAMP(3)
+         WHERE receiver_id = #{userId} AND send_type_code = 'PUSH' AND read_at IS NULL
+           AND ntcn_his_id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <update id="markAllRead">
+        /* markAllRead: 전체 알림 읽음 처리 - 조건: userId(본인), 미확인만 */
+        UPDATE tb_ntcn_his   /* [알림 발송 이력] */
+           SET read_at = CURRENT_TIMESTAMP(3)
+         WHERE receiver_id = #{userId} AND send_type_code = 'PUSH' AND read_at IS NULL
+    </update>
+
+    <select id="selectSettings" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectSettings: 내 알림 설정 - 조건: userId */
+        SELECT category_code, use_yn FROM tb_user_ntcn_setting WHERE user_id = #{userId}   /* [알림 설정] */
+    </select>
+
+    <update id="updateSetting">
+        /* updateSetting: 알림 설정 변경 - 조건: userId, category */
+        UPDATE tb_user_ntcn_setting   /* [알림 설정] */
+           SET use_yn = #{useYn}, updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE user_id = #{userId} AND category_code = #{category}
+    </update>
+
+    <insert id="insertSetting">
+        /* insertSetting: 알림 설정 등록 - 값: userId, category, useYn */
+        INSERT INTO tb_user_ntcn_setting (user_id, category_code, use_yn, created_by, updated_by)   /* [알림 설정] */
+        VALUES (#{userId}, #{category}, #{useYn}, #{loginId}, #{loginId})
+    </insert>
+
+    <select id="countDisabled" resultType="java.lang.Integer">
+        /* countDisabled: 수신 끔 설정 여부 - 조건: userId, category */
+        SELECT COUNT(*) FROM tb_user_ntcn_setting   /* [알림 설정] */
+         WHERE user_id = #{userId} AND category_code = #{category} AND use_yn = 'N'
+    </select>
+
+    <insert id="insertInbox">
+        /* insertInbox: 앱 내 알림 적재 - 값: 수신자, 분류, 제목, 본문, 이동 경로 */
+        INSERT INTO tb_ntcn_his (receiver_id, receiver_addr, send_type_code, send_status_code, subject_snapshot,
+                                 content_snapshot, category_code, link_path, sent_at, created_by, updated_by)   /* [알림 발송 이력] */
+        VALUES (#{userId}, #{receiverAddr}, 'PUSH', 'SUCCESS', #{subject}, #{content}, #{category}, #{linkPath},
+                CURRENT_TIMESTAMP(3), #{loginId}, #{loginId})
+    </insert>
+
+</mapper>

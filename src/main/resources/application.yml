@@ -1,0 +1,98 @@
+# =====================================================================
+# 파일명      : application.yml
+# 프로그램 목적: 모든 실행 환경(profile)에 공통으로 적용하는 기본 설정
+# 적용 범위   : local / dev / prod 모두 (환경별 차이는 application-{profile}.yml 이 덮어쓴다)
+# ---------------------------------------------------------------------
+# [설정 파일 구성]
+#   application.yml        공통 (이 파일)
+#   application-local.yml  개발자 PC   - H2 내장 DB
+#   application-dev.yml    개발 서버   - MariaDB
+#   application-prod.yml   운영 서버   - MariaDB (접속 정보는 환경변수로만 주입)
+#
+# [실행 profile 지정]
+#   - WcpApplication.main 으로 직접 실행(IDE Run, java -cp)하면 미지정 시 dev(MariaDB)로 실행한다.
+#   - H2 local 로 실행하려면 환경변수 SPRING_PROFILES_ACTIVE=local 을 명시한다.
+#   - main 을 거치지 않는 테스트(@SpringBootTest)의 기본값은 아래 spring.profiles.default(local)이다.
+#   - 개인 설정이 필요하면 application-personal.yml 을 만들고 profile 에 추가한다 (git 제외 대상).
+# ---------------------------------------------------------------------
+# 변경이력
+#   2026.11.11  WCPS  최초작성
+#   2026.11.15  WCPS  profile 기본값 설명 정리, 설정 영역 구분
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# 1. 애플리케이션 / DB 커넥션 풀 (공통)
+# ---------------------------------------------------------------------
+spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+  application:
+    name: wcps-api              # 애플리케이션 이름 (로그·모니터링 식별용)
+  profiles:
+    # main 을 거치지 않는 실행(테스트 등)의 기본값. WcpApplication.main 은 미지정 시 dev 를 쓴다
+    default: local
+  datasource:
+    hikari:                                   # 커넥션 풀(HikariCP) 공통 설정. 풀 크기는 환경별 파일에서 지정
+      pool-name: wcp-hikari                   # 풀 이름 (로그에서 구분)
+      connection-timeout: 3000                # 커넥션 획득 대기 한도(ms). 초과 시 오류 (DB 장애 시 빠른 실패)
+
+# ---------------------------------------------------------------------
+# 2. MyBatis
+# ---------------------------------------------------------------------
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml # SQL 매퍼 XML 위치
+  configuration:
+    map-underscore-to-camel-case: true        # DB 컬럼 snake_case → Java 필드 camelCase 자동 매핑
+    jdbc-type-for-null: NULL                  # 파라미터가 null 일 때 JDBC 타입 (Oracle·MariaDB 호환)
+    default-statement-timeout: 30             # SQL 실행 제한 시간(초). 느린 쿼리가 서버를 붙잡지 않게 한다
+    # MyBatis 기본 SQL 로그('==> Preparing' / '==> Parameters', 물음표 ?)는 끈다.
+    # SQL 로그는 SqlLoggingInterceptor 로 일원화한다 (값이 바인딩된 실행 SQL 로 출력)
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+# ---------------------------------------------------------------------
+# 3. 웹 서버 (Tomcat)
+# ---------------------------------------------------------------------
+server:
+  port: ${SERVER_PORT:8282}                   # 환경변수 SERVER_PORT 가 없으면 8282
+  servlet:
+    # 모든 URL 앞에 /wcps 가 붙는다 (API: /wcps/api/**, health: /wcps/actuator/health)
+    # Nginx(http://localhost/wcps/api/) → 127.0.0.1:8282/wcps/api/ 로 경로 변환 없이 그대로 전달한다
+    context-path: /wcps
+  error:                                      # [보안] 오류 응답에 내부 정보를 싣지 않는다 (KISA 시큐어코딩)
+    include-stacktrace: never                 # 스택트레이스 노출 금지
+    include-message: never                    # 예외 메시지 노출 금지
+    include-binding-errors: never             # 바인딩 오류 상세 노출 금지
+
+# ---------------------------------------------------------------------
+# 4. 모니터링 (Actuator)
+# ---------------------------------------------------------------------
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info                  # 노출 엔드포인트는 최소화 (health, info 만)
+
+# ---------------------------------------------------------------------
+# 5. API 문서 (Swagger UI / OpenAPI)
+#    - 기본은 비활성. local/dev 에서만 켠다 (운영은 정보 노출 방지를 위해 항상 비활성)
+# ---------------------------------------------------------------------
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+# ---------------------------------------------------------------------
+# 6. 로그
+#    - 출력 방식(appender·패턴·롤링 파일)은 logback-spring.xml 에서 설정한다 (SLF4J + Logback)
+#    - 레벨은 환경별 application-{profile}.yml 의 logging.level 에서 지정한다
+#    - 파일 로그 저장 경로는 환경변수 WCP_LOG_DIR 로 바꾼다 (운영은 절대경로 권장)
+#    - SQL 로그: SqlLoggingInterceptor 가 값이 바인딩된 실행 SQL 을 DEBUG 로 출력한다.
+#        local/dev 는 com.ruda.wcp=DEBUG 라 기본 ON, prod(INFO)는 OFF
+#        특정 로거만 끄려면: logging.level.com.ruda.wcp.global.logging.SqlLoggingInterceptor: INFO
+# ---------------------------------------------------------------------
+logging:
+  level:
+    root: INFO

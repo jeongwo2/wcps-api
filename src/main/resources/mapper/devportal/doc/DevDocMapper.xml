@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/devportal/doc/DevDocMapper.xml
+    프로그램 목적: 개발 문서 카탈로그(tb_dev_doc: 기능·인터페이스·공통 예제·가이드) 조회·등록·수정·삭제 SQL
+    연결 Java   : com.ruda.wcp.module.devportal.doc.mapper.DevDocMapper
+    ============================================================================
+    [작성 규칙] #{} 바인딩만 사용 (${} 금지). 검색어는 LIKE 패턴을 서비스에서 만들어 #{} 로 바인딩한다.
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.devportal.doc.mapper.DevDocMapper">
+
+    <sql id="columns">
+        doc_id, doc_type_code, doc_code, title, summary, content, screen_code, api_path,
+        (SELECT GROUP_CONCAT(t.tbl_nm ORDER BY t.sort_ordr, t.tbl_nm SEPARATOR ', ') FROM tb_dev_doc_table t WHERE t.doc_id = tb_dev_doc.doc_id) AS table_names, /* 관련 테이블(자식 테이블 → 화면 호환용 쉼표 목록) */
+        source_path, sort_ordr, use_yn, updated_at
+    </sql>
+
+    <sql id="where">
+        WHERE use_yn = 'Y'
+        <if test="c.type != null">AND doc_type_code = #{c.type}</if>
+        <if test="c.keywordPattern != null">
+            AND (LOWER(doc_code) LIKE #{c.keywordPattern} OR LOWER(title) LIKE #{c.keywordPattern}
+                 OR LOWER(COALESCE(summary, '')) LIKE #{c.keywordPattern} OR LOWER(COALESCE(screen_code, '')) LIKE #{c.keywordPattern}
+                 OR LOWER(COALESCE(api_path, '')) LIKE #{c.keywordPattern} OR EXISTS (SELECT 1 FROM tb_dev_doc_table t WHERE t.doc_id = tb_dev_doc.doc_id AND LOWER(t.tbl_nm) LIKE #{c.keywordPattern}))
+        </if>
+    </sql>
+
+    <select id="count" resultType="long">
+        /* count: 개발 문서 건수 - 조건: type, keyword */
+        SELECT COUNT(*) FROM tb_dev_doc   /* [개발 문서] */
+        <include refid="where"/>
+    </select>
+
+    <select id="selectList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectList: 개발 문서 목록 - 조건: type, keyword, 페이징 */
+        SELECT <include refid="columns"/>
+          FROM tb_dev_doc   /* [개발 문서] */
+        <include refid="where"/>
+         ORDER BY doc_type_code, sort_ordr, doc_code
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="selectOne" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectOne: 개발 문서 1건 - 조건: docId */
+        SELECT <include refid="columns"/>
+          FROM tb_dev_doc   /* [개발 문서] */
+         WHERE doc_id = #{docId} AND use_yn = 'Y'
+    </select>
+
+    <select id="countByCode" resultType="int">
+        /* countByCode: 같은 유형·코드 문서 건수 - 조건: type, code, excludeDocId */
+        SELECT COUNT(*) FROM tb_dev_doc   /* [개발 문서] */
+         WHERE doc_type_code = #{type} AND doc_code = #{code} AND doc_id &lt;&gt; #{excludeDocId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="docId">
+        /* insert: 개발 문서 등록 - 값: 유형, 코드, 제목, 본문 등 */
+        INSERT INTO tb_dev_doc (doc_type_code, doc_code, title, summary, content, screen_code, api_path, source_path,
+                                sort_ordr, use_yn, created_by, updated_by)   /* [개발 문서] */
+        VALUES (#{docTypeCode}, #{docCode}, #{title}, #{summary}, #{content}, #{screenCode}, #{apiPath}, #{sourcePath},
+                #{sortOrdr}, 'Y', #{loginId}, #{loginId})
+    </insert>
+
+    <update id="update">
+        /* update: 개발 문서 수정 - 조건: docId (유형·코드는 바꾸지 않는다) */
+        UPDATE tb_dev_doc   /* [개발 문서] */
+           SET title = #{title}, summary = #{summary}, content = #{content}, screen_code = #{screenCode}, api_path = #{apiPath},
+               source_path = #{sourcePath}, sort_ordr = #{sortOrdr},
+               updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE doc_id = #{docId} AND use_yn = 'Y'
+    </update>
+
+    <delete id="deleteTables">
+        /* deleteTables: 개발 문서 관련 테이블 전체 삭제 - 조건: docId (수정 시 다시 넣기 위해) */
+        DELETE FROM tb_dev_doc_table WHERE doc_id = #{docId}   /* [개발 문서 관련 테이블] */
+    </delete>
+
+    <insert id="insertTables">
+        /* insertTables: 개발 문서 관련 테이블 등록 - 값: docId, 테이블 목록(순서 유지) */
+        INSERT INTO tb_dev_doc_table (doc_id, tbl_nm, sort_ordr, created_by, updated_by)   /* [개발 문서 관련 테이블] */
+        VALUES
+        <foreach collection="tables" item="name" index="idx" separator=",">
+            (#{docId}, #{name}, #{idx}, #{loginId}, #{loginId})
+        </foreach>
+    </insert>
+
+    <update id="disable">
+        /* disable: 개발 문서 삭제(사용 안 함 처리) - 조건: docId */
+        UPDATE tb_dev_doc   /* [개발 문서] */
+           SET use_yn = 'N', updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE doc_id = #{docId} AND use_yn = 'Y'
+    </update>
+
+</mapper>

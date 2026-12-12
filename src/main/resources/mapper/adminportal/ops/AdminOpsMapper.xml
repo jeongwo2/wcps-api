@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/adminportal/ops/AdminOpsMapper.xml
+    프로그램 목적: 관리자 포털 운영 기능 SQL — Q&A 답변(tb_inquiry), 첨부파일 관리(tb_file), 배치 실행 이력(tb_batch_run)
+    연결 Java   : com.ruda.wcp.module.adminportal.ops.mapper.AdminOpsMapper
+    ============================================================================
+    [작성 규칙] #{} 바인딩만 사용 (${} 금지). 검색어는 LIKE 패턴을 서비스에서 만들어 #{} 로 바인딩한다.
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.adminportal.ops.mapper.AdminOpsMapper">
+
+    <!-- ===================== Q&A 답변 (tb_inquiry) ===================== -->
+
+    <sql id="inquiryWhere">
+        WHERE 1 = 1
+        <if test="c.status != null">AND i.status_code = #{c.status}</if>
+        <if test="c.keywordPattern != null">
+            AND (LOWER(i.title) LIKE #{c.keywordPattern} OR LOWER(i.body) LIKE #{c.keywordPattern} OR LOWER(COALESCE(ue.employee_nm, u.user_nm)) LIKE #{c.keywordPattern})
+        </if>
+    </sql>
+
+    <select id="countInquiries" resultType="long">
+        /* countInquiries: 문의 건수 - 조건: status, keyword */
+        SELECT COUNT(*)
+          FROM tb_inquiry i   /* [본인 문의] */
+          JOIN tb_user u ON u.user_id = i.requester_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id   /* [사용자] */
+        <include refid="inquiryWhere"/>
+    </select>
+
+    <select id="selectInquiries" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectInquiries: 문의 목록(관리자) - 조건: status, keyword, 페이징 */
+        SELECT i.inquiry_id, i.type_code, i.title, i.status_code, i.related_screen_code, i.answered_at, i.created_at,
+               COALESCE(ue.employee_nm, u.user_nm) AS requester_name   /* 문의자명 */
+          FROM tb_inquiry i   /* [본인 문의] */
+          JOIN tb_user u ON u.user_id = i.requester_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id   /* [사용자] */
+        <include refid="inquiryWhere"/>
+         ORDER BY CASE i.status_code WHEN 'RECEIVED' THEN 0 WHEN 'IN_PROGRESS' THEN 1 ELSE 2 END, i.created_at DESC, i.inquiry_id DESC
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="selectInquiry" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectInquiry: 문의 상세(관리자) - 조건: inquiryId */
+        SELECT i.inquiry_id, i.type_code, i.title, i.body, i.status_code, i.related_screen_code, i.answer_body, i.answered_at,
+               i.answered_by, i.created_at, COALESCE(ue.employee_nm, u.user_nm) AS requester_name
+          FROM tb_inquiry i   /* [본인 문의] */
+          JOIN tb_user u ON u.user_id = i.requester_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id   /* [사용자] */
+         WHERE i.inquiry_id = #{inquiryId}
+    </select>
+
+    <select id="lockInquiryStatus" resultType="java.lang.String">
+        /* lockInquiryStatus: 문의 상태 잠금 조회 - 조건: inquiryId */
+        SELECT status_code FROM tb_inquiry WHERE inquiry_id = #{inquiryId} FOR UPDATE   /* [본인 문의] */
+    </select>
+
+    <update id="startInquiry">
+        /* startInquiry: 문의 처리 시작(접수 -> 처리 중) - 조건: inquiryId, 접수 상태 */
+        UPDATE tb_inquiry   /* [본인 문의] */
+           SET status_code = 'IN_PROGRESS', updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE inquiry_id = #{inquiryId} AND status_code = 'RECEIVED'
+    </update>
+
+    <update id="answerInquiry">
+        /* answerInquiry: 문의 답변 등록·수정 - 조건: inquiryId, 취소되지 않은 문의 */
+        UPDATE tb_inquiry   /* [본인 문의] */
+           SET status_code = 'ANSWERED', answer_body = #{answer}, answered_at = CURRENT_TIMESTAMP(3), answered_by = #{loginId},
+               updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE inquiry_id = #{inquiryId} AND status_code IN ('RECEIVED', 'IN_PROGRESS', 'ANSWERED')
+    </update>
+
+    <!-- ===================== 첨부파일 관리 (tb_file) ===================== -->
+
+    <sql id="fileWhere">
+        WHERE 1 = 1
+        <if test="c.deleted != null">AND f.del_yn = #{c.deleted}</if>
+        <if test="c.refType != null">AND g.ref_type = #{c.refType}</if>
+        <if test="c.keywordPattern != null">AND LOWER(f.orgnl_file_nm) LIKE #{c.keywordPattern}</if>
+    </sql>
+
+    <select id="countFiles" resultType="long">
+        /* countFiles: 파일 건수 - 조건: deleted, refType, keyword */
+        SELECT COUNT(*)
+          FROM tb_file f   /* [파일] */
+          JOIN tb_file_grp g ON g.file_grp_id = f.file_grp_id   /* [파일 그룹] */
+        <include refid="fileWhere"/>
+    </select>
+
+    <select id="selectFiles" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectFiles: 파일 목록(관리자) - 조건: deleted, refType, keyword, 페이징 */
+        SELECT f.file_id, f.orgnl_file_nm, f.file_extn, f.file_sz_cnt, f.mime_type, f.file_status_code, f.del_yn, f.created_at,
+               f.created_by, g.ref_type, g.ref_id
+          FROM tb_file f   /* [파일] */
+          JOIN tb_file_grp g ON g.file_grp_id = f.file_grp_id   /* [파일 그룹] */
+        <include refid="fileWhere"/>
+         ORDER BY f.file_id DESC
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <update id="markFileDeleted">
+        /* markFileDeleted: 파일 논리 삭제 - 조건: fileId, 삭제 전 */
+        UPDATE tb_file   /* [파일] */
+           SET del_yn = 'Y', file_status_code = 'DELETED', updated_by = #{loginId}
+         WHERE file_id = #{fileId} AND del_yn = 'N'
+    </update>
+
+    <select id="countFileById" resultType="int">
+        /* countFileById: 파일 존재 - 조건: fileId */
+        SELECT COUNT(*) FROM tb_file WHERE file_id = #{fileId}   /* [파일] */
+    </select>
+
+    <select id="selectFileTotals" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectFileTotals: 저장 현황 합계 - 사용 중·삭제 건수와 사용 중 용량 */
+        SELECT COALESCE(SUM(CASE WHEN del_yn = 'N' THEN 1 ELSE 0 END), 0) AS active_count,
+               COALESCE(SUM(CASE WHEN del_yn = 'Y' THEN 1 ELSE 0 END), 0) AS deleted_count,
+               COALESCE(SUM(CASE WHEN del_yn = 'N' THEN file_sz_cnt ELSE 0 END), 0) AS active_bytes
+          FROM tb_file   /* [파일] */
+    </select>
+
+    <select id="selectFileUsageByRefType" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectFileUsageByRefType: 대상 유형별 사용 중 파일 수·용량 */
+        SELECT g.ref_type, COUNT(*) AS file_count, COALESCE(SUM(f.file_sz_cnt), 0) AS total_bytes
+          FROM tb_file f   /* [파일] */
+          JOIN tb_file_grp g ON g.file_grp_id = f.file_grp_id   /* [파일 그룹] */
+         WHERE f.del_yn = 'N'
+         GROUP BY g.ref_type
+         ORDER BY total_bytes DESC
+    </select>
+
+    <select id="selectFileUsageByExtension" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectFileUsageByExtension: 확장자별 사용 중 파일 수·용량(상위 10) */
+        SELECT COALESCE(f.file_extn, '-') AS file_extn, COUNT(*) AS file_count, COALESCE(SUM(f.file_sz_cnt), 0) AS total_bytes
+          FROM tb_file f   /* [파일] */
+         WHERE f.del_yn = 'N'
+         GROUP BY COALESCE(f.file_extn, '-')
+         ORDER BY total_bytes DESC
+         LIMIT 10
+    </select>
+
+    <!-- ===================== 배치 실행 이력 (tb_batch_run) ===================== -->
+
+    <sql id="runWhere">
+        WHERE 1 = 1
+        <if test="c.jobId != null">AND r.job_id = #{c.jobId}</if>
+        <if test="c.status != null">AND r.status_code = #{c.status}</if>
+    </sql>
+
+    <select id="countRuns" resultType="long">
+        /* countRuns: 배치 실행 이력 건수 - 조건: jobId, status */
+        SELECT COUNT(*) FROM tb_batch_run r   /* [배치 실행 이력] */
+        <include refid="runWhere"/>
+    </select>
+
+    <select id="selectRuns" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRuns: 배치 실행 이력 목록 - 조건: jobId, status, 페이징 */
+        SELECT r.run_id, r.job_id, j.job_name, r.status_code, r.started_at, r.finished_at, r.message, r.retry_of_run_id,
+               (SELECT COUNT(*) FROM tb_batch_run c WHERE c.retry_of_run_id = r.run_id) AS retry_count   /* 이 건에 대한 재처리 요청 수 */
+          FROM tb_batch_run r   /* [배치 실행 이력] */
+          JOIN tb_batch_job j ON j.job_id = r.job_id   /* [배치 작업] */
+        <include refid="runWhere"/>
+         ORDER BY r.started_at DESC, r.run_id DESC
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="lockRun" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* lockRun: 실행 이력 행 잠금 조회 - 조건: runId */
+        SELECT run_id, job_id, status_code
+          FROM tb_batch_run   /* [배치 실행 이력] */
+         WHERE run_id = #{runId}
+         FOR UPDATE
+    </select>
+
+    <select id="countRetryRequests" resultType="int">
+        /* countRetryRequests: 이 실행 이력에 대한 재처리 요청 건수 - 조건: runId */
+        SELECT COUNT(*) FROM tb_batch_run WHERE retry_of_run_id = #{runId}   /* [배치 실행 이력] */
+    </select>
+
+    <insert id="insertRetryRun" useGeneratedKeys="true" keyProperty="runId">
+        /* insertRetryRun: 재처리 요청 이력 등록 - 값: jobId, 원 실행 이력 */
+        INSERT INTO tb_batch_run (job_id, status_code, started_at, message, retry_of_run_id, created_by, updated_by)   /* [배치 실행 이력] */
+        VALUES (#{jobId}, 'RETRY_REQUESTED', CURRENT_TIMESTAMP(3), '관리자 재처리 요청', #{retryOfRunId}, #{loginId}, #{loginId})
+    </insert>
+
+    <update id="requestJobRun">
+        /* requestJobRun: 배치 작업 실행 요청 시각 기록(배치 실행기가 처리) - 조건: jobId, 사용 중 */
+        UPDATE tb_batch_job   /* [배치 작업] */
+           SET run_requested_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE job_id = #{jobId} AND use_yn = 'Y'
+    </update>
+
+</mapper>

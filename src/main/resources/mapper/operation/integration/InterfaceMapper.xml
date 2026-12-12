@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.operation.integration.mapper.InterfaceMapper">
+    <select id="sources" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* sources: 등록 시스템과 최근 결과·미해결 실패 레코드 수 */
+        SELECT s.*, (SELECT r.status_code FROM tb_if_run r WHERE r.system_code=s.system_code ORDER BY r.created_at DESC, r.run_id DESC LIMIT 1) AS last_status,
+          (SELECT MAX(r.created_at) FROM tb_if_run r WHERE r.system_code=s.system_code) AS last_at,
+          (SELECT COUNT(*) FROM tb_if_record d JOIN tb_if_run r ON r.run_id=d.run_id WHERE r.system_code=s.system_code AND d.status_code='FAILED') AS failures
+          FROM tb_if_system s ORDER BY s.sort_order, s.system_code
+    </select>
+    <select id="lockSource" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT * FROM tb_if_system WHERE system_code=#{code} FOR UPDATE
+    </select>
+    <sql id="condition">
+        WHERE r.created_at &gt;= #{from} AND r.created_at &lt; #{to}
+        <if test="systemCode != null and systemCode != ''">AND r.system_code=#{systemCode}</if>
+        <if test="jobCode != null and jobCode != ''">AND r.job_code=#{jobCode}</if>
+        <if test="state == 'FAILED'">AND r.status_code IN ('FAILED','PARTIAL','RETRY_REQUESTED')</if>
+        <if test="state == 'SUCCESS'">AND r.status_code='SUCCESS'</if>
+        <if test="keyword != null and keyword != ''">AND (r.transaction_id LIKE CONCAT('%',#{keyword},'%') OR r.job_name LIKE CONCAT('%',#{keyword},'%') OR r.error_code LIKE CONCAT('%',#{keyword},'%') OR EXISTS (SELECT 1 FROM tb_if_record d WHERE d.run_id=r.run_id AND d.business_key LIKE CONCAT('%',#{keyword},'%')))</if>
+    </sql>
+    <sql id="columns">
+        r.*, s.system_name, s.retry_limit, s.enabled_yn,
+        (SELECT COUNT(*) FROM tb_if_record d WHERE d.run_id=r.run_id) AS total_count,
+        (SELECT COUNT(*) FROM tb_if_record d WHERE d.run_id=r.run_id AND d.status_code='SUCCESS') AS success_count,
+        (SELECT COUNT(*) FROM tb_if_record d WHERE d.run_id=r.run_id AND d.status_code='FAILED') AS failed_count,
+        (SELECT COUNT(*) FROM tb_if_record d WHERE d.run_id=r.run_id AND d.status_code IN ('RETRY_REQUESTED','RUNNING')) AS pending_count,
+        (SELECT COALESCE(MAX(d.attempts),0) FROM tb_if_record d WHERE d.run_id=r.run_id) AS attempts
+    </sql>
+    <select id="count" resultType="long">SELECT COUNT(*) FROM tb_if_run r <include refid="condition"/></select>
+    <select id="runs" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT <include refid="columns"/> FROM tb_if_run r JOIN tb_if_system s ON s.system_code=r.system_code <include refid="condition"/>
+        ORDER BY r.created_at DESC, r.run_id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+    <select id="run" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT <include refid="columns"/> FROM tb_if_run r JOIN tb_if_system s ON s.system_code=r.system_code WHERE r.run_id=#{id}
+    </select>
+    <select id="records" resultType="com.ruda.wcp.global.util.CamelHashMap">SELECT * FROM tb_if_record WHERE run_id=#{id} ORDER BY CASE WHEN status_code='FAILED' THEN 0 ELSE 1 END, record_id LIMIT 101</select>
+    <select id="attempts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT c.* FROM tb_if_command c JOIN tb_if_record d ON d.record_id=c.record_id WHERE d.run_id=#{id} ORDER BY c.created_at DESC, c.command_id DESC LIMIT 20
+    </select>
+    <select id="parentRuns" resultType="long">SELECT DISTINCT run_id FROM tb_if_record WHERE record_id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach> ORDER BY run_id</select>
+    <select id="lockRuns" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT * FROM tb_if_run WHERE run_id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach> ORDER BY run_id FOR UPDATE
+    </select>
+    <select id="lockRecords" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* lockRecords: 부모 실행 잠금 뒤 레코드를 PK 순으로 잠근다. 성공 행은 run 선택에서도 제외한다. */
+        SELECT d.*, r.system_code, s.retry_limit FROM tb_if_record d JOIN tb_if_run r ON r.run_id=d.run_id JOIN tb_if_system s ON s.system_code=r.system_code
+        <choose>
+          <when test="recordIds.size() &gt; 0">WHERE d.record_id IN <foreach collection="recordIds" item="id" open="(" close=")" separator=",">#{id}</foreach></when>
+          <otherwise>WHERE d.status_code='FAILED' AND d.run_id IN <foreach collection="runIds" item="id" open="(" close=")" separator=",">#{id}</foreach></otherwise>
+        </choose>
+        ORDER BY d.record_id LIMIT 101 FOR UPDATE
+    </select>
+    <select id="request" resultType="com.ruda.wcp.global.util.CamelHashMap">SELECT * FROM tb_if_request WHERE request_id=#{id}</select>
+    <insert id="insertRequest">INSERT INTO tb_if_request(request_id,created_by,request_spec,accepted_count) VALUES(#{id},#{actor},#{spec},#{accepted})</insert>
+    <select id="pendingSource" resultType="int">SELECT COUNT(*) FROM tb_if_command WHERE system_code=#{code} AND status_code IN ('REQUESTED','RUNNING')</select>
+    <update id="reserve">UPDATE tb_if_record SET status_code='RETRY_REQUESTED',attempts=attempts+1 WHERE record_id=#{id} AND status_code='FAILED'</update>
+    <insert id="command">INSERT INTO tb_if_command(command_id,request_id,system_code,record_id,command_type,status_code,created_by) VALUES(#{id},#{requestId},#{code},#{recordId},#{type},'REQUESTED',#{actor})</insert>
+    <update id="markRun">UPDATE tb_if_run SET status_code='RETRY_REQUESTED' WHERE run_id=#{id}</update>
+</mapper>

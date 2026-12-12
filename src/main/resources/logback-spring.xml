@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    ============================================================================
+    파일명      : logback-spring.xml
+    프로그램 목적: 백엔드 로그 설정 (SLF4J API + Logback 구현) - 한국 SI 표준 방식
+      · 콘솔(local/dev)은 사람이 읽기 좋은 평문, 파일(dev/prod)은 JSON 구조화 로그(ECS)로 남긴다.
+        JSON 구조화 로그는 수집기(ELK/Loki 등)에서 필드 단위 검색·필터가 쉽고, 요청 추적 ID(traceId)도 필드로 들어간다.
+      · 운영/개발 파일은 일자·크기 기준 롤링(gzip 압축, 보관일수·총용량 제한) + 오류 전용 파일 + 비동기 기록.
+      · local 은 콘솔만(파일 미생성), dev 는 콘솔+파일, prod 는 파일 중심(콘솔 미사용).
+    ============================================================================
+    [JSON 구조화 로그] Spring Boot 3.4+ 내장 StructuredLogEncoder(ECS 포맷) 사용 - 외부 의존성(logstash-encoder 등) 추가 없음.
+      ECS JSON 은 timestamp, log.level, logger, thread, message, 예외 스택, MDC(traceId) 를 필드로 출력한다.
+      SQL 로그(SqlLoggingInterceptor)는 값이 바인딩된 한 줄 SQL 이 message 필드로 들어간다(물음표 ? 아님).
+    [Loki 안내] 국내 SI(폐쇄망·온프레미스)는 파일 로그가 표준. 중앙 수집이 필요하면 이 JSON 파일을 Promtail/Filebeat 로 수집해 확장.
+    ============================================================================
+    [연계]
+      · 로그 레벨(logging.level.*)은 application*.yml 에서 환경별로 지정(이 파일은 appender·패턴만 담당).
+      · SQL 로그는 MyBatis 플러그인 SqlLoggingInterceptor 가 SLF4J(DEBUG)로 출력 → 이 appender 들로 함께 기록.
+    ============================================================================
+-->
+<configuration>
+
+    <!-- 로그 저장 경로: 환경변수 WCP_LOG_DIR 로 지정, 미지정 시 실행 위치의 logs/ (운영은 절대경로 권장) -->
+    <property name="LOG_DIR" value="${WCP_LOG_DIR:-logs}"/>
+    <property name="LOG_FILE" value="${LOG_DIR}/wcps-api"/>
+
+    <!-- 콘솔(dev) 패턴: traceId 포함. 콘솔(local) 패턴: traceId 생략 -->
+    <property name="PATTERN_WITH_TRACE"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-}] ${PID:- } --- [%thread] %logger{36} : %msg%n"/>
+    <property name="PATTERN_LOCAL"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level ${PID:- } --- [%thread] %logger{36} : %msg%n"/>
+
+    <!-- ===== 콘솔 (평문, 사람이 읽기용) =====
+         appender 는 사용하는 프로필 안에서만 선언한다. 어디에도 연결되지 않은 appender 가 있으면
+         기동 때 "Appender named [...] not referenced" 경고가 출력된다. -->
+    <!-- dev 콘솔(traceId 포함) -->
+    <springProfile name="dev">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <charset>UTF-8</charset>
+                <pattern>${PATTERN_WITH_TRACE}</pattern>
+            </encoder>
+        </appender>
+    </springProfile>
+    <!-- local 전용 콘솔(traceId 생략) -->
+    <springProfile name="local">
+        <appender name="CONSOLE_LOCAL" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <charset>UTF-8</charset>
+                <pattern>${PATTERN_LOCAL}</pattern>
+            </encoder>
+        </appender>
+    </springProfile>
+
+    <!-- ===== 파일 appender 는 dev/prod 에서만 선언 (local 에서 로그 파일이 생기지 않도록) ===== -->
+    <springProfile name="dev,prod">
+        <!-- 전체 로그: JSON 구조화(ECS) + 일자·100MB 분할, gzip, 30일·총 5GB -->
+        <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <file>${LOG_FILE}.log</file>
+            <encoder class="org.springframework.boot.logging.logback.StructuredLogEncoder">
+                <format>ecs</format>
+            </encoder>
+            <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                <fileNamePattern>${LOG_FILE}.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                <maxFileSize>100MB</maxFileSize>
+                <maxHistory>30</maxHistory>
+                <totalSizeCap>5GB</totalSizeCap>
+            </rollingPolicy>
+        </appender>
+
+        <!-- 오류 전용(ERROR 이상): JSON 구조화(ECS), 90일 보관 -->
+        <appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <file>${LOG_FILE}-error.log</file>
+            <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+                <level>ERROR</level>
+            </filter>
+            <encoder class="org.springframework.boot.logging.logback.StructuredLogEncoder">
+                <format>ecs</format>
+            </encoder>
+            <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                <fileNamePattern>${LOG_FILE}-error.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                <maxFileSize>100MB</maxFileSize>
+                <maxHistory>90</maxHistory>
+                <totalSizeCap>5GB</totalSizeCap>
+            </rollingPolicy>
+        </appender>
+
+        <!-- 비동기: 파일 기록이 요청 스레드를 막지 않도록. discardingThreshold=0 → 큐가 차도 로그 유실 없음 -->
+        <appender name="ASYNC_FILE" class="ch.qos.logback.classic.AsyncAppender">
+            <appender-ref ref="FILE"/>
+            <queueSize>1024</queueSize>
+            <discardingThreshold>0</discardingThreshold>
+            <includeCallerData>false</includeCallerData>
+        </appender>
+        <appender name="ASYNC_ERROR_FILE" class="ch.qos.logback.classic.AsyncAppender">
+            <appender-ref ref="ERROR_FILE"/>
+            <queueSize>1024</queueSize>
+            <discardingThreshold>0</discardingThreshold>
+            <includeCallerData>false</includeCallerData>
+        </appender>
+    </springProfile>
+
+    <!-- ===== 환경별 출력 대상 (레벨은 application*.yml 의 logging.level 에서 지정) ===== -->
+    <!-- local : 개발자 PC. 콘솔만(평문, traceId 생략) -->
+    <springProfile name="local">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE_LOCAL"/>
+        </root>
+    </springProfile>
+
+    <!-- dev : 개발 서버. 콘솔(평문) + 파일(JSON) -->
+    <springProfile name="dev">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ASYNC_FILE"/>
+            <appender-ref ref="ASYNC_ERROR_FILE"/>
+        </root>
+    </springProfile>
+
+    <!-- 그 외 profile(예: test, personal 단독, 오타): root 로거에 appender 가 하나도 없으면
+         "No appenders present in context [default] for logger [...]" 경고만 나오고 로그가 전혀 출력되지 않는다.
+         어떤 profile 이어도 콘솔 로그는 항상 남도록 안전장치를 둔다. -->
+    <springProfile name="!local &amp; !dev &amp; !prod">
+        <appender name="CONSOLE_DEFAULT" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <charset>UTF-8</charset>
+                <pattern>${PATTERN_WITH_TRACE}</pattern>
+            </encoder>
+        </appender>
+        <root level="INFO">
+            <appender-ref ref="CONSOLE_DEFAULT"/>
+        </root>
+    </springProfile>
+
+    <!-- prod : 운영 서버. 파일(JSON) 중심(콘솔 미사용으로 I/O·정보노출 최소화) -->
+    <springProfile name="prod">
+        <root level="INFO">
+            <appender-ref ref="ASYNC_FILE"/>
+            <appender-ref ref="ASYNC_ERROR_FILE"/>
+        </root>
+    </springProfile>
+
+</configuration>

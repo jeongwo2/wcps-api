@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/mywork/leave/LeaveMapper.xml
+    프로그램 목적: 연차 잔여(tb_leave_balance)와 휴가 신청(tb_leave_request) SQL
+    연결 Java   : com.ruda.wcp.module.mywork.leave.mapper.LeaveMapper
+    ============================================================================
+    [작성 규칙] 파라미터는 #{} 바인딩만 사용 (${} 금지). 본인 데이터는 user_id 조건으로 제한한다.
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.mywork.leave.mapper.LeaveMapper">
+
+    <sql id="requestColumns">
+          r.leave_req_id, r.user_id, r.leave_type_code, r.start_date, r.end_date, r.leave_days, r.reason,
+          r.status_code, r.decided_by, r.decided_at, r.decision_comment, r.created_at
+    </sql>
+
+
+    <!--
+    .쿼리 Id : selectHolidayRanges
+    .목적    : 신청 기간과 겹치는 법정·임시 공휴일 구간 조회 (휴가 차감 일수에서 제외)
+    .사용처  : LeaveService.calculateDays
+    -->
+    <select id="selectHolidayRanges" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectHolidayRanges: 기간 내 공휴일 구간 - 조건: start, end */
+        SELECT start_date, end_date
+          FROM tb_biz_calendar   /* [공휴일 관리] */
+         WHERE cal_type_code IN ('HOLIDAY', 'LEGAL_HOLIDAY', 'TEMPORARY_HOLIDAY')
+           AND start_date &lt;= #{end} AND end_date &gt;= #{start}
+    </select>
+
+    <!--
+    .쿼리 Id : insertBalance
+    .목적    : 연차 잔여 행 등록 (사용자·연도 중복은 UNIQUE 제약으로 거부)
+    .사용처  : LeaveService.ensureBalance
+    -->
+    <insert id="insertBalance">
+        /* insertBalance: 연차 잔여 등록 - 값: userId, year, totalDays */
+        INSERT INTO tb_leave_balance (user_id, leave_year, total_days, used_days, created_by, updated_by)   /* [연차 잔여] */
+        VALUES (#{userId}, #{year}, #{totalDays}, 0, #{loginId}, #{loginId})
+    </insert>
+
+    <select id="findBalance" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* findBalance: 연차 부여·사용 일수 - 조건: userId, year */
+        SELECT total_days, used_days
+          FROM tb_leave_balance   /* [연차 잔여] */
+         WHERE user_id = #{userId} AND leave_year = #{year}
+    </select>
+
+    <select id="lockBalance" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* lockBalance: 연차 잔여 행 잠금 조회 - 조건: userId, year */
+        SELECT total_days, used_days
+          FROM tb_leave_balance   /* [연차 잔여] */
+         WHERE user_id = #{userId} AND leave_year = #{year}
+         FOR UPDATE
+    </select>
+
+    <select id="sumRequestedDays" resultType="java.math.BigDecimal">
+        /* sumRequestedDays: 승인 대기 일수 합계 - 조건: userId, 기간 */
+        SELECT COALESCE(SUM(leave_days), 0)
+          FROM tb_leave_request   /* [휴가 신청] */
+         WHERE user_id = #{userId} AND status_code = 'REQUESTED' AND rec_type_code = 'LEAVE'
+           AND start_date &gt;= #{from} AND start_date &lt;= #{to}
+    </select>
+
+    <select id="countOverlap" resultType="java.lang.Integer">
+        /* countOverlap: 기간이 겹치는 신청 건수 - 조건: userId, 기간 */
+        SELECT COUNT(*)
+          FROM tb_leave_request   /* [휴가 신청] */
+         WHERE user_id = #{userId} AND status_code IN ('REQUESTED', 'APPROVED') AND rec_type_code = 'LEAVE'
+           AND start_date &lt;= #{end} AND end_date &gt;= #{start}
+    </select>
+
+    <!--
+    .쿼리 Id : insertRequest
+    .목적    : 휴가 신청 등록 (상태는 REQUESTED 로 시작)
+    .사용처  : LeaveService.create
+    -->
+    <insert id="insertRequest" useGeneratedKeys="true" keyProperty="leaveReqId">
+        /* insertRequest: 휴가 신청 등록 - 값: userId, 유형, 기간, 일수, 사유 */
+        INSERT INTO tb_leave_request (user_id, leave_type_code, start_date, end_date, leave_days, reason, status_code, created_by, updated_by)   /* [휴가 신청] */
+        VALUES (#{userId}, #{leaveTypeCode}, #{startDate}, #{endDate}, #{leaveDays}, #{reason}, 'REQUESTED', #{createdBy}, #{updatedBy})
+    </insert>
+
+    <select id="listMine" resultType="com.ruda.wcp.module.mywork.leave.model.LeaveRequest">
+        /* listMine: 내 휴가 신청 목록 - 조건: userId, 기간 */
+        SELECT <include refid="requestColumns"/>
+          FROM tb_leave_request r   /* [휴가 신청] */
+         WHERE r.user_id = #{userId} AND r.rec_type_code = 'LEAVE'
+           AND r.start_date &gt;= #{from} AND r.start_date &lt;= #{to}
+         ORDER BY r.created_at DESC, r.leave_req_id DESC
+    </select>
+
+    <select id="listPending" resultType="com.ruda.wcp.module.mywork.leave.model.LeaveRequest">
+        /* listPending: 처리 대기 신청 목록(관리자) - 조건: REQUESTED */
+        SELECT <include refid="requestColumns"/>, COALESCE(ue.employee_nm, u.user_nm) AS applicant_name   /* 신청자명 */
+          FROM tb_leave_request r   /* [휴가 신청] */
+          JOIN tb_user u ON u.user_id = r.user_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id   /* [사용자] */
+         WHERE r.status_code = 'REQUESTED' AND r.rec_type_code = 'LEAVE'
+         ORDER BY r.created_at, r.leave_req_id
+    </select>
+
+    <select id="lockRequest" resultType="com.ruda.wcp.module.mywork.leave.model.LeaveRequest">
+        /* lockRequest: 신청 행 잠금 조회 - 조건: leaveReqId */
+        SELECT <include refid="requestColumns"/>
+          FROM tb_leave_request r   /* [휴가 신청] */
+         WHERE r.leave_req_id = #{leaveReqId}
+         FOR UPDATE
+    </select>
+
+    <!--
+    .쿼리 Id : cancel
+    .목적    : 본인 신청 취소 (처리 전 또는 시작 전 승인 건만)
+    .Response: 영향 행 수 (0 이면 취소 불가 상태)
+    -->
+    <update id="cancel">
+        /* cancel: 본인 휴가 신청 취소 - 조건: leaveReqId, userId, 상태·시작일 */
+        UPDATE tb_leave_request   /* [휴가 신청] */
+           SET status_code = 'CANCELED', updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE leave_req_id = #{leaveReqId} AND user_id = #{userId}
+           AND (status_code = 'REQUESTED' OR (status_code = 'APPROVED' AND start_date &gt; #{today}))
+    </update>
+
+    <update id="linkApproval">
+        /* linkApproval: 휴가 신청에 전자결재 문서 연결 - 조건: leaveReqId */
+        UPDATE tb_leave_request SET aprv_doc_id = #{aprvDocId} WHERE leave_req_id = #{leaveReqId}   /* [휴가 신청] */
+    </update>
+
+    <update id="decide">
+        /* decide: 휴가 신청 처리 - 조건: leaveReqId, 처리 전(REQUESTED) */
+        UPDATE tb_leave_request   /* [휴가 신청] */
+           SET status_code = #{status}, decided_by = #{loginId}, decided_at = CURRENT_TIMESTAMP(3),
+               decision_comment = #{comment}, updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE leave_req_id = #{leaveReqId} AND status_code = 'REQUESTED'
+    </update>
+
+    <update id="increaseUsedDays">
+        /* increaseUsedDays: 사용 일수 증가 - 조건: userId, year, 부여 일수 이내 */
+        UPDATE tb_leave_balance   /* [연차 잔여] */
+           SET used_days = used_days + #{days}, updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE user_id = #{userId} AND leave_year = #{year} AND used_days + #{days} &lt;= total_days
+    </update>
+
+    <update id="decreaseUsedDays">
+        /* decreaseUsedDays: 사용 일수 복원 - 조건: userId, year */
+        UPDATE tb_leave_balance   /* [연차 잔여] */
+           SET used_days = CASE WHEN used_days &gt;= #{days} THEN used_days - #{days} ELSE 0 END,
+               updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE user_id = #{userId} AND leave_year = #{year}
+    </update>
+
+</mapper>

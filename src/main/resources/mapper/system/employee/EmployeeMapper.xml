@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.system.employee.mapper.EmployeeMapper">
+
+    <sql id="employeeSearchWhere">
+        <where>
+            e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+            <if test="keyword != null and keyword != ''">
+                AND (e.employee_no LIKE CONCAT('%', #{keyword}, '%')
+                     OR e.employee_nm LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="deptId != null">
+                AND e.dept_id = #{deptId}
+            </if>
+            <if test="statusCode != null and statusCode != ''">
+                AND e.status_code = #{statusCode}
+            </if>
+            <if test="useYn != null and useYn != ''">
+                AND e.use_yn = #{useYn}
+            </if>
+        </where>
+    </sql>
+
+    <!-- 직급·직책 한글명: 공통코드(POSI_CODE, DUTY_CODE)를 조인한다. 미등록 코드는 코드값 그대로 보여 준다. -->
+    <sql id="codeNameColumns">
+             , COALESCE(pc.code_nm, e.position_code) AS position_nm   /* 직급명 */
+             , COALESCE(dc.code_nm, e.duty_code) AS duty_nm           /* 직책·직무명 */
+    </sql>
+
+    <sql id="codeNameJoins">
+          LEFT JOIN (SELECT c.code_val, c.code_nm
+                       FROM tb_cmmn_code c
+                       JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
+                      WHERE g.code_grp_code = 'POSI_CODE'
+                        AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>) pc
+            ON pc.code_val = e.position_code
+          LEFT JOIN (SELECT c.code_val, c.code_nm
+                       FROM tb_cmmn_code c
+                       JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
+                      WHERE g.code_grp_code = 'DUTY_CODE'
+                        AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>) dc
+            ON dc.code_val = e.duty_code
+    </sql>
+
+    <sql id="employeeOrderBy">
+        ORDER BY
+        <choose>
+            <when test="sort != null and sort.name() == 'EMPLOYEE_NM'">e.employee_nm, e.employee_id</when>
+            <when test="sort != null and sort.name() == 'DEPT_NM'">d.dept_nm, e.employee_no</when>
+            <when test="sort != null and sort.name() == 'UPDATED_AT'">e.updated_at DESC, e.employee_id DESC</when>
+            <otherwise>e.employee_no, e.employee_id</otherwise>
+        </choose>
+    </sql>
+
+    <!--
+    .쿼리 Id : countEmployees
+    .목적    : 사원 검색 조건의 전체 건수
+    .사용처  : EmployeeService.getEmployees
+    .기능    : 사번·성명·부서·재직·사용 상태 필터
+    .Request : EmployeeSearchRequest
+    .Response: long
+    -->
+    <select id="countEmployees" parameterType="com.ruda.wcp.module.system.employee.dto.request.EmployeeSearchRequest"
+            resultType="long">
+        /* countEmployees: 사원 목록 건수 - 조건: keyword, deptId, statusCode, useYn */
+        SELECT COUNT(*)
+          FROM tb_employee e
+        <include refid="employeeSearchWhere"/>
+    </select>
+
+    <!--
+    .쿼리 Id : selectEmployees
+    .목적    : 사원 목록을 검색·정렬·페이징하여 조회
+    .사용처  : EmployeeService.getEmployees
+    .기능    : 개인정보 접근 기록 대상 목록
+    .Request : EmployeeSearchRequest
+    .Response: CamelHashMap 목록
+    -->
+    <select id="selectEmployees" parameterType="com.ruda.wcp.module.system.employee.dto.request.EmployeeSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectEmployees: 사원 목록 조회 - 조건: keyword, deptId, statusCode, useYn, sort, page, size */
+        SELECT e.employee_id
+             , e.employee_no
+             , e.employee_nm
+             , e.dept_id
+             , d.dept_nm
+             , e.position_code
+             , e.duty_code
+        <include refid="codeNameColumns"/>
+             , e.status_code
+             , e.email
+             , e.mobile_no
+             , e.extension_no
+             , e.use_yn
+             , e.updated_at
+          FROM tb_employee e
+          JOIN tb_dept d ON d.dept_id = e.dept_id
+        <include refid="codeNameJoins"/>
+        <include refid="employeeSearchWhere"/>
+        <include refid="employeeOrderBy"/>
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!--
+    .쿼리 Id : selectEmployeeExportList
+    .목적    : 검색 조건에 맞는 사원 다운로드 목록을 제한된 건수만큼 조회
+    .사용처  : EmployeeService.exportEmployees
+    .기능    : 사원 검색 조건·정렬 재사용, 인사카드번호 제외
+    .Request : EmployeeExportRequest
+    .Response: CamelHashMap 목록
+    -->
+    <select id="selectEmployeeExportList" parameterType="com.ruda.wcp.module.system.employee.dto.request.EmployeeExportRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectEmployeeExportList: 사원 엑셀 대상 조회 - 조건: keyword, deptId, statusCode, useYn, sort */
+        SELECT e.employee_no
+             , e.employee_nm
+             , d.dept_nm
+             , e.position_code
+             , e.duty_code
+        <include refid="codeNameColumns"/>
+             , e.status_code
+             , e.email
+             , e.mobile_no
+             , e.extension_no
+             , e.use_yn
+             , e.updated_at
+          FROM tb_employee e
+          JOIN tb_dept d ON d.dept_id = e.dept_id
+        <include refid="codeNameJoins"/>
+        <include refid="employeeSearchWhere"/>
+        <include refid="employeeOrderBy"/>
+         LIMIT 10000
+    </select>
+
+    <!--
+    .쿼리 Id : selectEmployee
+    .목적    : 수정에 필요한 사원 상세 정보와 버전값을 조회
+    .사용처  : EmployeeService.getEmployee
+    .기능    : 사용 중인 사원만 반환
+    .Request : employeeId
+    .Response: CamelHashMap
+    -->
+    <select id="selectEmployee" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectEmployee: 사원 상세 조회 - 조건: employeeId, useYn */
+        SELECT e.employee_id
+             , e.employee_no
+             , e.employee_card_no
+             , e.employee_nm
+             , e.dept_id
+             , d.dept_nm
+             , e.position_code
+             , e.duty_code
+        <include refid="codeNameColumns"/>
+             , e.status_code
+             , e.email
+             , e.mobile_no
+             , e.extension_no
+             , e.use_yn
+             , e.created_at
+             , e.created_by
+             , e.updated_at
+             , e.updated_by
+          FROM tb_employee e
+          JOIN tb_dept d ON d.dept_id = e.dept_id
+        <include refid="codeNameJoins"/>
+         WHERE e.employee_id = #{employeeId}
+           AND e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND e.use_yn = 'Y'
+    </select>
+
+    <!--
+    .쿼리 Id : countEmployeeNo
+    .목적    : 시스템 내 사번 중복 여부 확인
+    .사용처  : EmployeeService.createEmployee, updateEmployee
+    .Request : employeeNo, excludeEmployeeId
+    .Response: int
+    -->
+    <select id="countEmployeeNo" resultType="int">
+        /* countEmployeeNo: 사번 중복 확인 - 조건: employeeNo, excludeEmployeeId */
+        SELECT COUNT(*)
+          FROM tb_employee
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND employee_no = #{employeeNo}
+        <if test="excludeEmployeeId != null">
+           AND employee_id != #{excludeEmployeeId}
+        </if>
+    </select>
+
+    <!--
+    .쿼리 Id : countEmployeeCardNo
+    .목적    : 시스템 내 인사카드번호 중복 여부 확인
+    .사용처  : EmployeeService.createEmployee, updateEmployee
+    .Request : employeeCardNo, excludeEmployeeId
+    .Response: int
+    -->
+    <select id="countEmployeeCardNo" resultType="int">
+        /* countEmployeeCardNo: 인사카드번호 중복 확인 - 조건: employeeCardNo, excludeEmployeeId */
+        SELECT COUNT(*)
+          FROM tb_employee
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND employee_card_no = #{employeeCardNo}
+        <if test="excludeEmployeeId != null">
+           AND employee_id != #{excludeEmployeeId}
+        </if>
+    </select>
+
+    <!--
+    .쿼리 Id : insertEmployee
+    .목적    : 사원 정보 등록. 시스템 ID와 감사 정보는 서버에서 설정
+    .사용처  : EmployeeService.createEmployee
+    .Request : Employee
+    .Response: int
+    -->
+    <insert id="insertEmployee" parameterType="com.ruda.wcp.module.system.employee.model.Employee"
+            useGeneratedKeys="true" keyProperty="employeeId" keyColumn="employee_id">
+        /* insertEmployee: 사원 등록 - 값: employeeNo, employeeNm, deptId, statusCode, createdBy */
+        INSERT INTO tb_employee (
+               sys_id
+             , employee_no
+             , employee_card_no
+             , employee_nm
+             , dept_id
+             , position_code
+             , duty_code
+             , status_code
+             , email
+             , mobile_no
+             , extension_no
+             , use_yn
+             , created_by
+             , updated_by
+        ) VALUES (
+               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+             , #{employeeNo}
+             , #{employeeCardNo}
+             , #{employeeNm}
+             , #{deptId}
+             , #{positionCode}
+             , #{dutyCode}
+             , #{statusCode}
+             , #{email}
+             , #{mobileNo}
+             , #{extensionNo}
+             , 'Y'
+             , #{createdBy}
+             , #{updatedBy}
+        )
+    </insert>
+
+    <!--
+    .쿼리 Id : updateEmployee
+    .목적    : 버전값이 일치하는 사용 중 사원 정보만 수정
+    .사용처  : EmployeeService.updateEmployee
+    .Request : employee, version
+    .Response: int (0이면 삭제 또는 버전 충돌)
+    -->
+    <update id="updateEmployee">
+        /* updateEmployee: 사원 수정 - 조건: employeeId, version, useYn */
+        UPDATE tb_employee
+           SET employee_no = #{employee.employeeNo}
+             , employee_card_no = #{employee.employeeCardNo}
+             , employee_nm = #{employee.employeeNm}
+             , dept_id = #{employee.deptId}
+             , position_code = #{employee.positionCode}
+             , duty_code = #{employee.dutyCode}
+             , status_code = #{employee.statusCode}
+             , email = #{employee.email}
+             , mobile_no = #{employee.mobileNo}
+             , extension_no = #{employee.extensionNo}
+             , updated_at = CURRENT_TIMESTAMP(3)
+             , updated_by = #{employee.updatedBy}
+         WHERE employee_id = #{employee.employeeId}
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND use_yn = 'Y'
+           AND updated_at = #{version}
+    </update>
+
+    <!--
+    .쿼리 Id : softDeleteEmployee
+    .목적    : 사원 데이터를 보존하면서 사용 여부를 N으로 바꾸고 삭제 이력을 남김
+    .사용처  : EmployeeService.deleteEmployee
+    .Request : employeeId, version, updatedBy
+    .Response: int
+    -->
+    <update id="softDeleteEmployee">
+        /* softDeleteEmployee: 사원 논리 삭제 - 조건: employeeId, version, useYn */
+        UPDATE tb_employee
+           SET use_yn = 'N'
+             , updated_at = CURRENT_TIMESTAMP(3)
+             , updated_by = #{updatedBy}
+         WHERE employee_id = #{employeeId}
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND use_yn = 'Y'
+           AND updated_at = #{version}
+    </update>
+
+    <!--
+    .쿼리 Id : selectEmployeeVersion
+    .목적    : 저장·수정 후 다음 요청에 사용할 DB 버전값을 조회
+    .사용처  : EmployeeService
+    .Request : employeeId
+    .Response: LocalDateTime
+    -->
+    <select id="selectEmployeeVersion" resultType="java.time.LocalDateTime">
+        /* selectEmployeeVersion: 사원 최신 버전 조회 - 조건: employeeId */
+        SELECT updated_at
+          FROM tb_employee
+         WHERE employee_id = #{employeeId}
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </select>
+
+    <!--
+    .쿼리 Id : selectPositionDutyOptions
+    .목적    : 사원 등록·수정 화면의 직급·직책 선택 목록
+    .사용처  : EmployeeService.getCodeOptions
+    .기능    : 공통코드 POSI_CODE, DUTY_CODE 의 사용 중 코드를 정렬 순서대로 반환
+    .Response: CamelHashMap 목록 (groupCode, code, name)
+    -->
+    <select id="selectPositionDutyOptions" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPositionDutyOptions: 직급·직책 선택 목록 */
+        SELECT g.code_grp_code AS group_code
+             , c.code_val AS code
+             , c.code_nm AS name
+          FROM tb_cmmn_code c
+          JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
+         WHERE g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND g.code_grp_code IN ('POSI_CODE', 'DUTY_CODE')
+           AND c.use_yn = 'Y'
+         ORDER BY g.code_grp_code, c.sort_ordr, c.cmmn_code_id
+    </select>
+</mapper>

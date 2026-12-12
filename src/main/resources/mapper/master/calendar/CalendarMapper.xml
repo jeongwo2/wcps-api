@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/master/calendar/CalendarMapper.xml
+    프로그램 목적: 공휴일(tb_biz_calendar) 조회·등록·수정·삭제 SQL
+    연결 Java   : com.ruda.wcp.module.master.calendar.mapper.CalendarMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL
+    - 시스템은 이 플랫폼(WCP) 고정: PlatformSql.wcpSysId
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.master.calendar.mapper.CalendarMapper">
+
+    <sql id="calendarColumns">
+        cal_id                                                 /* 공휴일 ID(PK) */
+      , cal_type_code                                          /* 일정 구분(HOLIDAY/LEGAL_HOLIDAY/TEMPORARY_HOLIDAY/FISCAL/DEADLINE) */
+      , cal_nm                                                 /* 일정명 */
+      , start_date                                             /* 시작일 */
+      , end_date                                               /* 종료일 */
+      , repeat_yn                                              /* 매년 반복 여부(Y/N) */
+      , remark                                                 /* 설명 */
+      , created_at, created_by, updated_at, updated_by              /* 감사 컬럼 */
+    </sql>
+
+    <sql id="calendarSearchWhere">
+        <where>
+            AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            <if test="name != null and name != ''">
+            AND cal_nm LIKE CONCAT('%', #{name}, '%')                /* 일정명 부분 일치 */
+            </if>
+            <if test="calTypeCode != null and calTypeCode != ''">
+            AND cal_type_code = #{calTypeCode}                       /* 구분 */
+            </if>
+            <if test="year != null">
+            AND start_date &lt; #{nextYearStart}
+            AND end_date &gt;= #{yearStart}                           /* 연도와 겹치는 공휴일 */
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectCalendarList" parameterType="com.ruda.wcp.module.master.calendar.dto.request.CalendarSearchRequest"
+            resultType="com.ruda.wcp.module.master.calendar.model.BusinessCalendar">
+        /* selectCalendarList: 공휴일 목록 - 조건: name, calTypeCode, year, page, size */
+        SELECT <include refid="calendarColumns"/>
+          FROM tb_biz_calendar                                       /* [공휴일] */
+        <include refid="calendarSearchWhere"/>
+         ORDER BY start_date DESC, cal_id DESC                       /* 시작일 최신순 고정 */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countCalendarList" parameterType="com.ruda.wcp.module.master.calendar.dto.request.CalendarSearchRequest"
+            resultType="long">
+        /* countCalendarList: 공휴일 건수 - 조건: name, calTypeCode, year */
+        SELECT COUNT(*)
+          FROM tb_biz_calendar                                       /* [공휴일] */
+        <include refid="calendarSearchWhere"/>
+    </select>
+
+    <select id="selectCalendar" resultType="com.ruda.wcp.module.master.calendar.model.BusinessCalendar">
+        /* selectCalendar: 공휴일 단건 - 조건: calId, 시스템 WCP */
+        SELECT <include refid="calendarColumns"/>
+          FROM tb_biz_calendar                                       /* [공휴일] */
+         WHERE cal_id = #{calId}                                     /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </select>
+
+    <insert id="insertCalendar" parameterType="com.ruda.wcp.module.master.calendar.model.BusinessCalendar"
+            useGeneratedKeys="true" keyProperty="calId" keyColumn="cal_id">
+        /* insertCalendar: 공휴일 일정 등록 - 값: calTypeCode, calNm, startDate, endDate, repeatYn, remark */
+        INSERT INTO tb_biz_calendar (                                /* [공휴일] */
+               sys_id                                          /* 시스템 ID */
+             , cal_type_code                                   /* 일정 구분(HOLIDAY/LEGAL_HOLIDAY/TEMPORARY_HOLIDAY/FISCAL/DEADLINE) */
+             , cal_nm                                          /* 일정명 */
+             , start_date                                      /* 시작일 */
+             , end_date                                        /* 종료일 */
+             , repeat_yn                                       /* 매년 반복 여부(Y/N) */
+             , remark                                          /* 설명 */
+             , created_by                                      /* 최초 생성자 ID */
+             , updated_by                                      /* 최종 수정자 ID */
+        ) VALUES (
+               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
+               #{calTypeCode}                                  /* 일정 구분(HOLIDAY/LEGAL_HOLIDAY/TEMPORARY_HOLIDAY/FISCAL/DEADLINE) */
+             , #{calNm}                                        /* 일정명 */
+             , #{startDate}                                    /* 시작일 */
+             , #{endDate}                                      /* 종료일 */
+             , #{repeatYn}                                     /* 매년 반복 여부(Y/N) */
+             , #{remark}                                       /* 설명 */
+             , #{createdBy}                                    /* 최초 생성자 ID */
+             , #{updatedBy}                                    /* 최종 수정자 ID */
+        )
+    </insert>
+
+    <update id="updateCalendar" parameterType="com.ruda.wcp.module.master.calendar.model.BusinessCalendar">
+        /* updateCalendar: 공휴일 일정 수정 - 조건: calId */
+        UPDATE tb_biz_calendar                                       /* [공휴일] */
+           SET cal_type_code = #{calTypeCode}                        /* 구분 */
+             , cal_nm        = #{calNm}                              /* 일정명 */
+             , start_date    = #{startDate}                          /* 시작일 */
+             , end_date      = #{endDate}                            /* 종료일 */
+             , repeat_yn     = #{repeatYn}                           /* 매년 반복 */
+             , remark        = #{remark}                             /* 비고 */
+             , updated_at    = CURRENT_TIMESTAMP(3)                  /* 변경 일시 */
+             , updated_by    = #{updatedBy}                          /* 변경자 */
+         WHERE cal_id = #{calId}                                     /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </update>
+
+    <delete id="deleteCalendar">
+        /* deleteCalendar: 공휴일 일정 삭제 - 조건: calId, 시스템 WCP */
+        DELETE FROM tb_biz_calendar                                  /* [공휴일] */
+         WHERE cal_id = #{calId}                                     /* PK 조건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </delete>
+
+</mapper>

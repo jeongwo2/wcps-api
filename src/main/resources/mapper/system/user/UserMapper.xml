@@ -1,0 +1,417 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/system/user/UserMapper.xml
+    프로그램 목적: 사용자(tb_user)·사용자별 권한(tb_user_author) 조회·등록·수정·잠금 해제, (개인정보 접근 이력은 shared/log/LogMapper.xml) SQL
+    연결 Java   : com.ruda.wcp.module.system.user.mapper.UserMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지)
+    - 정렬은 enum(UserSortType) 이름으로 분기한 고정 SQL
+    - 조인 조회 결과는 CamelHashMap (키 camelCase), 등록·수정 파라미터는 User 모델
+    - password_hash 는 INSERT 에서만 사용하고 조회 SQL 에서 선택하지 않는다
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.system.user.mapper.UserMapper">
+
+    <!-- [변경 2026.11.12] 상태 코드그룹 USER_STAT → USER_STATUS, 코드그룹을 시스템(WCP) 기준으로 조회 (공통 조각 PlatformSql.wcpSysId) -->
+    <!-- 사용자 + 부서명 + 상태명 조인 (목록·건수·엑셀·상세 공통) -->
+    <sql id="userFromJoin">
+          FROM tb_user u                                     /* [사용자] */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+          LEFT JOIN tb_dept d                                /* [부서] 부서 미지정 사용자 포함 */
+            ON d.dept_id /* 부서 ID(PK) */ = COALESCE(ue.dept_id, u.dept_id) /* 직원 연결 시 직원 부서 */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameJoins"/>
+          LEFT JOIN tb_cmmn_code sc                          /* [공통코드] 계정 상태명 */
+            ON sc.code_val /* 상세코드 값 */ = u.status_code /* 계정 상태 코드 */
+           AND sc.code_grp_id /* 공통코드 그룹 ID(PK) */ = (SELECT g.code_grp_id /* 공통코드 그룹 ID(PK) */
+                                   FROM tb_cmmn_code_grp /* [공통코드 그룹] */ g
+                                  WHERE g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 코드그룹은 시스템별로 존재 */
+                                    AND g.code_grp_code /* 코드그룹 코드 */ = 'USER_STATUS')
+    </sql>
+
+    <!-- 목록 기본 컬럼 (비밀정보 제외) -->
+    <sql id="userListColumns">
+        u.external_no, u.valid_from, u.valid_to, u.password_err_cnt, ue.employee_no, ue.status_code AS employee_status,
+        (SELECT COUNT(*) FROM tb_user_concurrent_post c WHERE c.user_id=u.user_id AND c.use_yn='Y' AND c.start_date &lt;= CURRENT_DATE AND (c.end_date IS NULL OR c.end_date &gt;= CURRENT_DATE)) AS concurrent_count,
+        u.user_id                                            /* 사용자 PK */
+      , u.login_id                                           /* 로그인 ID */
+      , u.employee_id                                        /* 연결된 직원 PK (직원 아닌 사용자는 NULL) */
+      , COALESCE(ue.employee_nm, u.user_nm) AS user_nm       /* 사용자명 (직원 연결 시 직원명) */
+      , COALESCE(ue.dept_id, u.dept_id) AS dept_id           /* 부서 PK */
+      , d.dept_nm                                            /* 부서명 */
+      , COALESCE(ue.position_code, u.position_code) AS position_code   /* 직급 코드 */
+      , COALESCE(ue.duty_code, u.duty_code) AS duty_code     /* 직책 코드 */
+      , <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameColumns"/>
+      , u.status_code                                        /* 계정 상태 코드 */
+      , sc.code_nm AS status_nm                              /* 계정 상태명 (CamelHashMap 키: statusNm) */
+      , u.lock_yn                                            /* 잠금 여부 */
+      , u.last_login_at                                      /* 최종 로그인 일시 */
+      , u.use_yn                                             /* 사용 여부 */
+      , u.updated_at                                         /* 최종 변경 일시 */
+    </sql>
+
+    <!--
+    .SQL 조각 Id : usableAccount
+    .목적        : 사용 가능한 계정 조건. 사용 여부 Y 이면서 상태가 ACTIVE(정상) 또는 LOCKED(잠김)인 계정.
+                   휴면(DORMANT)·사용 안 함은 사용 불가(비활성)로 본다.
+    .사용처      : userSearchWhere(계정 상태 필터), summary(상태별 건수) - 정상/잠김/비활성이 겹치지 않고 합계가 전체와 맞도록 한 곳에서 정의
+    .[주의]      : 사용자 테이블 별칭이 u 인 쿼리에서만 포함한다.
+    -->
+    <sql id="usableAccount">u.use_yn = 'Y' AND u.status_code IN ('ACTIVE', 'LOCKED')</sql>
+
+    <!-- 검색 조건 (목록·건수·엑셀이 반드시 같은 조건을 쓰도록 공통화) -->
+    <sql id="userSearchWhere">
+        <where>
+            <if test="accountType == 'STAFF'">AND u.employee_id IS NOT NULL</if>
+            <if test="accountType == 'EXTERNAL'">AND u.employee_id IS NULL</if>
+            <if test="accountState == 'NORMAL'">AND (<include refid="usableAccount"/>) AND NOT (u.lock_yn='Y' OR u.status_code='LOCKED')</if>
+            <if test="accountState == 'LOCKED'">AND (<include refid="usableAccount"/>) AND (u.lock_yn='Y' OR u.status_code='LOCKED')</if>
+            <if test="accountState == 'INACTIVE'">AND NOT (<include refid="usableAccount"/>)</if>
+            <if test="keyword != null and keyword != ''">
+            AND (u.login_id LIKE CONCAT('%', #{keyword}, '%')                /* 로그인 ID 부분 일치 */
+                 OR COALESCE(ue.employee_nm, u.user_nm) LIKE CONCAT('%', #{keyword}, '%') OR ue.employee_no LIKE CONCAT('%',#{keyword},'%') OR u.external_no LIKE CONCAT('%',#{keyword},'%') OR COALESCE(ue.email,u.email) LIKE CONCAT('%',#{keyword},'%') OR REPLACE(COALESCE(ue.mobile_no,u.mobile_no),'-','') LIKE CONCAT('%',REPLACE(#{keyword},'-',''),'%'))   /* 사용자명 부분 일치 */
+            </if>
+            <if test="deptId != null">
+            AND COALESCE(ue.dept_id, u.dept_id) = #{deptId}                  /* 부서 */
+            </if>
+            <if test="authorGrpId != null">
+            AND EXISTS (SELECT 1
+                          FROM tb_user_author /* [사용자별 권한 매핑] */ ua
+                         WHERE ua.user_id /* 사용자 ID(PK) */ = u.user_id /* 사용자 ID(PK) */
+                           AND ua.author_grp_id = #{authorGrpId})            /* 권한그룹 보유 */
+            </if>
+            <if test="statusCode != null and statusCode != ''">
+            AND u.status_code = #{statusCode}                                /* 계정 상태 */
+            </if>
+            <if test="lockYn != null and lockYn != ''">
+            AND u.lock_yn = #{lockYn}                                        /* 잠금 여부 */
+            </if>
+            <if test="useYn != null and useYn != ''">
+            AND u.use_yn = #{useYn}                                          /* 사용 여부 */
+            </if>
+        </where>
+    </sql>
+
+    <!-- 정렬 (enum 화이트리스트, 마지막에 PK 로 순서 고정) -->
+    <sql id="userOrderBy">
+         ORDER BY
+        <choose>
+            <when test="sort != null and sort.name() == 'USER_NM'">COALESCE(ue.employee_nm, u.user_nm), u.user_id    /* 사용자명순 */</when>
+            <when test="sort != null and sort.name() == 'DEPT_NM'">d.dept_nm, COALESCE(ue.employee_nm, u.user_nm), u.user_id   /* 부서명순 */</when>
+            <when test="sort != null and sort.name() == 'LAST_LOGIN_AT'">u.last_login_at DESC, u.user_id DESC  /* 최근 로그인순 */</when>
+            <when test="sort != null and sort.name() == 'UPDATED_AT'">u.updated_at DESC, u.user_id DESC        /* 최근 수정순 */</when>
+            <otherwise>u.login_id                                                                           /* 기본: 로그인 ID 순 */</otherwise>
+        </choose>
+    </sql>
+
+    <!--
+    .쿼리 Id : countUserList
+    .목적    : 목록과 같은 검색 조건의 전체 건수 (페이지 수 계산, 엑셀 건수 제한 확인)
+    .사용처  : UserService.getUsers, UserService.exportUsers
+    .Request : UserSearchRequest
+    .Response: long
+    -->
+    <select id="countUserList"
+            parameterType="com.ruda.wcp.module.system.user.dto.request.UserSearchRequest"
+            resultType="long">
+        /* countUserList: 사용자 목록 건수 - 조건: keyword, deptId, authorGrpId, statusCode, lockYn, useYn */
+        SELECT COUNT(*)
+          FROM tb_user u                                     /* [사용자] */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>                                           <!-- 검색 조건이 직원 값을 쓴다 -->
+        <include refid="userSearchWhere"/>
+    </select>
+
+    <!--
+    .쿼리 Id : selectUserList
+    .목적    : 검색 조건에 맞는 사용자를 정렬·페이징하여 조회
+    .사용처  : UserService.getUsers (사용자 관리 목록)
+    .기능    : 부서명·상태명 조인, 필터 6종, 정렬 5종, LIMIT/OFFSET
+    .Request : UserSearchRequest
+    .Response: List<CamelHashMap>
+    -->
+    <select id="selectUserList"
+            parameterType="com.ruda.wcp.module.system.user.dto.request.UserSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserList: 사용자 목록 조회 - 조건: 검색 필터, sort, page, size */
+        SELECT <include refid="userListColumns"/>
+        <include refid="userFromJoin"/>
+        <include refid="userSearchWhere"/>
+        <include refid="userOrderBy"/>
+         LIMIT #{size} OFFSET #{offset}                      /* 페이징 */
+    </select>
+
+    <!--
+    .쿼리 Id : selectUserExportList
+    .목적    : 엑셀 다운로드용 사용자 목록 (페이징 없음, 건수는 Service 에서 사전 제한)
+    .사용처  : UserService.exportUsers
+    .Request : UserExportRequest (UserSearchRequest 상속)
+    .Response: List<CamelHashMap> (이메일·휴대전화 포함 → Service 에서 마스킹)
+    -->
+    <select id="selectUserExportList"
+            parameterType="com.ruda.wcp.module.system.user.dto.request.UserSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserExportList: 사용자 엑셀 목록 - 조건: 검색 필터, sort */
+        SELECT <include refid="userListColumns"/>
+             , COALESCE(ue.email, u.email) AS email          /* 이메일 (마스킹 대상) */
+             , COALESCE(ue.mobile_no, u.mobile_no) AS mobile_no   /* 휴대전화 (마스킹 대상) */
+        <include refid="userFromJoin"/>
+        <include refid="userSearchWhere"/>
+        <include refid="userOrderBy"/>
+    </select>
+
+    <!--
+    .쿼리 Id : selectUserDetail
+    .목적    : 사용자 상세 (기본정보·부서·잠금 상태·감사 정보). 비밀번호 해시 제외
+    .사용처  : UserService.getUser, UserService.updateUser (존재 확인·본인 여부)
+    .Request : userId (Long)
+    .Response: Optional<CamelHashMap>
+    -->
+    <select id="selectUserDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserDetail: 사용자 상세 - 조건: userId */
+        SELECT <include refid="userListColumns"/>
+             , COALESCE(ue.email, u.email) AS email          /* 이메일 */
+             , COALESCE(ue.mobile_no, u.mobile_no) AS mobile_no   /* 휴대전화 */
+             , u.user_nm_en, u.extension_tel, u.admin_memo
+             , u.auth_type_code                              /* 인증 유형 (LOCAL, SSO) */
+             , u.password_err_cnt                            /* 비밀번호 오류 횟수 (잠금 판단 정보) */
+             , u.locked_at                                   /* 잠금 일시 */
+             , u.created_at                                  /* 등록 일시 */
+             , u.created_by                                  /* 등록자 */
+             , u.updated_by                                  /* 최종 변경자 */
+        <include refid="userFromJoin"/>
+         WHERE u.user_id = #{userId}                         /* PK */
+    </select>
+
+    <!--
+    .쿼리 Id : selectUserRoles
+    .목적    : 사용자에게 부여된 권한그룹 목록
+    .사용처  : UserService.getUser
+    .Request : userId (Long)
+    .Response: List<CamelHashMap>
+    -->
+    <select id="selectUserRoles" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserRoles: 사용자 권한그룹 목록 - 조건: userId */
+        SELECT ag.author_grp_id                              /* 권한그룹 PK */
+             , ag.author_grp_code                            /* 권한그룹 코드 */
+             , ag.author_grp_nm                              /* 권한그룹명 */
+             , ag.use_yn                                     /* 권한그룹 사용 여부 */
+          FROM tb_user_author ua                             /* [사용자별 권한] */
+          JOIN tb_author_grp ag ON ag.author_grp_id = ua.author_grp_id   /* [권한그룹] */
+         WHERE ua.user_id /* 사용자 ID(PK) */ = #{userId}
+         ORDER BY ag.author_grp_code /* 권한그룹 코드 */, ag.author_grp_id /* 권한그룹 ID(PK) */
+    </select>
+
+    <!-- selectUserAuthorGrpIds: 수정 시 기존 권한 비교용 (UserService.syncRoles) -->
+    <select id="selectUserAuthorGrpIds" resultType="long">
+        /* selectUserAuthorGrpIds: 사용자 권한그룹 PK 목록 - 조건: userId */
+        SELECT author_grp_id /* 권한그룹 ID(PK) */
+          FROM tb_user_author /* [사용자별 권한 매핑] */
+         WHERE user_id /* 사용자 ID(PK) */ = #{userId}
+    </select>
+
+    <!-- countLoginId: 로그인 ID 중복 확인 (UserService.isLoginIdAvailable, createUser) -->
+    <select id="countLoginId" resultType="int">
+        /* countLoginId: 로그인 ID 중복 검사 - 조건: loginId */
+        SELECT COUNT(*)
+          FROM tb_user /* [사용자 정보] */
+         WHERE login_id = #{loginId}                         /* 업무 키 (UNIQUE) */
+    </select>
+
+    <!-- countActiveEmployee: 연결할 직원이 사용 중인지 확인 (UserService.validateAssignments) -->
+    <select id="countActiveEmployee" resultType="int">
+        /* countActiveEmployee: 사용 중 직원 건수 - 조건: employeeId */
+        SELECT COUNT(*)
+          FROM tb_employee /* [직원] */
+         WHERE employee_id = #{employeeId} AND use_yn = 'Y'
+    </select>
+
+    <!-- countUserByEmployee: 직원 1명당 계정 1개 - 다른 사용자가 이미 연결했는지 확인 -->
+    <select id="countUserByEmployee" resultType="int">
+        /* countUserByEmployee: 직원에 연결된 다른 사용자 건수 - 조건: employeeId, excludeUserId */
+        SELECT COUNT(*)
+          FROM tb_user /* [사용자] */
+         WHERE employee_id = #{employeeId}
+        <if test="excludeUserId != null">AND user_id &lt;&gt; #{excludeUserId}</if>
+    </select>
+
+    <!-- countActiveRoles: 요청 권한그룹이 모두 사용 중인지 확인 (UserService.validateAssignments) -->
+    <select id="countActiveRoles" resultType="int">
+        /* countActiveRoles: 사용 중 권한그룹 건수 - 조건: authorGrpIds */
+        SELECT COUNT(*)
+          FROM tb_author_grp /* [권한그룹 정보] */
+         WHERE use_yn /* 사용 여부(Y/N) */ = 'Y'
+           AND author_grp_id /* 권한그룹 ID(PK) */ IN
+        <foreach collection="authorGrpIds" item="authorGrpId" open="(" separator="," close=")">
+            #{authorGrpId}
+        </foreach>
+    </select>
+
+    <!--
+    .쿼리 Id : insertUser
+    .목적    : 사용자 등록 (인증 유형 LOCAL·상태 ACTIVE·잠금 N·오류 0 은 DB 기본값)
+    .사용처  : UserService.createUser
+    .Request : User (passwordHash = BCrypt 해시)
+    .Response: int (발급 PK 는 user.userId 에 채워짐)
+    -->
+    <insert id="insertUser" parameterType="com.ruda.wcp.module.system.user.model.User"
+            useGeneratedKeys="true" keyProperty="userId" keyColumn="user_id">
+        /* insertUser: 사용자 등록 */
+        INSERT INTO tb_user /* [사용자 정보] */ (
+            external_no, user_nm_en, extension_tel, admin_memo, auth_type_code, valid_from, valid_to,
+            login_id /* 로그인 계정 ID */,
+            employee_id /* 연결된 직원 ID(직원 아닌 사용자는 NULL) */,
+            user_nm /* 사용자 성명 */,
+            password_hash /* 비밀번호 해시(SSO 계정은 NULL) */,
+            dept_id /* 부서 ID(PK) */,
+            position_code /* 직급 코드 */,
+            duty_code /* 직책 코드 */,
+            email /* 이메일 주소 */,
+            mobile_no /* 휴대전화번호 */,
+            use_yn /* 사용 여부(Y/N) */,
+            created_by /* 최초 생성자 ID */,
+            updated_by /* 최종 수정자 ID */
+        ) VALUES (
+            #{externalNo}, #{userNmEn}, #{extensionTel}, #{adminMemo}, #{authTypeCode}, #{validFrom}, #{validTo},
+            #{loginId},                                        /* 로그인 계정 ID */
+            #{employeeId},                                     /* 연결된 직원 ID */
+            #{userNm},                                         /* 사용자 성명 */
+            #{passwordHash},                                   /* 비밀번호 해시(SSO 계정은 NULL) */
+            #{deptId},                                         /* 소속 부서 ID */
+            #{positionCode},                                   /* 직급 코드 */
+            #{dutyCode},                                       /* 직책 코드 */
+            #{email},                                          /* 이메일 주소 */
+            #{mobileNo},                                       /* 휴대전화번호 */
+            #{useYn},                                          /* 사용 여부(Y/N) */
+            #{createdBy},                                      /* 최초 생성자 ID */
+            #{updatedBy}
+        )
+    </insert>
+
+    <!--
+    .쿼리 Id : updateUser
+    .목적    : 사용자 기본정보 수정 (낙관적 잠금: updated_at 이 요청 version 과 같을 때만)
+    .사용처  : UserService.updateUser
+    .Request : user (User), version (LocalDateTime)
+    .Response: int (0 = 대상 없음 또는 다른 사용자가 먼저 수정)
+    -->
+    <update id="updateUser">
+        /* updateUser: 사용자 수정 - 조건: userId, version */
+        UPDATE tb_user /* [사용자 정보] */
+           SET auth_version=CASE WHEN auth_type_code != #{user.authTypeCode} OR use_yn != #{user.useYn} OR valid_from != #{user.validFrom} OR valid_to != #{user.validTo} THEN auth_version+1 ELSE auth_version END,
+               external_no=#{user.externalNo}, user_nm_en=#{user.userNmEn}, extension_tel=#{user.extensionTel}, admin_memo=#{user.adminMemo},
+               auth_type_code=#{user.authTypeCode}, valid_from=#{user.validFrom}, valid_to=#{user.validTo},
+               employee_id /* 연결된 직원 ID */ = #{user.employeeId},
+               user_nm /* 사용자 성명 */ = #{user.userNm},
+               dept_id /* 부서 ID(PK) */ = #{user.deptId},
+               position_code /* 직급 코드 */ = #{user.positionCode},
+               duty_code /* 직책 코드 */ = #{user.dutyCode},
+               email /* 이메일 주소 */ = #{user.email},
+               mobile_no /* 휴대전화번호 */ = #{user.mobileNo},
+               use_yn /* 사용 여부(Y/N) */ = #{user.useYn},
+               updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3),
+               updated_by /* 최종 수정자 ID */ = #{user.updatedBy}
+         WHERE user_id /* 사용자 ID(PK) */ = #{user.userId}
+           AND updated_at = #{version}                       /* 낙관적 잠금 */
+    </update>
+
+    <!-- selectUserVersion: 수정 후 새 버전값 (UserService.updateUser 응답) -->
+    <select id="selectUserVersion" resultType="java.time.LocalDateTime">
+        /* selectUserVersion: 사용자 버전값 - 조건: userId */
+        SELECT updated_at /* 최종 변경 일시 */
+          FROM tb_user /* [사용자 정보] */
+         WHERE user_id /* 사용자 ID(PK) */ = #{userId}
+    </select>
+
+    <!-- insertUserAuthors: 권한그룹 부여 (목록 최대 20건 - UserBaseRequest.MAX_ROLE_COUNT)
+         sys_id 는 권한그룹의 소속 시스템을 그대로 사용 (권한그룹 존재·사용 여부는 Service 에서 먼저 확인) -->
+    <!-- [변경 2026.11.12] tb_user_author.sys_id 필수 컬럼 추가 → VALUES 대신 권한그룹에서 sys_id 를 가져오는 INSERT ... SELECT -->
+    <insert id="insertUserAuthors">
+        /* insertUserAuthors: 사용자 권한 부여 - 조건: userId, authorGrpIds */
+        INSERT INTO tb_user_author /* [사용자별 권한 매핑] */ (
+            user_id /* 사용자 ID(PK) */,
+            sys_id /* 시스템 ID(PK) */,
+            author_grp_id /* 권한그룹 ID(PK) */,
+            created_by /* 최초 생성자 ID */,
+            updated_by /* 최종 수정자 ID */
+        )
+        SELECT #{userId}                                     /* 사용자 */
+             , ag.sys_id                                     /* 권한그룹 소속 시스템 */
+             , ag.author_grp_id                              /* 권한그룹 */
+             , #{loginId}
+             , #{loginId}
+          FROM tb_author_grp /* [권한그룹 정보] */ ag
+         WHERE ag.author_grp_id /* 권한그룹 ID(PK) */ IN
+        <foreach collection="authorGrpIds" item="authorGrpId" open="(" separator="," close=")">
+            #{authorGrpId}
+        </foreach>
+    </insert>
+
+    <!-- deleteUserAuthors: 요청에서 빠진 권한그룹 회수 -->
+    <delete id="deleteUserAuthors">
+        /* deleteUserAuthors: 사용자 권한 회수 - 조건: userId, authorGrpIds */
+        DELETE FROM tb_user_author /* [사용자별 권한 매핑] */
+         WHERE user_id /* 사용자 ID(PK) */ = #{userId}
+           AND author_grp_id /* 권한그룹 ID(PK) */ IN
+        <foreach collection="authorGrpIds" item="authorGrpId" open="(" separator="," close=")">
+            #{authorGrpId}
+        </foreach>
+    </delete>
+
+    <!-- selectUnlockTargets: 잠금 해제 대상의 존재·잠금 여부 (UserService.unlockUsers) -->
+    <select id="selectUnlockTargets" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUnlockTargets: 잠금 해제 대상 조회 - 조건: userIds */
+        SELECT user_id                                       /* 사용자 PK */
+             , lock_yn                                       /* 잠금 여부 */
+          FROM tb_user /* [사용자 정보] */
+         WHERE user_id /* 사용자 ID(PK) */ IN
+        <foreach collection="userIds" item="userId" open="(" separator="," close=")">
+            #{userId}
+        </foreach>
+    </select>
+
+    <!--
+    .쿼리 Id : unlockUser
+    .목적    : 계정 잠금 해제 (잠금 N, 잠금 일시 NULL, 오류 횟수 0, 상태 잠김이면 정상으로)
+    .사용처  : UserService.unlockUsers
+    .Request : userId, lockedStatusCode, normalStatusCode, updatedBy
+    .Response: int (0 = 이미 해제됨 - 동시 처리)
+    -->
+    <!-- [변경 2026.11.12] tb_user.locked_at 추가 → 해제 시 NULL -->
+    <update id="unlockUser">
+        /* unlockUser: 계정 잠금 해제 - 조건: userId, lock_yn = Y */
+        UPDATE tb_user /* [사용자 정보] */
+           SET lock_yn /* 계정 잠금 여부(Y/N) */ = 'N',
+               locked_at /* 계정 잠금 일시 */ = NULL,
+               password_err_cnt /* 비밀번호 오류 횟수 */ = 0,
+               status_code /* 계정 상태 코드 */ = CASE WHEN status_code /* 계정 상태 코드 */ = #{lockedStatusCode} THEN #{normalStatusCode}
+                                  ELSE status_code END,      /* 잠김 상태만 정상으로 복구 (휴면 등은 유지) */
+               updated_at /* 최종 변경 일시 */ = CURRENT_TIMESTAMP(3),
+               updated_by /* 최종 수정자 ID */ = #{updatedBy}
+         WHERE user_id /* 사용자 ID(PK) */ = #{userId}
+           AND lock_yn = 'Y'                                 /* 잠긴 계정만 (동시 해제 중복 방지) */
+    </update>
+
+
+    <select id="summary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT COUNT(*) AS total_count,
+          COALESCE(SUM(CASE WHEN (<include refid="usableAccount"/>) AND NOT (u.lock_yn='Y' OR u.status_code='LOCKED') THEN 1 ELSE 0 END),0) AS normal_count,
+          COALESCE(SUM(CASE WHEN (<include refid="usableAccount"/>) AND (u.lock_yn='Y' OR u.status_code='LOCKED') THEN 1 ELSE 0 END),0) AS locked_count,
+          COALESCE(SUM(CASE WHEN (<include refid="usableAccount"/>) THEN 0 ELSE 1 END),0) AS inactive_count
+        <include refid="userFromJoin"/>
+    </select>
+    <select id="countExternalNo" resultType="int">SELECT COUNT(*) FROM tb_user WHERE external_no=#{number} <if test="exclude != null">AND user_id != #{exclude}</if></select>
+    <update id="resetPassword">UPDATE tb_user SET password_hash=#{hash}, auth_version=auth_version+1, updated_at=CURRENT_TIMESTAMP(3), updated_by=#{actor} WHERE user_id=#{id} AND updated_at=#{version} AND auth_type_code='LOCAL' AND use_yn='Y'</update>
+    <update id="disable">UPDATE tb_user SET use_yn='N', auth_version=auth_version+1, updated_at=CURRENT_TIMESTAMP(3), updated_by=#{actor} WHERE user_id=#{id} AND updated_at=#{version}</update>
+    <insert id="auditRevocations">INSERT INTO tb_user_author_his(user_id,sys_id,author_grp_id,user_author_id,action_code,prev_valid_from,prev_valid_to,change_reason,created_by)
+      SELECT user_id,sys_id,author_grp_id,user_author_id,'REVOKE',valid_from,valid_to,#{reason},#{actor} FROM tb_user_author WHERE user_id=#{id}</insert>
+    <delete id="revokeAll">DELETE FROM tb_user_author WHERE user_id=#{id}</delete>
+    <select id="recentLogins" resultType="com.ruda.wcp.global.util.CamelHashMap">SELECT log_type_code AS login_type_code,result_code,created_at FROM tb_sys_log WHERE log_cat_cd='ACCESS' AND user_id=#{id} ORDER BY created_at DESC, log_seq DESC LIMIT 20</select>
+    <select id="recentChanges" resultType="com.ruda.wcp.global.util.CamelHashMap">SELECT action_code,created_at FROM tb_master_change_his WHERE target_code='USER' AND ref_id=#{id} ORDER BY created_at DESC,change_his_id DESC LIMIT 20</select>
+    <select id="concurrentPosts" resultType="com.ruda.wcp.global.util.CamelHashMap">SELECT d.dept_nm,c.duty_code,c.start_date,c.end_date FROM tb_user_concurrent_post c JOIN tb_dept d ON d.dept_id=c.dept_id WHERE c.user_id=#{id} AND c.use_yn='Y' ORDER BY c.start_date DESC LIMIT 100</select>
+    <select id="availableStaffNumber" resultType="int">SELECT COUNT(*) FROM tb_employee e WHERE e.employee_no=#{number} AND e.use_yn='Y' AND e.status_code='ACTIVE'
+      AND e.sys_id=<include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+      AND NOT EXISTS(SELECT 1 FROM tb_user u WHERE u.employee_id=e.employee_id <if test="exclude != null">AND u.user_id != #{exclude}</if>)</select>
+</mapper>
