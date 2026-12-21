@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.content.participation.mapper.EventPortalMapper">
+    <select id="selectUserDeptIds" resultType="long">
+        SELECT COALESCE(e.dept_id, u.dept_id) FROM tb_user u
+        LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+        WHERE u.user_id = #{userId} AND COALESCE(e.dept_id, u.dept_id) IS NOT NULL
+        UNION
+        SELECT c.dept_id FROM tb_user_concurrent_post c
+        WHERE c.user_id = #{userId} AND c.use_yn = 'Y'
+          AND c.start_date &lt;= #{today} AND (c.end_date IS NULL OR c.end_date &gt;= #{today})
+    </select>
+
+    <sql id="eventColumns">
+        e.event_id, e.event_type_code, e.title, e.description, e.place, e.starts_at, e.ends_at,
+        e.apply_from, e.apply_to, e.cancel_to, e.max_cnt, e.applied_cnt, e.waitlist_yn,
+        e.waitlist_max, e.scope_type_code, e.owner_dept_id, e.manager_user_id, e.fee_amt,
+        e.work_credit_yn, e.apply_form_json, e.file_grp_id, e.status_code,
+        d.dept_nm AS owner_dept_nm, a.application_id, a.status_code AS my_status,
+        a.option_json, a.memo, a.add_calendar_yn, a.schedule_id, a.applied_at,
+        a.waitlist_no, a.version AS application_version,
+        (SELECT COUNT(*) FROM tb_event_application w WHERE w.event_id = e.event_id AND w.status_code = 'WAITING') AS waiting_cnt,
+        (SELECT COUNT(*) FROM tb_event_application w WHERE w.event_id = e.event_id AND w.status_code = 'WAITING'
+             AND (w.applied_at &lt; a.applied_at OR (w.applied_at = a.applied_at AND w.application_id &lt;= a.application_id))) AS my_wait_no
+    </sql>
+    <sql id="eventFrom">
+        FROM tb_event e
+        LEFT JOIN tb_dept d ON d.dept_id = e.owner_dept_id
+        LEFT JOIN tb_event_application a ON a.event_id = e.event_id AND a.user_id = #{userId}
+        WHERE e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+          AND e.status_code IN ('PUBLISHED','CLOSED','CANCELED')
+    </sql>
+    <select id="selectEvents" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT <include refid="eventColumns"/>
+        <include refid="eventFrom"/>
+        <if test="keyword != null and keyword != ''">
+          AND (e.title LIKE CONCAT('%', #{keyword}, '%') OR e.place LIKE CONCAT('%', #{keyword}, '%')
+               OR d.dept_nm LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="type != null and type != ''">AND e.event_type_code = #{type}</if>
+        <if test="month != null and month != ''">AND DATE_FORMAT(e.starts_at, '%Y-%m') = #{month}</if>
+        ORDER BY e.starts_at, e.event_id
+    </select>
+    <select id="selectEvent" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT <include refid="eventColumns"/>
+        <include refid="eventFrom"/>
+          AND e.event_id = #{eventId}
+    </select>
+    <select id="lockEvent" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT e.* FROM tb_event e
+        WHERE e.event_id = #{eventId}
+          AND e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+          AND e.status_code IN ('PUBLISHED','CLOSED','CANCELED')
+        FOR UPDATE
+    </select>
+    <select id="selectMyApplication" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT * FROM tb_event_application WHERE event_id = #{eventId} AND user_id = #{userId}
+    </select>
+    <select id="eligibleTargetCount" resultType="int">
+        WITH RECURSIVE ancestors (dept_id, parent_id, starting_id) AS (
+            SELECT dept_id, parent_id, dept_id AS starting_id FROM tb_dept
+            WHERE dept_id IN
+            <choose>
+                <when test="deptIds != null and !deptIds.isEmpty()">
+                    <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">#{deptId}</foreach>
+                </when>
+                <otherwise>(-1)</otherwise>
+            </choose>
+            UNION ALL
+            SELECT d.dept_id, d.parent_id, a.starting_id FROM tb_dept d
+            JOIN ancestors a ON d.dept_id = a.parent_id
+        )
+        SELECT COUNT(*) FROM tb_event_target t
+        JOIN ancestors a ON a.dept_id = t.dept_id
+        WHERE t.event_id = #{eventId}
+          AND (t.include_sub_yn = 'Y' OR a.dept_id = a.starting_id)
+    </select>
+    <update id="increaseCount">
+        UPDATE tb_event SET applied_cnt = applied_cnt + 1, updated_at = #{now}, updated_by = #{loginId}
+        WHERE event_id = #{eventId} AND (max_cnt IS NULL OR applied_cnt &lt; max_cnt)
+    </update>
+    <update id="decreaseCount">
+        UPDATE tb_event SET applied_cnt = applied_cnt - 1, updated_at = #{now}, updated_by = #{loginId}
+        WHERE event_id = #{eventId} AND applied_cnt &gt; 0
+    </update>
+    <select id="countWaiting" resultType="int">
+        SELECT COUNT(*) FROM tb_event_application WHERE event_id = #{eventId} AND status_code = 'WAITING'
+    </select>
+    <select id="nextWaitNo" resultType="int">
+        SELECT COALESCE(MAX(waitlist_no), 0) + 1 FROM tb_event_application
+        WHERE event_id = #{eventId} AND status_code = 'WAITING'
+    </select>
+    <select id="firstWaiting" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT application_id, user_id, add_calendar_yn FROM tb_event_application
+        WHERE event_id = #{eventId} AND status_code = 'WAITING'
+        ORDER BY applied_at, application_id LIMIT 1 FOR UPDATE
+    </select>
+    <update id="promoteWaiting">
+        UPDATE tb_event_application SET status_code = 'APPLIED', waitlist_no = NULL,
+        promoted_at = #{now}, updated_at = #{now}, updated_by = 'system', version = version + 1
+        WHERE application_id = #{applicationId} AND status_code = 'WAITING'
+    </update>
+    <insert id="insertApplication" useGeneratedKeys="true" keyProperty="row.applicationId" keyColumn="application_id">
+        INSERT INTO tb_event_application (event_id, user_id, status_code, waitlist_no, option_json,
+            memo, add_calendar_yn, applied_at, updated_at, updated_by)
+        VALUES (#{row.eventId}, #{row.userId}, #{row.statusCode}, #{row.waitlistNo}, #{row.optionJson},
+            #{row.memo}, #{row.addCalendarYn}, #{row.now}, #{row.now}, #{row.loginId})
+    </insert>
+    <update id="reapplyApplication">
+        UPDATE tb_event_application SET status_code = #{row.statusCode}, waitlist_no = #{row.waitlistNo},
+            option_json = #{row.optionJson}, memo = #{row.memo}, add_calendar_yn = #{row.addCalendarYn},
+            schedule_id = NULL, applied_at = #{row.now}, canceled_at = NULL, cancel_reason_code = NULL,
+            promoted_at = NULL, updated_at = #{row.now}, updated_by = #{row.loginId}, version = version + 1
+        WHERE event_id = #{row.eventId} AND user_id = #{row.userId} AND status_code = 'CANCELED'
+    </update>
+    <update id="editApplication">
+        UPDATE tb_event_application SET option_json = #{row.optionJson}, memo = #{row.memo},
+            add_calendar_yn = #{row.addCalendarYn}, updated_at = #{row.now},
+            updated_by = #{row.loginId}, version = version + 1
+        WHERE event_id = #{row.eventId} AND user_id = #{row.userId}
+          AND status_code IN ('APPLIED','WAITING') AND version = #{row.version}
+    </update>
+    <update id="cancelApplication">
+        UPDATE tb_event_application SET status_code = 'CANCELED', waitlist_no = NULL,
+            schedule_id = NULL, cancel_reason_code = #{reason}, canceled_at = #{now},
+            updated_at = #{now}, updated_by = #{loginId}, version = version + 1
+        WHERE event_id = #{eventId} AND user_id = #{userId} AND status_code IN ('APPLIED','WAITING')
+    </update>
+    <insert id="insertSchedule">
+        INSERT INTO tb_personal_schedule (user_id, kind, title, schedule_date, schedule_time,
+            memo, done_yn, created_by, updated_by)
+        VALUES (#{userId}, 'EVENT', #{title}, #{date}, #{time}, CONCAT('EVENT:', #{eventId}), 'N', #{loginId}, #{loginId})
+    </insert>
+    <select id="selectScheduleId" resultType="long">
+        SELECT schedule_id FROM tb_personal_schedule
+        WHERE user_id = #{userId} AND memo = CONCAT('EVENT:', #{eventId})
+        ORDER BY schedule_id DESC LIMIT 1
+    </select>
+    <update id="linkSchedule">
+        UPDATE tb_event_application SET schedule_id = #{scheduleId} WHERE application_id = #{applicationId}
+    </update>
+    <delete id="deleteSchedule">
+        DELETE FROM tb_personal_schedule WHERE schedule_id = #{scheduleId} AND user_id = #{userId}
+    </delete>
+    <select id="selectFiles" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT file_id, orgnl_file_nm AS file_nm, file_sz_cnt AS file_size, scan_status_code AS scan_status
+        FROM tb_file WHERE file_grp_id = #{fileGrpId} AND del_yn = 'N'
+          AND file_status_code = 'ACTIVE' AND scan_status_code = 'CLEAN'
+        ORDER BY file_sort_ordr, file_id
+    </select>
+    <insert id="insertAudit">
+        INSERT INTO tb_sys_log (sys_id, log_cat_cd, log_type_code, user_id, login_id,
+            target_type, target_id, result_code, log_cntnt, created_by)
+        VALUES (<include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>,
+            'AUDIT', 'ACTION', #{userId}, #{loginId}, 'EVENT_APPLICATION',
+            CONCAT('', #{eventId}), 'SUCCESS', #{action}, #{loginId})
+    </insert>
+</mapper>

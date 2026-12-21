@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/portal/home/PortalMapper.xml
+    프로그램 목적: 일반사용자 포털 홈·업무 대시보드·내 신청 이력·통합검색 조회 SQL (조회 전용)
+    연결 Java   : com.ruda.wcp.module.portal.home.mapper.PortalMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 본인 데이터는 user_id 조건으로 제한한다.
+    - 시스템은 이 플랫폼(WCP) 고정: PlatformSql.wcpSysId
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.portal.home.mapper.PortalMapper">
+
+    <!--
+    .쿼리 Id : selectPinnedNotices
+    .목적    : 포털 홈 공지(고정 우선, 최신순) 조회
+    .사용처  : PortalHomeService.getHome
+    -->
+    <select id="selectPinnedNotices" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPinnedNotices: 홈 공지 목록 - 조건: 게시 상태, limit */
+        SELECT n.notice_id, n.category_nm, n.notice_title, n.pin_yn, n.created_at
+          FROM tb_notice n   /* [공지사항] */
+         WHERE n.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND n.notice_status_code = 'PUBLISHED'                    /* 게시 중인 공지만 */
+         ORDER BY n.pin_yn DESC, n.created_at DESC, n.notice_id DESC /* 고정 우선, 최신순 */
+         LIMIT #{limit}
+    </select>
+
+    <!-- 내 결재 차례인 진행 중 문서 조건 (ApprovalMapper.selectWaitingDocuments 와 같은 규칙) -->
+    <sql id="waitingFrom">
+          FROM tb_aprv_doc d                                         /* [결재 문서] */
+          JOIN tb_user u ON u.user_id = d.drafter_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id                 /* [사용자] 기안자 */
+          JOIN tb_aprv_line cl ON cl.aprv_doc_id = d.aprv_doc_id     /* [결재선] 내 결재선 */
+                              AND cl.approver_id = #{approverId}     /* 결재자 본인 */
+                              AND cl.decision_code IS NULL           /* 아직 처리 전 */
+         WHERE d.status_code = 'PROGRESS'                            /* 진행 중 문서 */
+           AND NOT EXISTS (
+               SELECT 1 FROM tb_aprv_line pl                         /* [결재선] 앞 순서 결재선 */
+                WHERE pl.aprv_doc_id = d.aprv_doc_id
+                  AND pl.step_no &lt; cl.step_no                      /* 내 순서보다 앞 */
+                  AND pl.decision_code IS NULL                       /* 앞 결재자가 미처리 */
+           )
+    </sql>
+
+    <select id="countWaitingApprovals" resultType="java.lang.Long">
+        /* countWaitingApprovals: 결재 대기 건수 - 조건: approverId */
+        SELECT COUNT(*)
+        <include refid="waitingFrom"/>
+    </select>
+
+    <select id="selectWaitingApprovals" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectWaitingApprovals: 결재 대기 문서 상위 N건 - 조건: approverId, limit */
+        SELECT d.aprv_doc_id, d.title, d.urgent_yn, d.created_at, COALESCE(ue.employee_nm, u.user_nm) AS drafter_name   /* 기안자명 */
+        <include refid="waitingFrom"/>
+         ORDER BY d.urgent_yn DESC, d.created_at, d.aprv_doc_id      /* 긴급 우선, 오래된 순 */
+         LIMIT #{limit}
+    </select>
+
+    <select id="selectTodaySchedules" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectTodaySchedules: 오늘 일정·할 일 - 조건: userId, today */
+        SELECT s.schedule_id, s.kind, s.title, s.schedule_time, s.done_yn
+          FROM tb_personal_schedule s   /* [개인 일정] */
+         WHERE s.user_id = #{userId} AND s.schedule_date = #{today}
+         ORDER BY s.schedule_time, s.schedule_id
+    </select>
+
+    <!--
+    .쿼리 Id : countUnreadNotifications
+    .목적    : 알림함 미확인 건수 (수신 끔으로 설정한 분류는 제외)
+    .사용처  : PortalHomeService.getHome
+    -->
+    <select id="countUnreadNotifications" resultType="java.lang.Long">
+        /* countUnreadNotifications: 미확인 알림 건수 - 조건: userId */
+        SELECT COUNT(*)
+          FROM tb_ntcn_his h   /* [알림 발송 이력] */
+         WHERE h.receiver_id = #{userId} AND h.send_type_code = 'PUSH' AND h.read_at IS NULL
+           AND NOT EXISTS (
+               SELECT 1 FROM tb_user_ntcn_setting st   /* [알림 설정] */
+                WHERE st.user_id = h.receiver_id AND st.category_code = h.category_code AND st.use_yn = 'N')
+    </select>
+
+    <select id="countApprovalsByStatus" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* countApprovalsByStatus: 내 기안 상태별 건수 - 조건: userId */
+        SELECT status_code, COUNT(*) AS cnt FROM tb_aprv_doc   /* [결재 문서] */
+         WHERE drafter_id = #{userId} GROUP BY status_code
+    </select>
+
+    <select id="countLeavesByStatus" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* countLeavesByStatus: 내 휴가 신청 상태별 건수 - 조건: userId */
+        SELECT status_code, COUNT(*) AS cnt FROM tb_leave_request   /* [휴가 신청] */
+         WHERE user_id = #{userId} GROUP BY status_code
+    </select>
+
+    <select id="countServicesByStatus" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* countServicesByStatus: 내 서비스 신청 상태별 건수 - 조건: userId */
+        SELECT status_code, COUNT(*) AS cnt FROM tb_svc_request   /* [서비스 신청] */
+         WHERE requester_id = #{userId} GROUP BY status_code
+    </select>
+
+    <!-- 내 신청 이력: 결재 기안 + 휴가 신청 + 서비스 신청을 한 모양으로 합친다 -->
+    <sql id="myRequestUnion">
+        SELECT 'APPROVAL' AS kind, d.aprv_doc_id AS id, d.title AS title, d.status_code AS status_code,
+               CAST(NULL AS DATE) AS ref_date, d.created_at AS requested_at
+          FROM tb_aprv_doc d   /* [결재 문서] */
+         WHERE d.drafter_id = #{userId}
+        UNION ALL
+        SELECT 'LEAVE', r.leave_req_id,
+               CASE r.leave_type_code WHEN 'ANNUAL' THEN '연차' WHEN 'HALF_AM' THEN '오전 반차' ELSE '오후 반차' END,
+               r.status_code, r.start_date, r.created_at
+          FROM tb_leave_request r   /* [휴가 신청] */
+         WHERE r.user_id = #{userId}
+        UNION ALL
+        SELECT 'SERVICE', s.svc_req_id, s.title, s.status_code, CAST(NULL AS DATE), s.created_at
+          FROM tb_svc_request s   /* [서비스 신청] */
+         WHERE s.requester_id = #{userId}
+    </sql>
+
+    <sql id="myRequestWhere">
+        <where>
+            <if test="kind != null and kind != ''">AND t.kind = #{kind}</if>
+            <if test="status != null and status != ''">AND t.status_code = #{status}</if>
+        </where>
+    </sql>
+
+    <select id="countMyRequests" resultType="java.lang.Long">
+        /* countMyRequests: 내 신청 이력 건수 - 조건: userId, kind, status */
+        SELECT COUNT(*) FROM (<include refid="myRequestUnion"/>) t
+        <include refid="myRequestWhere"/>
+    </select>
+
+    <select id="selectMyRequests" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMyRequests: 내 신청 이력 목록 - 조건: userId, kind, status, 페이징 */
+        SELECT t.kind, t.id, t.title, t.status_code, t.ref_date, t.requested_at FROM (<include refid="myRequestUnion"/>) t
+        <include refid="myRequestWhere"/>
+         ORDER BY t.requested_at DESC, t.id DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!--
+    .쿼리 Id : searchUnion (조각)
+    .목적    : 통합검색 대상(공지·게시글·FAQ·자료실·내 문서함)을 같은 모양으로 합친다
+    .권한    : 공지는 게시 중, 게시글은 정상 상태, FAQ·자료실은 사용 중, 문서함은 내 문서와 나에게 공유된(만료 전) 문서만
+    -->
+    <sql id="searchUnion">
+        SELECT 'NONE' AS kind, 0 AS id, '' AS title, '' AS summary, CURRENT_TIMESTAMP AS created_at
+          FROM tb_sys WHERE 1 = 0   /* UNION 첫 줄 고정용(결과 없음) */
+        <if test="type == null or type == 'NOTICE'">
+        UNION ALL
+        SELECT 'NOTICE', n.notice_id, n.notice_title, n.category_nm, n.created_at
+          FROM tb_notice n   /* [공지사항] */
+         WHERE n.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND n.notice_status_code = 'PUBLISHED'
+           AND (n.notice_title LIKE CONCAT('%', #{keyword}, '%') OR n.notice_cntnt LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="type == null or type == 'BOARD'">
+        UNION ALL
+        SELECT 'BOARD', p.post_id, p.post_title, b.board_nm, p.created_at
+          FROM tb_board_post p   /* [게시물] */
+          JOIN tb_board b ON b.board_id = p.board_id   /* [게시판] */
+         WHERE b.use_yn = 'Y' AND p.post_status_code = 'NORMAL'
+           AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND (p.post_title LIKE CONCAT('%', #{keyword}, '%') OR p.post_cntnt LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="type == null or type == 'FAQ'">
+        UNION ALL
+        SELECT 'FAQ', q.faq_id, q.question, q.category_code, q.created_at
+          FROM tb_faq q   /* [FAQ] */
+         WHERE q.use_yn = 'Y'
+           AND (q.question LIKE CONCAT('%', #{keyword}, '%') OR q.answer LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="type == null or type == 'LIBRARY'">
+        UNION ALL
+        SELECT 'LIBRARY', f.file_id, f.orgnl_file_nm, f.file_extn, f.created_at
+          FROM tb_file f   /* [첨부파일] */
+          JOIN tb_file_grp g ON g.file_grp_id = f.file_grp_id   /* [파일 그룹] */
+         WHERE g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND g.ref_type = 'LIBRARY' AND f.del_yn = 'N'
+           AND f.orgnl_file_nm LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        <if test="type == null or type == 'DOCUMENT'">
+        UNION ALL
+        SELECT 'DOCUMENT', d.doc_id, d.original_name, d.mime_type, d.created_at
+          FROM tb_doc_document d   /* [내 문서] */
+         WHERE d.original_name LIKE CONCAT('%', #{keyword}, '%')
+           AND (d.owner_id = #{userId}
+                OR EXISTS (SELECT 1 FROM tb_doc_share s   /* [문서 공유] */
+                            WHERE s.doc_id = d.doc_id AND s.user_id = #{userId}
+                              AND (s.expires_on IS NULL OR s.expires_on &gt;= #{today})))
+        </if>
+    </sql>
+
+    <sql id="searchWhere">
+        <where>
+            <if test="fromAt != null">AND t.created_at &gt;= #{fromAt}</if>
+            <if test="toAt != null">AND t.created_at &lt; #{toAt}</if>
+        </where>
+    </sql>
+
+    <select id="countSearch" resultType="java.lang.Long">
+        /* countSearch: 통합검색 건수 - 조건: keyword, type, 기간 */
+        SELECT COUNT(*) FROM (<include refid="searchUnion"/>) t
+        <include refid="searchWhere"/>
+    </select>
+
+    <select id="selectSearch" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectSearch: 통합검색 목록 - 조건: keyword, type, 기간, 페이징 */
+        SELECT t.kind, t.id, t.title, t.summary, t.created_at FROM (<include refid="searchUnion"/>) t
+        <include refid="searchWhere"/>
+         ORDER BY t.created_at DESC, t.id DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+</mapper>

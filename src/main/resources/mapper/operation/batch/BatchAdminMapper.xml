@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/operation/batch/BatchAdminMapper.xml
+    프로그램 목적: 배치스케줄 관리(OAM_BATCH_MGT) 작업 목록·저장, 실행 이력 조회·기록 SQL
+    연결 Java   : com.ruda.wcp.module.operation.batch.mapper.BatchAdminMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL
+    - 조인·집계 결과는 CamelHashMap (Service 에서 응답 DTO 로 변환)
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.operation.batch.mapper.BatchAdminMapper">
+
+    <!-- .쿼리 Id: jobColumns  .목적: 작업 목록·상세 공통 컬럼  .사용처: selectJobList, selectJobDetail, selectJobForUpdate -->
+    <sql id="jobColumns">
+        j.job_id                  /* 작업 ID(PK) */
+      , j.job_name                /* 작업명(업무 키, 실행 프로그램 이름) */
+      , j.job_nm                  /* 표시명 */
+      , j.job_desc                /* 설명 */
+      , j.biz_group_code          /* 업무구분 */
+      , j.cron_expr               /* 실행 주기 */
+      , j.use_yn                  /* 스케줄 사용 여부 */
+      , j.manual_run_yn           /* 수동 실행 허용 */
+      , j.param_schema_json       /* 허용 파라미터 정의 */
+      , j.version                 /* 낙관적 잠금 버전 */
+      , j.updated_at              /* 최종 변경 일시 */
+      , j.updated_by              /* 최종 수정자 */
+    </sql>
+
+    <!-- .쿼리 Id: lastRunJoin  .목적: 작업별 최신 실행 1건 조인  .사용처: 목록, 건수, 칩 -->
+    <sql id="lastRunJoin">
+          LEFT JOIN tb_batch_run lr                                 /* [배치 실행 이력] 작업별 최신 1건 */
+            ON lr.run_id = (SELECT MAX(r2.run_id) FROM tb_batch_run r2 WHERE r2.job_id = j.job_id)
+    </sql>
+
+    <!-- .쿼리 Id: jobWhere  .목적: 목록 검색 조건(업무구분, 사용 여부, 직전결과, 키워드)  .사용처: selectJobList, countJobList -->
+    <sql id="jobWhere">
+        <where>
+            AND j.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            <if test="c.bizGroup != null and c.bizGroup != ''">
+            AND j.biz_group_code = #{c.bizGroup}                     /* 업무구분 */
+            </if>
+            <if test="c.useYn != null and c.useYn != 'ALL'">
+            AND j.use_yn = #{c.useYn}                                /* 스케줄 사용 여부 */
+            </if>
+            <if test="c.lastStatus == 'FAILED'">
+            AND lr.status_code = 'FAILED'                            /* 직전 실행 실패 */
+            </if>
+            <if test="c.lastStatus == 'RUNNING'">
+            AND lr.status_code = 'RUNNING'                           /* 직전 실행 진행 중 */
+            </if>
+            <if test="c.keyword != null and c.keyword != ''">
+            AND (j.job_name LIKE CONCAT('%', #{c.keyword}, '%')
+              OR j.job_nm LIKE CONCAT('%', #{c.keyword}, '%')
+              OR j.job_desc LIKE CONCAT('%', #{c.keyword}, '%')
+              OR j.cron_expr LIKE CONCAT('%', #{c.keyword}, '%'))   /* 작업명, 표시명, 설명, cron 부분 일치 */
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectJobList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectJobList: 배치 작업 목록 - 조건: bizGroup, useYn, lastStatus, keyword, page, size */
+        SELECT <include refid="jobColumns"/>
+             , lr.status_code AS last_status_code                    /* 직전 실행 상태 */
+             , lr.started_at  AS last_started_at                     /* 직전 실행 시작 */
+          FROM tb_batch_job j                                        /* [배치 작업] */
+        <include refid="lastRunJoin"/>
+        <include refid="jobWhere"/>
+         ORDER BY j.biz_group_code, j.job_name
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countJobList" resultType="long">
+        /* countJobList: 배치 작업 건수 - 조건: selectJobList 와 같음 */
+        SELECT COUNT(*)
+          FROM tb_batch_job j                                        /* [배치 작업] */
+        <include refid="lastRunJoin"/>
+        <include refid="jobWhere"/>
+    </select>
+
+    <select id="selectJobCounts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectJobCounts: 칩 건수 - 조건: 시스템 WCP, 검색 조건 없음 */
+        SELECT COALESCE(SUM(CASE WHEN j.use_yn = 'Y' THEN 1 ELSE 0 END), 0) AS active           /* 활성 */
+             , COALESCE(SUM(CASE WHEN j.use_yn = 'N' THEN 1 ELSE 0 END), 0) AS inactive         /* 중지 */
+             , COALESCE(SUM(CASE WHEN lr.status_code = 'FAILED' THEN 1 ELSE 0 END), 0) AS last_failed   /* 직전 실패 */
+             , COALESCE(SUM(CASE WHEN lr.status_code = 'RUNNING' THEN 1 ELSE 0 END), 0) AS running      /* 실행 중 */
+          FROM tb_batch_job j                                        /* [배치 작업] */
+        <include refid="lastRunJoin"/>
+         WHERE j.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </select>
+
+    <select id="selectJobDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectJobDetail: 작업 단건 - 조건: jobId, 시스템 WCP */
+        SELECT <include refid="jobColumns"/>
+          FROM tb_batch_job j                                        /* [배치 작업] */
+         WHERE j.job_id = #{jobId}
+           AND j.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </select>
+
+    <select id="selectJobForUpdate" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectJobForUpdate: 이중 실행 방지 행 잠금 - 조건: jobId, 시스템 WCP */
+        SELECT <include refid="jobColumns"/>
+          FROM tb_batch_job j                                        /* [배치 작업] */
+         WHERE j.job_id = #{jobId}
+           AND j.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           FOR UPDATE
+    </select>
+
+    <select id="selectJobNames" resultType="string">
+        /* selectJobNames: 등록된 작업명 - 조건: 시스템 WCP */
+        SELECT job_name
+          FROM tb_batch_job                                          /* [배치 작업] */
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </select>
+
+    <select id="selectActiveSchedules" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectActiveSchedules: 정기 실행 대상 - 조건: 사용 중, cron 있음, 시스템 WCP */
+        SELECT j.job_id, j.job_name, j.cron_expr
+          FROM tb_batch_job j                                        /* [배치 작업] */
+         WHERE j.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND j.use_yn = 'Y'
+           AND j.cron_expr IS NOT NULL
+    </select>
+
+    <insert id="insertJob" useGeneratedKeys="true" keyProperty="row.jobId" keyColumn="job_id">
+        /* insertJob: 배치 작업 등록 - 값: jobName, jobNm, bizGroupCode, cronExpr, useYn, manualRunYn, paramSchemaJson */
+        INSERT INTO tb_batch_job (                                   /* [배치 작업] */
+               sys_id, job_name, job_nm, job_desc, biz_group_code, cron_expr, use_yn, manual_run_yn, param_schema_json
+             , created_by, updated_by
+        ) VALUES (
+               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+             , #{row.jobName}, #{row.jobNm}, #{row.description}, #{row.bizGroupCode}, #{row.cronExpr}, #{row.useYn}
+             , #{row.manualRunYn}, #{row.paramSchemaJson}, #{row.loginId}, #{row.loginId}
+        )
+    </insert>
+
+    <update id="updateJob">
+        /* updateJob: 배치 작업 수정 - 조건: jobId, version (작업명은 변경하지 않음) */
+        UPDATE tb_batch_job                                          /* [배치 작업] */
+           SET job_nm = #{row.jobNm}                                 /* 표시명 */
+             , job_desc = #{row.description}                         /* 설명 */
+             , biz_group_code = #{row.bizGroupCode}                  /* 업무구분 */
+             , cron_expr = #{row.cronExpr}                           /* 실행 주기 */
+             , use_yn = #{row.useYn}                                 /* 스케줄 사용 여부 */
+             , manual_run_yn = #{row.manualRunYn}                    /* 수동 실행 허용 */
+             , param_schema_json = #{row.paramSchemaJson}            /* 허용 파라미터 */
+             , version = version + 1                                 /* 낙관적 잠금 버전 증가 */
+             , updated_at = CURRENT_TIMESTAMP
+             , updated_by = #{row.loginId}
+         WHERE job_id = #{jobId}
+           AND version = #{version}                                  /* 다른 사용자가 먼저 수정했으면 0건 */
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </update>
+
+    <select id="selectRunningRun" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRunningRun: 실행 중 이력 최신 1건 - 조건: jobId */
+        SELECT run_id, started_at, created_by AS requested_by
+          FROM tb_batch_run                                          /* [배치 실행 이력] */
+         WHERE job_id = #{jobId}
+           AND status_code = 'RUNNING'
+         ORDER BY run_id DESC
+         LIMIT 1
+    </select>
+
+    <insert id="insertRun" useGeneratedKeys="true" keyProperty="row.runId" keyColumn="run_id">
+        /* insertRun: 실행 이력 등록(RUNNING) - 값: jobId, triggerTypeCode, jobParamsJson, reason, retryOfRunId */
+        INSERT INTO tb_batch_run (                                   /* [배치 실행 이력] */
+               job_id, status_code, started_at, retry_of_run_id, trigger_type_code, job_params_json, reason, trace_id
+             , created_by, updated_by
+        ) VALUES (
+               #{row.jobId}, 'RUNNING', CURRENT_TIMESTAMP(3), #{row.retryOfRunId}, #{row.triggerTypeCode}
+             , #{row.jobParamsJson}, #{row.reason}, #{row.traceId}, #{row.loginId}, #{row.loginId}
+        )
+    </insert>
+
+    <update id="updateRunResult">
+        /* updateRunResult: 실행 결과 반영 - 조건: runId, RUNNING 인 행만 */
+        UPDATE tb_batch_run                                          /* [배치 실행 이력] */
+           SET status_code = #{statusCode}
+             , finished_at = CURRENT_TIMESTAMP(3)
+             , message = #{message}
+             , read_cnt = #{readCnt}
+             , write_cnt = #{writeCnt}
+             , skip_cnt = #{skipCnt}
+             , updated_at = CURRENT_TIMESTAMP(3)
+             , updated_by = #{updatedBy}
+         WHERE run_id = #{runId}
+           AND status_code = 'RUNNING'
+    </update>
+
+    <update id="updateJobLastResult">
+        /* updateJobLastResult: 작업 최근 실행 결과 - 조건: jobId (version 은 올리지 않음) */
+        UPDATE tb_batch_job                                          /* [배치 작업] */
+           SET last_run_at = CURRENT_TIMESTAMP(3)
+             , last_result_code = #{resultCode}
+             , run_requested_at = NULL
+         WHERE job_id = #{jobId}
+    </update>
+
+    <!-- .쿼리 Id: runWhere  .목적: 실행 이력 조건(작업, 기간, 상태, 유형)  .사용처: selectRunList, countRunList -->
+    <sql id="runWhere">
+        WHERE r.job_id = #{jobId}
+          AND r.started_at &gt;= #{fromDt}                            /* 기간 시작 */
+          AND r.started_at &lt; #{toExcl}                             /* 기간 끝(미포함) */
+        <if test="c.status != null and c.status != ''">
+          AND r.status_code = #{c.status}                           /* 결과 */
+        </if>
+        <if test="c.triggerType != null and c.triggerType != ''">
+          AND r.trigger_type_code = #{c.triggerType}                /* 유형 */
+        </if>
+    </sql>
+
+    <!-- .쿼리 Id: runColumns  .목적: 실행 이력 공통 컬럼과 재실행 가능 여부  .사용처: selectRunList, selectRunDetail -->
+    <sql id="runColumns">
+        r.run_id, r.job_id, r.trigger_type_code, r.job_params_json, r.started_at, r.finished_at, r.status_code
+      , r.read_cnt, r.write_cnt, r.skip_cnt, r.retry_of_run_id, r.created_by AS requested_by, r.message, r.reason, r.trace_id
+      , CASE WHEN r.status_code = 'FAILED'
+              AND NOT EXISTS (SELECT 1 FROM tb_batch_run c WHERE c.retry_of_run_id = r.run_id)
+              AND NOT EXISTS (SELECT 1 FROM tb_batch_run x WHERE x.job_id = r.job_id AND x.status_code = 'RUNNING')
+             THEN 'Y' ELSE 'N' END AS can_restart                   /* 실패이고 재실행 이력 없고 실행 중 건 없음 */
+    </sql>
+
+    <select id="selectRunList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRunList: 실행 이력 목록 - 조건: jobId, 기간, status, triggerType, page, size */
+        SELECT <include refid="runColumns"/>
+          FROM tb_batch_run r                                        /* [배치 실행 이력] */
+        <include refid="runWhere"/>
+         ORDER BY r.started_at DESC, r.run_id DESC
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countRunList" resultType="long">
+        /* countRunList: 실행 이력 건수 - 조건: selectRunList 와 같음 */
+        SELECT COUNT(*)
+          FROM tb_batch_run r                                        /* [배치 실행 이력] */
+        <include refid="runWhere"/>
+    </select>
+
+    <select id="countRunning" resultType="long">
+        /* countRunning: 작업의 실행 중 건수 - 조건: jobId */
+        SELECT COUNT(*)
+          FROM tb_batch_run                                          /* [배치 실행 이력] */
+         WHERE job_id = #{jobId}
+           AND status_code = 'RUNNING'
+    </select>
+
+    <select id="selectRunDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRunDetail: 실행 단건 - 조건: runId */
+        SELECT <include refid="runColumns"/>
+             , j.job_name                                            /* 작업명 */
+          FROM tb_batch_run r                                        /* [배치 실행 이력] */
+          JOIN tb_batch_job j ON j.job_id = r.job_id                 /* [배치 작업] */
+         WHERE r.run_id = #{runId}
+    </select>
+</mapper>

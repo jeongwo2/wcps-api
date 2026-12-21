@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/access/menu/MenuAdminMapper.xml
+    프로그램 목적: 메뉴 관리(AMM_MENU_TREE) 확장 SQL (트리 집계, version 잠금 저장, 화면 프로그램, 영향 건수, 이력)
+    연결 Java   : com.ruda.wcp.module.access.menu.mapper.MenuAdminMapper
+    ============================================================================
+    - 파라미터는 #{} 바인딩만 사용. 메뉴 PK(9자리)는 시스템 간 유일하므로 단건 조회는 menu_id 만으로 한다.
+    - 화면 프로그램 = tb_prog.prog_type_cd 가 SCR 인 것을 tb_menu_prog 로 연결 (tb_menu 에 prog_id 컬럼을 추가하지 않는다).
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.access.menu.mapper.MenuAdminMapper">
+
+    <select id="selectTree" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectTree: 시스템 메뉴 전체 + 하위 수 + 연결 화면 프로그램 코드 - 조건: sysId */
+        SELECT m.menu_id, m.parent_menu_id, m.menu_code, m.menu_nm, m.menu_type_code, m.sort_ordr, m.display_yn, m.use_yn,
+               m.sys_menu_yn, m.version
+             , (SELECT COUNT(*) FROM tb_menu c WHERE c.parent_menu_id = m.menu_id) AS child_cnt
+             , (SELECT MIN(p.prog_code) FROM tb_menu_prog mp JOIN tb_prog p ON p.prog_id = mp.prog_id
+                 WHERE mp.menu_id = m.menu_id AND p.prog_type_cd = 'SCR') AS prog_code
+          FROM tb_menu m                                      /* [메뉴] */
+         WHERE m.sys_id = #{sysId}
+         ORDER BY m.sort_ordr, m.menu_id
+    </select>
+
+    <select id="selectDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDetail: 메뉴 상세 - 조건: menuId */
+        SELECT m.menu_id, m.sys_id, m.parent_menu_id, p.menu_nm AS parent_menu_nm, m.menu_code, m.menu_nm, m.menu_type_code,
+               m.menu_url, m.icon_code, m.sort_ordr, m.display_yn, m.use_yn, m.sys_menu_yn, m.menu_desc, m.version,
+               m.updated_by, m.updated_at
+             , (SELECT COUNT(*) FROM tb_menu c WHERE c.parent_menu_id = m.menu_id) AS child_cnt
+          FROM tb_menu m
+          LEFT JOIN tb_menu p ON p.menu_id = m.parent_menu_id
+         WHERE m.menu_id = #{menuId}
+    </select>
+
+    <select id="selectScreenProgram" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectScreenProgram: 메뉴에 연결된 화면(SCR) 프로그램 1건 */
+        SELECT p.prog_id, p.prog_code, p.prog_nm, p.prog_url, p.btn_codes
+          FROM tb_menu_prog mp
+          JOIN tb_prog p ON p.prog_id = mp.prog_id AND p.prog_type_cd = 'SCR'
+         WHERE mp.menu_id = #{menuId}
+         ORDER BY p.prog_id
+         LIMIT 1
+    </select>
+
+    <select id="selectProgramInfo" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectProgramInfo: 프로그램 단건 */
+        SELECT prog_id, sys_id, prog_code, prog_nm, prog_url, prog_type_cd, btn_codes, use_yn
+          FROM tb_prog WHERE prog_id = #{progId}
+    </select>
+
+    <select id="countProgramLinkedMenus" resultType="int">
+        /* countProgramLinkedMenus: 같은 프로그램에 연결된 다른 메뉴 수 */
+        SELECT COUNT(DISTINCT menu_id) FROM tb_menu_prog
+         WHERE prog_id = #{progId}
+        <if test="excludeMenuId != null">AND menu_id &lt;&gt; #{excludeMenuId}</if>
+    </select>
+
+    <select id="countRoles" resultType="int">
+        SELECT COUNT(DISTINCT author_grp_id) FROM tb_author_menu WHERE menu_id = #{menuId}
+    </select>
+
+    <select id="countUsers" resultType="int">
+        /* countUsers: 이 메뉴 권한을 가진 역할이 직접 부여된 사용자 수 (그룹 경유 제외) */
+        SELECT COUNT(DISTINCT ua.user_id)
+          FROM tb_author_menu am
+          JOIN tb_user_author ua ON ua.author_grp_id = am.author_grp_id
+         WHERE am.menu_id = #{menuId}
+    </select>
+
+    <select id="countApiLinks" resultType="int">
+        /* countApiLinks: 화면 외 API 연결 수 */
+        SELECT COUNT(*) FROM tb_menu_prog mp JOIN tb_prog p ON p.prog_id = mp.prog_id
+         WHERE mp.menu_id = #{menuId} AND p.prog_type_cd &lt;&gt; 'SCR'
+    </select>
+
+    <insert id="insertMenu">
+        /* insertMenu: 메뉴 등록 (version 0) */
+        INSERT INTO tb_menu (menu_id, sys_id, parent_menu_id, menu_code, menu_nm, menu_type_code, menu_url, icon_code,
+                             sort_ordr, display_yn, use_yn, menu_desc, sys_menu_yn, version, created_by, updated_by)
+        VALUES (#{m.menuId}, #{m.sysId}, #{m.parentMenuId}, #{m.menuCode}, #{m.menuNm}, #{m.menuTypeCode}, #{m.menuUrl}, #{m.iconCode},
+                #{m.sortOrdr}, #{m.displayYn}, #{m.useYn}, #{m.menuDesc}, #{m.sysMenuYn}, 0, #{m.actor}, #{m.actor})
+    </insert>
+
+    <update id="updateMenu">
+        /* updateMenu: 메뉴 수정 - version 일치 시에만, version+1 (메뉴 코드는 변경하지 않는다) */
+        UPDATE tb_menu
+           SET parent_menu_id = #{m.parentMenuId}, menu_nm = #{m.menuNm}, menu_type_code = #{m.menuTypeCode}, menu_url = #{m.menuUrl},
+               icon_code = #{m.iconCode}, sort_ordr = #{m.sortOrdr}, display_yn = #{m.displayYn}, use_yn = #{m.useYn},
+               menu_desc = #{m.menuDesc}, sys_menu_yn = #{m.sysMenuYn}, version = version + 1,
+               updated_at = CURRENT_TIMESTAMP(3), updated_by = #{m.actor}
+         WHERE menu_id = #{m.menuId} AND sys_id = #{m.sysId} AND version = #{version}
+    </update>
+
+    <update id="updateSortVersioned">
+        /* updateSortVersioned: 순서 저장 1건 - version 일치 시에만 */
+        UPDATE tb_menu SET sort_ordr = #{sortOrdr}, version = version + 1, updated_at = CURRENT_TIMESTAMP(3), updated_by = #{actor}
+         WHERE menu_id = #{menuId} AND version = #{version}
+    </update>
+
+    <delete id="deleteScreenProgramLinks">
+        /* deleteScreenProgramLinks: 화면(SCR) 프로그램 연결만 해제 (API 연결은 유지) */
+        DELETE FROM tb_menu_prog
+         WHERE menu_id = #{menuId} AND prog_id IN (SELECT prog_id FROM tb_prog WHERE prog_type_cd = 'SCR')
+    </delete>
+
+    <insert id="insertMenuProg">
+        INSERT INTO tb_menu_prog (menu_id, prog_id, created_by) VALUES (#{menuId}, #{progId}, #{actor})
+    </insert>
+
+    <sql id="buttonCond">
+        (1 = 0
+        <if test="f.inquire">OR inquire_yn = 'Y'</if>
+        <if test="f.create">OR create_yn = 'Y'</if>
+        <if test="f.update">OR update_yn = 'Y'</if>
+        <if test="f.delete">OR delete_yn = 'Y'</if>
+        <if test="f.export">OR export_yn = 'Y'</if>)
+    </sql>
+
+    <select id="countRolesWithButtons" resultType="int">
+        /* countRolesWithButtons: 줄어드는 지원 버튼 권한을 가진 역할 수 */
+        SELECT COUNT(DISTINCT author_grp_id) FROM tb_author_menu WHERE menu_id = #{menuId} AND <include refid="buttonCond"/>
+    </select>
+
+    <update id="clearAuthorButtons">
+        /* clearAuthorButtons: 지원하지 않게 된 버튼 권한을 N 으로 정리 */
+        UPDATE tb_author_menu
+           SET updated_by = #{actor}
+        <if test="f.inquire">, inquire_yn = 'N'</if>
+        <if test="f.create">, create_yn = 'N'</if>
+        <if test="f.update">, update_yn = 'N'</if>
+        <if test="f.delete">, delete_yn = 'N'</if>
+        <if test="f.export">, export_yn = 'N'</if>
+         WHERE menu_id = #{menuId} AND <include refid="buttonCond"/>
+    </update>
+
+    <delete id="deleteAuthorMenus">DELETE FROM tb_author_menu WHERE menu_id = #{menuId}</delete>
+    <delete id="deleteFavorites">DELETE FROM tb_user_favorite WHERE menu_id = #{menuId}</delete>
+    <delete id="deleteAllProgLinks">DELETE FROM tb_menu_prog WHERE menu_id = #{menuId}</delete>
+
+    <sql id="historyWhere">
+         WHERE target_code = 'MENU' AND target_key = #{menuCode}
+        <if test="c.from != null">AND created_at &gt;= #{c.from}</if>
+        <if test="c.toNext != null">AND created_at &lt; #{c.toNext}</if>
+        <if test="c.actionCode != null and c.actionCode != ''">AND action_code = #{c.actionCode}</if>
+    </sql>
+
+    <select id="selectHistories" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectHistories: 메뉴 변경 이력 - 조건: 메뉴 코드(이동해도 불변) */
+        SELECT change_his_id, action_code, before_val, after_val, created_by, created_at
+          FROM tb_master_change_his <include refid="historyWhere"/>
+         ORDER BY created_at DESC, change_his_id DESC
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countHistories" resultType="long">
+        SELECT COUNT(*) FROM tb_master_change_his <include refid="historyWhere"/>
+    </select>
+
+    <sql id="programWhere">
+          FROM tb_prog p
+         WHERE p.sys_id = #{c.sysId} AND p.prog_type_cd = 'SCR' AND p.use_yn = 'Y'
+        <if test="c.keywordTrimmed != null">
+           AND (p.prog_code LIKE CONCAT('%', #{c.keywordTrimmed}, '%') OR p.prog_nm LIKE CONCAT('%', #{c.keywordTrimmed}, '%'))
+        </if>
+        <if test="c.hideLinked">
+           AND NOT EXISTS (SELECT 1 FROM tb_menu_prog x WHERE x.prog_id = p.prog_id)
+        </if>
+    </sql>
+
+    <select id="selectPrograms" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPrograms: 화면 프로그램 선택 팝업 */
+        SELECT p.prog_id, p.prog_code, p.prog_nm, p.prog_url, p.btn_codes
+             , (SELECT COUNT(DISTINCT x.menu_id) FROM tb_menu_prog x WHERE x.prog_id = p.prog_id) AS linked_menu_cnt
+        <include refid="programWhere"/>
+         ORDER BY p.prog_code
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countPrograms" resultType="long">
+        SELECT COUNT(*) <include refid="programWhere"/>
+    </select>
+</mapper>

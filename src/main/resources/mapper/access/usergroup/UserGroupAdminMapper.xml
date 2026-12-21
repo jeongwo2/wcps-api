@@ -1,0 +1,410 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/access/usergroup/UserGroupAdminMapper.xml
+    프로그램 목적: 사용자 그룹 관리(UAM_USER_GRP) 원스톱 저장·인사연동 동기화·유효권한·이력 SQL
+    연결 Java   : com.ruda.wcp.module.access.usergroup.mapper.UserGroupAdminMapper
+    ============================================================================
+    - 테이블 매핑(설계서 -> 실제): tb_user_grp=tb_user_group, tb_user_grp_map=tb_user_group_member, tb_user_grp_author=tb_user_group_auth
+    - 파라미터는 #{} 바인딩만, 정렬은 고정 SQL. 날짜 비교는 Java 에서 계산해 넘긴다(DB 별 날짜 함수 차이 방지).
+    - 활성 판정: (valid_from IS NULL OR valid_from 이하 기준일) AND (valid_to IS NULL OR valid_to 이상 기준일)
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.access.usergroup.mapper.UserGroupAdminMapper">
+
+    <!-- 사용자 상태: 계정 사용 중지면 SUSPENDED, 직원이면 직원 상태(ACTIVE/ON_LEAVE/RETIRED), 아니면 ACTIVE -->
+    <sql id="userStatusExpr">
+        CASE WHEN u.use_yn = 'N' THEN 'SUSPENDED' WHEN e.employee_id IS NOT NULL THEN e.status_code ELSE 'ACTIVE' END
+    </sql>
+
+    <sql id="inactiveCond">
+        (u.use_yn = 'N' OR (e.employee_id IS NOT NULL AND e.status_code &lt;&gt; 'ACTIVE'))
+    </sql>
+
+    <sql id="searchWhere">
+        <where>
+            <if test="c.keywordTrimmed != null">
+                AND (g.group_code LIKE CONCAT('%', #{c.keywordTrimmed}, '%') OR g.group_nm LIKE CONCAT('%', #{c.keywordTrimmed}, '%'))
+            </if>
+            <if test="c.bizDivCode != null">AND g.biz_div_code = #{c.bizDivCode}</if>
+            <if test="c.useYn != null">AND g.use_yn = #{c.useYn}</if>
+            <if test="c.authorGrpId != null">
+                AND EXISTS (SELECT 1 FROM tb_user_group_auth fa
+                             WHERE fa.user_group_id = g.user_group_id AND fa.author_grp_id = #{c.authorGrpId}
+                               AND (fa.valid_from IS NULL OR fa.valid_from &lt;= #{c.effectiveBaseDate})
+                               AND (fa.valid_to IS NULL OR fa.valid_to &gt;= #{c.effectiveBaseDate}))
+            </if>
+        </where>
+    </sql>
+
+    <sql id="typeWhere">
+        <if test="c.grpTypeCode != null and c.grpTypeCode == 'ORG'">AND g.group_type_code = 'ORG'</if>
+        <if test="c.grpTypeCode != null and c.grpTypeCode == 'MAN'">AND g.group_type_code &lt;&gt; 'ORG'</if>
+    </sql>
+
+    <sql id="listColumns">
+        g.user_group_id, g.group_code, g.group_nm, g.group_type_code, g.biz_div_code, g.use_yn, g.valid_from, g.valid_to,
+        g.version, g.updated_at, g.last_sync_at
+      , (SELECT COUNT(*) FROM tb_user_group_auth ra WHERE ra.user_group_id = g.user_group_id
+            AND (ra.valid_from IS NULL OR ra.valid_from &lt;= #{base}) AND (ra.valid_to IS NULL OR ra.valid_to &gt;= #{base})) AS role_cnt
+      , (SELECT COUNT(*) FROM tb_user_group_member rm WHERE rm.user_group_id = g.user_group_id
+            AND (rm.valid_from IS NULL OR rm.valid_from &lt;= #{base}) AND (rm.valid_to IS NULL OR rm.valid_to &gt;= #{base})) AS member_cnt
+      , (SELECT COUNT(*) FROM tb_user_group_member im
+            JOIN tb_user u ON u.user_id = im.user_id
+            LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+           WHERE im.user_group_id = g.user_group_id
+             AND (im.valid_from IS NULL OR im.valid_from &lt;= #{base}) AND (im.valid_to IS NULL OR im.valid_to &gt;= #{base})
+             AND <include refid="inactiveCond"/>) AS inactive_cnt
+    </sql>
+
+    <select id="selectList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectList: 그룹 목록 - 조건: 키워드, 업무구분, 유형, 사용, 연결 역할, 기준일 */
+        SELECT <include refid="listColumns"/>
+          FROM tb_user_group g                                       /* [사용자그룹] */
+          <include refid="searchWhere"/> <include refid="typeWhere"/>
+         ORDER BY g.group_code
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countList" resultType="long">
+        /* countList: 그룹 목록 건수 */
+        SELECT COUNT(*) FROM tb_user_group g <include refid="searchWhere"/> <include refid="typeWhere"/>
+    </select>
+
+    <select id="selectTypeCounts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectTypeCounts: 유형별 건수(유형 조건은 제외하고 나머지 조건 기준) */
+        SELECT COALESCE(SUM(CASE WHEN g.group_type_code = 'ORG' THEN 1 ELSE 0 END), 0) AS org_cnt
+             , COALESCE(SUM(CASE WHEN g.group_type_code = 'ORG' THEN 0 ELSE 1 END), 0) AS man_cnt
+          FROM tb_user_group g <include refid="searchWhere"/>
+    </select>
+
+    <select id="selectExportList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectExportList: 엑셀용 그룹 목록(상한) */
+        SELECT <include refid="listColumns"/>
+          FROM tb_user_group g <include refid="searchWhere"/> <include refid="typeWhere"/>
+         ORDER BY g.group_code
+         LIMIT #{maxRows}
+    </select>
+
+    <select id="selectDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDetail: 그룹 상세 */
+        SELECT <include refid="listColumns"/>, g.group_desc, g.sync_rule_json, g.updated_by
+          FROM tb_user_group g
+         WHERE g.user_group_id = #{groupId}
+    </select>
+
+    <select id="selectGroupForUpdate" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectGroupForUpdate: 그룹 행 잠금 */
+        SELECT user_group_id, group_code, group_nm, group_type_code, biz_div_code, use_yn, valid_from, valid_to, group_desc,
+               sync_rule_json, version
+          FROM tb_user_group
+         WHERE user_group_id = #{groupId}
+           FOR UPDATE
+    </select>
+
+    <select id="selectRoles" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRoles: 연결 역할(활성) */
+        SELECT a.user_group_auth_id, a.author_grp_id, ag.author_grp_code, ag.author_grp_nm, ag.role_type_code,
+               COALESCE(a.data_scope_code, ag.data_scope_code) AS data_scope_code, a.valid_from, a.valid_to
+          FROM tb_user_group_auth a
+          JOIN tb_author_grp ag ON ag.author_grp_id = a.author_grp_id
+         WHERE a.user_group_id = #{groupId}
+           AND (a.valid_from IS NULL OR a.valid_from &lt;= #{base}) AND (a.valid_to IS NULL OR a.valid_to &gt;= #{base})
+         ORDER BY ag.author_grp_code
+    </select>
+
+    <sql id="memberFrom">
+          FROM tb_user_group_member m
+          JOIN tb_user u ON u.user_id = m.user_id
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+          LEFT JOIN tb_dept d ON d.dept_id = COALESCE(e.dept_id, u.dept_id)
+         WHERE m.user_group_id = #{groupId}
+        <if test="!c.includeEnded">
+           AND (m.valid_from IS NULL OR m.valid_from &lt;= #{c.effectiveBaseDate})
+           AND (m.valid_to IS NULL OR m.valid_to &gt;= #{c.effectiveBaseDate})
+        </if>
+        <if test="c.keywordTrimmed != null">
+           AND (u.login_id LIKE CONCAT('%', #{c.keywordTrimmed}, '%')
+             OR COALESCE(e.employee_nm, u.user_nm) LIKE CONCAT('%', #{c.keywordTrimmed}, '%'))
+        </if>
+    </sql>
+
+    <select id="selectMembers" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMembers: 구성원 목록 */
+        SELECT m.user_group_member_id, m.user_id, u.login_id, COALESCE(e.employee_nm, u.user_nm) AS user_nm, d.dept_nm,
+               COALESCE(e.duty_code, u.duty_code) AS duty_code, <include refid="userStatusExpr"/> AS user_status_code,
+               m.valid_from, m.valid_to, m.join_type_code, m.join_reason
+          <include refid="memberFrom"/>
+         ORDER BY m.valid_from DESC, m.user_group_member_id DESC
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countMembers" resultType="long">
+        /* countMembers: 구성원 건수 */
+        SELECT COUNT(*) <include refid="memberFrom"/>
+    </select>
+
+    <select id="countInactiveMembers" resultType="long">
+        /* countInactiveMembers: 현재 유효 구성원 중 퇴사·휴직·정지 인원 */
+        SELECT COUNT(*)
+          FROM tb_user_group_member m
+          JOIN tb_user u ON u.user_id = m.user_id
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+         WHERE m.user_group_id = #{groupId}
+           AND (m.valid_from IS NULL OR m.valid_from &lt;= #{base}) AND (m.valid_to IS NULL OR m.valid_to &gt;= #{base})
+           AND <include refid="inactiveCond"/>
+    </select>
+
+    <select id="selectActiveMembers" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectActiveMembers: 현재 유효 구성원 행 */
+        SELECT m.user_group_member_id, m.user_id, m.valid_from, m.valid_to, <include refid="userStatusExpr"/> AS user_status_code
+          FROM tb_user_group_member m
+          JOIN tb_user u ON u.user_id = m.user_id
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+         WHERE m.user_group_id = #{groupId}
+           AND (m.valid_from IS NULL OR m.valid_from &lt;= #{base}) AND (m.valid_to IS NULL OR m.valid_to &gt;= #{base})
+         ORDER BY m.user_group_member_id
+    </select>
+
+    <select id="selectMember" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMember: 구성원 1행(그룹 소속 확인) */
+        SELECT user_group_member_id, user_id, valid_from, valid_to
+          FROM tb_user_group_member
+         WHERE user_group_member_id = #{memberId} AND user_group_id = #{groupId}
+    </select>
+
+    <select id="countMemberOverlap" resultType="int">
+        /* countMemberOverlap: 같은 그룹·사용자 편입기간 겹침 건수 */
+        SELECT COUNT(*) FROM tb_user_group_member m
+         WHERE m.user_group_id = #{groupId} AND m.user_id = #{userId}
+        <if test="excludeId != null">AND m.user_group_member_id &lt;&gt; #{excludeId}</if>
+           AND COALESCE(m.valid_from, #{minDate}) &lt;= #{to}
+           AND #{from} &lt;= COALESCE(m.valid_to, #{maxDate})
+    </select>
+
+    <select id="countActiveMembers" resultType="int">
+        /* countActiveMembers: 기준일 유효 구성원 수 */
+        SELECT COUNT(*) FROM tb_user_group_member m
+         WHERE m.user_group_id = #{groupId}
+           AND (m.valid_from IS NULL OR m.valid_from &lt;= #{base}) AND (m.valid_to IS NULL OR m.valid_to &gt;= #{base})
+    </select>
+
+    <select id="countAllMembers" resultType="int">
+        /* countAllMembers: 종료된 행 포함 구성원 행 수 */
+        SELECT COUNT(*) FROM tb_user_group_member WHERE user_group_id = #{groupId}
+    </select>
+
+    <select id="countActiveRoles" resultType="int">
+        /* countActiveRoles: 기준일 유효 역할 연결 수 */
+        SELECT COUNT(*) FROM tb_user_group_auth a
+         WHERE a.user_group_id = #{groupId}
+           AND (a.valid_from IS NULL OR a.valid_from &lt;= #{base}) AND (a.valid_to IS NULL OR a.valid_to &gt;= #{base})
+    </select>
+
+    <select id="selectActiveRoleLink" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectActiveRoleLink: 활성 역할 연결 1건 */
+        SELECT a.user_group_auth_id, a.valid_from, a.valid_to
+          FROM tb_user_group_auth a
+         WHERE a.user_group_id = #{groupId} AND a.author_grp_id = #{authorGrpId}
+           AND (a.valid_from IS NULL OR a.valid_from &lt;= #{base}) AND (a.valid_to IS NULL OR a.valid_to &gt;= #{base})
+         ORDER BY a.user_group_auth_id DESC
+         LIMIT 1
+    </select>
+
+    <select id="selectRoleInfo" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRoleInfo: 역할 구분·사용 여부 */
+        SELECT author_grp_id, role_type_code, use_yn FROM tb_author_grp WHERE author_grp_id = #{authorGrpId}
+    </select>
+
+    <select id="countUsableUser" resultType="int">
+        /* countUsableUser: 구성원으로 넣을 수 있는 사용자(사용 중) */
+        SELECT COUNT(*) FROM tb_user WHERE user_id = #{userId} AND use_yn = 'Y'
+    </select>
+
+    <!-- ================= 변경 ================= -->
+
+    <insert id="insertGroup" useGeneratedKeys="true" keyProperty="g.userGroupId" keyColumn="user_group_id">
+        /* insertGroup: 그룹 등록 */
+        INSERT INTO tb_user_group (group_code, group_nm, group_type_code, biz_div_code, group_desc, valid_from, valid_to,
+                                   use_yn, sync_rule_json, version, created_by, updated_by)
+        VALUES (#{g.groupCode}, #{g.groupNm}, #{g.groupTypeCode}, #{g.bizDivCode}, #{g.description}, #{g.validFrom}, #{g.validTo},
+                #{g.useYn}, #{g.syncRuleJson}, 0, #{g.actor}, #{g.actor})
+    </insert>
+
+    <update id="updateGroup">
+        /* updateGroup: 그룹 기본정보 수정(version 일치할 때만, 버전 +1) */
+        UPDATE tb_user_group
+           SET group_nm = #{g.groupNm}, group_type_code = #{g.groupTypeCode}, biz_div_code = #{g.bizDivCode},
+               group_desc = #{g.description}, valid_from = #{g.validFrom}, valid_to = #{g.validTo}, use_yn = #{g.useYn},
+               sync_rule_json = #{g.syncRuleJson}, version = version + 1, updated_by = #{g.actor}
+         WHERE user_group_id = #{g.userGroupId} AND version = #{version}
+    </update>
+
+    <update id="touchVersion">
+        /* touchVersion: 버전만 증가 */
+        UPDATE tb_user_group SET version = version + 1, updated_by = #{actor}
+         WHERE user_group_id = #{groupId} AND version = #{version}
+    </update>
+
+    <update id="updateLastSync">
+        /* updateLastSync: 최근 동기화 일시 */
+        UPDATE tb_user_group SET last_sync_at = CURRENT_TIMESTAMP(3), version = version + 1, updated_by = #{actor}
+         WHERE user_group_id = #{groupId}
+    </update>
+
+    <delete id="deleteGroup">
+        /* deleteGroup: 그룹 삭제(version 일치) */
+        DELETE FROM tb_user_group WHERE user_group_id = #{groupId} AND version = #{version}
+    </delete>
+
+    <delete id="deleteGroupMembers">DELETE FROM tb_user_group_member WHERE user_group_id = #{groupId}</delete>
+
+    <delete id="deleteGroupRoles">DELETE FROM tb_user_group_auth WHERE user_group_id = #{groupId}</delete>
+
+    <delete id="deleteFutureMembersAfter">
+        /* deleteFutureMembersAfter: 그룹 종료일 단축 시 시작일이 새 종료일보다 늦은 예약 편입 삭제 */
+        DELETE FROM tb_user_group_member WHERE user_group_id = #{groupId} AND valid_from &gt; #{newValidTo}
+    </delete>
+
+    <update id="clampMemberPeriods">
+        /* clampMemberPeriods: 종료일이 새 그룹 종료일을 넘는 구성원의 종료일을 맞춘다 */
+        UPDATE tb_user_group_member
+           SET valid_to = #{newValidTo}, updated_by = #{actor}
+         WHERE user_group_id = #{groupId}
+           AND (valid_from IS NULL OR valid_from &lt;= #{newValidTo})
+           AND (valid_to IS NULL OR valid_to &gt; #{newValidTo})
+    </update>
+
+    <insert id="insertMember" useGeneratedKeys="true" keyProperty="m.userGroupMemberId" keyColumn="user_group_member_id">
+        /* insertMember: 구성원 편입 */
+        INSERT INTO tb_user_group_member (user_group_id, user_id, group_role_code, valid_from, valid_to, join_type_code,
+                                          join_reason, change_reason, created_by, updated_by)
+        VALUES (#{m.groupId}, #{m.userId}, 'MEMBER', #{m.validFrom}, #{m.validTo}, #{m.joinTypeCode}, #{m.joinReason},
+                #{m.joinReason}, #{m.actor}, #{m.actor})
+    </insert>
+
+    <update id="updateMemberPeriod">
+        /* updateMemberPeriod: 편입기간 수정 */
+        UPDATE tb_user_group_member SET valid_from = #{from}, valid_to = #{to}, updated_by = #{actor}
+         WHERE user_group_member_id = #{memberId} AND user_group_id = #{groupId}
+    </update>
+
+    <update id="closeMember">
+        /* closeMember: 제외 - 종료일을 닫는다(이력 유지) */
+        UPDATE tb_user_group_member SET valid_to = #{closeDate}, updated_by = #{actor}
+         WHERE user_group_member_id = #{memberId} AND user_group_id = #{groupId}
+    </update>
+
+    <delete id="deleteMember">
+        /* deleteMember: 시작 전 편입 삭제 */
+        DELETE FROM tb_user_group_member WHERE user_group_member_id = #{memberId} AND user_group_id = #{groupId}
+    </delete>
+
+    <insert id="insertRoleLink" useGeneratedKeys="true" keyProperty="a.userGroupAuthId" keyColumn="user_group_auth_id">
+        /* insertRoleLink: 역할 연결 */
+        INSERT INTO tb_user_group_auth (user_group_id, author_grp_id, data_scope_code, valid_from, valid_to, created_by, updated_by)
+        VALUES (#{a.groupId}, #{a.authorGrpId}, #{a.dataScopeCode}, #{a.validFrom}, #{a.validTo}, #{a.actor}, #{a.actor})
+    </insert>
+
+    <update id="updateRoleScope">
+        /* updateRoleScope: 데이터 범위 변경 */
+        UPDATE tb_user_group_auth SET data_scope_code = #{scope}, updated_by = #{actor} WHERE user_group_auth_id = #{linkId}
+    </update>
+
+    <update id="closeRoleLink">
+        /* closeRoleLink: 역할 연결 종료 */
+        UPDATE tb_user_group_auth SET valid_to = #{closeDate}, updated_by = #{actor} WHERE user_group_auth_id = #{linkId}
+    </update>
+
+    <delete id="deleteRoleLink">DELETE FROM tb_user_group_auth WHERE user_group_auth_id = #{linkId}</delete>
+
+    <!-- ================= 동기화·권한·이력 ================= -->
+
+    <select id="selectDeptPathStrings" resultType="string">
+        /* selectDeptPathStrings: 규칙 부서의 경로 */
+        SELECT dept_path FROM tb_dept WHERE dept_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="selectDeptIdsUnder" resultType="long">
+        /* selectDeptIdsUnder: 경로 아래(자기 포함) 사용 중 부서 */
+        SELECT dept_id FROM tb_dept WHERE use_yn = 'Y' AND (
+        <foreach collection="paths" item="p" separator=" OR ">dept_path LIKE CONCAT(#{p}, '%')</foreach>)
+    </select>
+
+    <select id="selectSyncTargets" resultType="long">
+        /* selectSyncTargets: 규칙에 맞는 재직 사용자 - 조건: 부서, 직책, 직급, 겸직 포함, 기준일 */
+        SELECT DISTINCT u.user_id
+          FROM tb_user u
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+         WHERE u.use_yn = 'Y' AND (e.employee_id IS NULL OR e.status_code = 'ACTIVE')
+           AND (COALESCE(e.dept_id, u.dept_id) IN
+                <foreach collection="deptIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        <if test="includeConcurrent">
+                OR EXISTS (SELECT 1 FROM tb_user_concurrent_post cp
+                            WHERE cp.user_id = u.user_id AND cp.use_yn = 'Y'
+                              AND cp.start_date &lt;= #{base} AND (cp.end_date IS NULL OR cp.end_date &gt;= #{base})
+                              AND cp.dept_id IN <foreach collection="deptIds" item="id" open="(" separator="," close=")">#{id}</foreach>)
+        </if>
+               )
+        <if test="dutyCodes != null and !dutyCodes.isEmpty()">
+           AND COALESCE(e.duty_code, u.duty_code) IN
+           <foreach collection="dutyCodes" item="c" open="(" separator="," close=")">#{c}</foreach>
+        </if>
+        <if test="positionCodes != null and !positionCodes.isEmpty()">
+           AND COALESCE(e.position_code, u.position_code) IN
+           <foreach collection="positionCodes" item="c" open="(" separator="," close=")">#{c}</foreach>
+        </if>
+    </select>
+
+    <select id="selectUserBriefs" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserBriefs: 미리보기용 사용자 요약 */
+        SELECT u.user_id, u.login_id, COALESCE(e.employee_nm, u.user_nm) AS user_nm, d.dept_nm
+          FROM tb_user u
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+          LEFT JOIN tb_dept d ON d.dept_id = COALESCE(e.dept_id, u.dept_id)
+         WHERE u.user_id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY u.user_id
+    </select>
+
+    <select id="selectOrgGroupIds" resultType="long">
+        /* selectOrgGroupIds: 동기화 대상(사용 중 인사연동 그룹) */
+        SELECT user_group_id FROM tb_user_group WHERE group_type_code = 'ORG' AND use_yn = 'Y' ORDER BY user_group_id
+    </select>
+
+    <select id="selectEffectiveRows" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectEffectiveRows: 그룹 연결 역할별 메뉴 권한 */
+        SELECT m.menu_id, m.menu_nm, ag.author_grp_code, COALESCE(a.data_scope_code, ag.data_scope_code) AS scope_code,
+               am.inquire_yn, am.create_yn, am.update_yn, am.delete_yn, am.export_yn
+          FROM tb_user_group_auth a
+          JOIN tb_author_grp ag ON ag.author_grp_id = a.author_grp_id AND ag.use_yn = 'Y'
+          JOIN tb_author_menu am ON am.author_grp_id = ag.author_grp_id
+          JOIN tb_menu m ON m.menu_id = am.menu_id AND m.use_yn = 'Y'
+         WHERE a.user_group_id = #{groupId}
+           AND (a.valid_from IS NULL OR a.valid_from &lt;= #{base}) AND (a.valid_to IS NULL OR a.valid_to &gt;= #{base})
+        <if test="sysId != null">AND m.sys_id = #{sysId}</if>
+        <if test="keyword != null">AND m.menu_nm LIKE CONCAT('%', #{keyword}, '%')</if>
+         ORDER BY m.sys_id, m.menu_id, ag.author_grp_code
+    </select>
+
+    <sql id="historyWhere">
+         WHERE target_code = 'USER_GROUP' AND ref_id = #{groupId}
+        <if test="c.from != null">AND created_at &gt;= #{c.from}</if>
+        <if test="c.toNext != null">AND created_at &lt; #{c.toNext}</if>
+        <if test="c.actionCode != null and c.actionCode != ''">AND action_code = #{c.actionCode}</if>
+    </sql>
+
+    <select id="selectHistories" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectHistories: 그룹 변경 이력 */
+        SELECT change_his_id, action_code, target_key, before_val, after_val, created_by, created_at
+          FROM tb_master_change_his <include refid="historyWhere"/>
+         ORDER BY created_at DESC, change_his_id DESC
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countHistories" resultType="long">
+        /* countHistories: 그룹 변경 이력 건수 */
+        SELECT COUNT(*) FROM tb_master_change_his <include refid="historyWhere"/>
+    </select>
+</mapper>

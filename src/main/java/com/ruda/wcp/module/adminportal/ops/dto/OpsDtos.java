@@ -25,11 +25,6 @@ public final class OpsDtos {
     private OpsDtos() {
     }
 
-    /** LIKE 패턴 만들기: 소문자 + %·_·백슬래시 이스케이프. 검색어가 없으면 null. */
-    static String likePattern(String keyword) {
-        return com.ruda.wcp.global.util.StringUtils.toLikePattern(keyword);
-    }
-
     // ------------------------------------------------------------------ Q&A
 
     /** 문의 검색 조건: 상태·검색어(제목·내용·문의자). */
@@ -52,7 +47,7 @@ public final class OpsDtos {
         }
 
         public String getKeywordPattern() {
-            return likePattern(keyword);
+            return com.ruda.wcp.global.util.StringUtils.toLikePattern(keyword);
         }
     }
 
@@ -110,7 +105,7 @@ public final class OpsDtos {
         }
 
         public String getKeywordPattern() {
-            return likePattern(keyword);
+            return com.ruda.wcp.global.util.StringUtils.toLikePattern(keyword);
         }
     }
 

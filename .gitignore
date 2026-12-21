@@ -34,3 +34,8 @@ src/main/resources/application-local.yml
 # OS
 Thumbs.db
 .DS_Store
+
+# 저장소 제외 대상 (사용자 지정 2026-12-13: js, deploy, test 는 git 에 올리지 않는다)
+*.js
+deploy/
+test/

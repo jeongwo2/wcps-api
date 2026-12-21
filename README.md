@@ -727,10 +727,10 @@ H2에서 401/403·역할 유효기간·시스템 범위·계정 상태·중복 �
   FK는 `tb_user.user_id`, 인덱스는 소유자·생성시각·ID 및 소유자·상태·생성시각·ID입니다.
   상태·유형·답변 필드의 일관성을 CHECK로 제한하고 감사 컬럼 4종을 기록합니다.
 - local 신규 기동본: 원본을 기존 `database\tools\generate_h2_schema.py`로 변환한
-  `database\h2\h2_crt_schema.sql`. 이번 변경은 문의 테이블 추가뿐이며 데이터 생성본은 변경하지 않았습니다.
+  `src\main\resources\db\local\h2_crt_schema.sql`. 이번 변경은 문의 테이블 추가뿐이며 데이터 생성본은 변경하지 않았습니다.
 - **기존 DB는 전체 초기화 스크립트를 실행하지 않습니다.** 백업·검증 후 대상 schema를 선택하고
   MariaDB는 `database\seed\P20261119_create_inquiry_mariadb.sql`,
-  H2(MODE=MariaDB)는 `database\h2\P20261119_create_inquiry_h2.sql`을 각각 한 번 적용합니다.
+  H2(MODE=MariaDB)는 `src\main\resources\db\local\h2\h2_change_schema.sql`의 `tb_inquiry` 구간(재실행 가능)을 적용합니다.
   테이블이 이미 있으면 중단하도록 작성했으며 기존 데이터·메뉴·권한을 삭제·수정하지 않습니다.
   MariaDB DDL은 자동 커밋되므로 운영 DB에는 별도 변경 절차로 적용합니다.
 - 문의 회귀 테스트(`wcps-api` 디렉터리):

@@ -48,6 +48,18 @@
          ORDER BY d.sort_ordr, d.dept_id                     /* 형제 부서 표시 순서 (트리 조립 시 순서 유지) */
     </select>
 
+    <select id="selectManagerDepartmentIds" resultType="long">
+        SELECT DISTINCT m.dept_id
+          FROM tb_dept_manager m
+          JOIN tb_user u ON u.user_id = m.user_id
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+         WHERE m.manager_type_code = 'HEAD' AND m.use_yn = 'Y'
+           AND m.start_date &lt;= CURRENT_DATE
+           AND (m.end_date IS NULL OR m.end_date &gt;= CURRENT_DATE)
+           AND (COALESCE(e.employee_nm, u.user_nm) LIKE CONCAT('%', #{keyword}, '%')
+                OR e.employee_no LIKE CONCAT('%', #{keyword}, '%'))
+    </select>
+
     <!--
     .쿼리 Id : selectDepartment
     .목적    : 부서 상세 (상위 부서명·설명·소속 사용자 수·하위 부서 수·감사 정보)

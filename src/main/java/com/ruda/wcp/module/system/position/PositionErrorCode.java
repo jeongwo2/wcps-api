@@ -32,7 +32,7 @@ public enum PositionErrorCode implements ErrorCode {
     INVALID_SYSTEM(HttpStatus.BAD_REQUEST, "POS_006", "적용시스템을 확인해 주세요."),
     GROUP_NOT_FOUND(HttpStatus.CONFLICT, "POS_007", "인사 기준 공통코드 그룹을 먼저 등록해 주세요."),
     NAME_DUPLICATED(HttpStatus.CONFLICT, "POS_008", "같은 구분에 이미 등록된 명칭입니다."),
-    POSITION_IN_USE(HttpStatus.CONFLICT, "POS_009", "사용자가 참조하는 기준은 삭제하거나 코드를 변경할 수 없습니다.");
+    POSITION_IN_USE(HttpStatus.CONFLICT, "POS_009", "사용자가 참조하는 기준은 삭제, 코드 변경 또는 사용중지할 수 없습니다.");
 
     private final HttpStatus status;
     private final String code;

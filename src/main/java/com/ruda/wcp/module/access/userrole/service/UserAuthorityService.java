@@ -155,6 +155,25 @@ public class UserAuthorityService {
 
         List<Long> addUserIds = request.getAddUserIds();
         List<Long> removeUserIds = request.getRemoveUserIds();
+        validateRoleUserRequest(role, sysId, addUserIds, removeUserIds);
+
+        List<UserAuthorityHistory> histories = new ArrayList<>();
+        for (Long userId : addUserIds) {
+            histories.add(grantRoleToUser(userId, sysId, authorGrpId, request.getRequestReason(), loginId));
+        }
+        for (Long userId : removeUserIds) {
+            histories.add(revokeRoleFromUser(userId, sysId, authorGrpId, request.getRequestReason(), loginId));
+        }
+
+        userAuthorityMapper.insertHistories(histories);
+        log.info("[사용자권한] 권한그룹 사용자 변경: authorGrpId={}, 추가={}건, 제거={}건", authorGrpId, addUserIds.size(),
+                removeUserIds.size());
+        return new RoleUserAssignmentResultResponse(authorGrpId, addUserIds.size(), removeUserIds.size());
+    }
+
+    /** 권한그룹 사용자 일괄 변경 요청 검증: 중복·충돌 → 권한그룹 사용 여부 → 시스템 사용 여부 (추가 대상이 있을 때만). */
+    private void validateRoleUserRequest(CamelHashMap role, Long sysId, List<Long> addUserIds,
+            List<Long> removeUserIds) {
         if (ListUtils.hasDuplicates(addUserIds) || ListUtils.hasDuplicates(removeUserIds)
                 || addUserIds.stream().anyMatch(removeUserIds::contains)) {
             throw new BusinessException(UserAuthorityErrorCode.INVALID_CHANGE_REQUEST);
@@ -165,50 +184,56 @@ public class UserAuthorityService {
         if (!addUserIds.isEmpty() && userAuthorityMapper.countActiveSystem(sysId) == 0) {
             throw new BusinessException(UserAuthorityErrorCode.SYSTEM_NOT_AVAILABLE);
         }
+    }
 
-        List<UserAuthorityHistory> histories = new ArrayList<>();
-        for (Long userId : addUserIds) {
-            findUser(userId);
-            if (userAuthorityMapper.countActiveUser(userId) == 0) {
-                throw new BusinessException(CommonErrorCode.NOT_FOUND);
-            }
-            if (userAuthorityMapper.countActiveRoleGroupInSystem(sysId, authorGrpId) == 0) {
-                throw new BusinessException(UserAuthorityErrorCode.ROLE_GROUP_NOT_AVAILABLE);
-            }
-            if (userAuthorityMapper.countDuplicateAuthority(userId, sysId, authorGrpId) > 0) {
-                throw new BusinessException(UserAuthorityErrorCode.AUTHORITY_ALREADY_GRANTED);
-            }
-
-            UserAuthority mapping = new UserAuthority();
-            mapping.setUserId(userId);
-            mapping.setSysId(sysId);
-            mapping.setAuthorGrpId(authorGrpId);
-            mapping.markCreatedBy(loginId);
-            userAuthorityMapper.insertUserAuthority(mapping);
-            histories.add(UserAuthorityHistory.of(AuthorityAction.GRANT, userId, sysId, authorGrpId,
-                    mapping.getUserAuthorId(), null, null, null, null, request.getRequestReason(), loginId));
+    /** 권한그룹 일괄 등록의 사용자 1명 처리: 사용자·권한그룹 유효성, 중복 검사 후 부여(기간 없음). */
+    private UserAuthorityHistory grantRoleToUser(Long userId, Long sysId, Long authorGrpId, String reason,
+            String loginId) {
+        findUser(userId);
+        if (userAuthorityMapper.countActiveUser(userId) == 0) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND);
         }
-
-        for (Long userId : removeUserIds) {
-            findUser(userId);
-            CamelHashMap mapping = userAuthorityMapper.selectUserAuthorities(userId, sysId).stream()
-                    .filter(item -> authorGrpId.equals(item.getLong("authorGrpId")))
-                    .findFirst()
-                    .orElseThrow(() -> new BusinessException(UserAuthorityErrorCode.INVALID_CHANGE_REQUEST));
-            Long userAuthorId = mapping.getLong("userAuthorId");
-            LocalDateTime version = mapping.getLocalDateTime("updatedAt");
-            if (userAuthorityMapper.deleteUserAuthority(userAuthorId, version) == 0) {
-                throw new BusinessException(CommonErrorCode.CONFLICT);
-            }
-            histories.add(UserAuthorityHistory.of(AuthorityAction.REVOKE, userId, sysId, authorGrpId,
-                    userAuthorId, null, null, mapping.getLocalDate("validFrom"), mapping.getLocalDate("validTo"),
-                    request.getRequestReason(), loginId));
+        if (userAuthorityMapper.countActiveRoleGroupInSystem(sysId, authorGrpId) == 0) {
+            throw new BusinessException(UserAuthorityErrorCode.ROLE_GROUP_NOT_AVAILABLE);
         }
+        if (userAuthorityMapper.countDuplicateAuthority(userId, sysId, authorGrpId) > 0) {
+            throw new BusinessException(UserAuthorityErrorCode.AUTHORITY_ALREADY_GRANTED);
+        }
+        UserAuthority mapping = insertMapping(userId, sysId, authorGrpId, null, null, loginId);
+        return UserAuthorityHistory.of(AuthorityAction.GRANT, userId, sysId, authorGrpId,
+                mapping.getUserAuthorId(), null, null, null, null, reason, loginId);
+    }
 
-        userAuthorityMapper.insertHistories(histories);
-        log.info("[사용자권한] 권한그룹 사용자 변경: authorGrpId={}, 추가={}건, 제거={}건", authorGrpId, addUserIds.size(),
-                removeUserIds.size());
-        return new RoleUserAssignmentResultResponse(authorGrpId, addUserIds.size(), removeUserIds.size());
+    /** 권한그룹 일괄 회수의 사용자 1명 처리: 부여 매핑 조회 후 낙관적 잠금으로 삭제(0건이면 409). */
+    private UserAuthorityHistory revokeRoleFromUser(Long userId, Long sysId, Long authorGrpId, String reason,
+            String loginId) {
+        findUser(userId);
+        CamelHashMap mapping = userAuthorityMapper.selectUserAuthorities(userId, sysId).stream()
+                .filter(item -> authorGrpId.equals(item.getLong("authorGrpId")))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(UserAuthorityErrorCode.INVALID_CHANGE_REQUEST));
+        Long userAuthorId = mapping.getLong("userAuthorId");
+        LocalDateTime version = mapping.getLocalDateTime("updatedAt");
+        if (userAuthorityMapper.deleteUserAuthority(userAuthorId, version) == 0) {
+            throw new BusinessException(CommonErrorCode.CONFLICT);
+        }
+        return UserAuthorityHistory.of(AuthorityAction.REVOKE, userId, sysId, authorGrpId,
+                userAuthorId, null, null, mapping.getLocalDate("validFrom"), mapping.getLocalDate("validTo"),
+                reason, loginId);
+    }
+
+    /** 사용자 권한 매핑 INSERT 공통 (감사 컬럼 세팅 포함). 생성된 PK 는 반환 모델에 채워진다. */
+    private UserAuthority insertMapping(Long userId, Long sysId, Long authorGrpId, LocalDate validFrom,
+            LocalDate validTo, String loginId) {
+        UserAuthority mapping = new UserAuthority();
+        mapping.setUserId(userId);
+        mapping.setSysId(sysId);
+        mapping.setAuthorGrpId(authorGrpId);
+        mapping.setValidFrom(validFrom);
+        mapping.setValidTo(validTo);
+        mapping.markCreatedBy(loginId);
+        userAuthorityMapper.insertUserAuthority(mapping);
+        return mapping;
     }
 
     /** GRANT: 새 권한그룹 부여. 시스템·권한그룹 유효성 → 기간 → 중복 검사 후 등록. */
@@ -226,14 +251,8 @@ public class UserAuthorityService {
         if (userAuthorityMapper.countDuplicateAuthority(userId, change.getSysId(), change.getAuthorGrpId()) > 0) {
             throw new BusinessException(UserAuthorityErrorCode.AUTHORITY_ALREADY_GRANTED);
         }
-        UserAuthority mapping = new UserAuthority();
-        mapping.setUserId(userId);
-        mapping.setSysId(change.getSysId());
-        mapping.setAuthorGrpId(change.getAuthorGrpId());
-        mapping.setValidFrom(change.getValidFrom());
-        mapping.setValidTo(change.getValidTo());
-        mapping.markCreatedBy(loginId);
-        userAuthorityMapper.insertUserAuthority(mapping);
+        UserAuthority mapping = insertMapping(userId, change.getSysId(), change.getAuthorGrpId(),
+                change.getValidFrom(), change.getValidTo(), loginId);
         return UserAuthorityHistory.of(AuthorityAction.GRANT, userId, change.getSysId(), change.getAuthorGrpId(),
                 mapping.getUserAuthorId(), change.getValidFrom(), change.getValidTo(), null, null, reason, loginId);
     }
@@ -272,16 +291,7 @@ public class UserAuthorityService {
     public UserAuthorityCopyResultResponse copyAuthorities(UserAuthorityCopyRequest request) {
         String loginId = administratorChecker.requireAdministrator();
         CamelHashMap sourceUser = findUser(request.getSourceUserId()); // 원본 사용자 확인
-        Long sourceDeptId = sourceUser.getLong("deptId");
-        if (sourceDeptId == null) {
-            throw new BusinessException(UserAuthorityErrorCode.INVALID_CHANGE_REQUEST);
-        }
-        for (Long targetUserId : request.getTargetUserIds()) {
-            Long targetDeptId = findUser(targetUserId).getLong("deptId");
-            if (!sourceDeptId.equals(targetDeptId)) {
-                throw new BusinessException(UserAuthorityErrorCode.INVALID_CHANGE_REQUEST);
-            }
-        }
+        requireSameDepartment(sourceUser.getLong("deptId"), request.getTargetUserIds());
 
         // 원본이 실제 소유한 권한만 복사 대상으로 삼는다 (임의 매핑 ID 복사 차단)
         List<CamelHashMap> sources = userAuthorityMapper.selectAuthoritiesByIds(
@@ -311,14 +321,8 @@ public class UserAuthorityService {
                     duplicate++;
                     continue;
                 }
-                UserAuthority mapping = new UserAuthority();
-                mapping.setUserId(targetUserId);
-                mapping.setSysId(sysId);
-                mapping.setAuthorGrpId(authorGrpId);
-                mapping.setValidFrom(source.getLocalDate("validFrom"));
-                mapping.setValidTo(source.getLocalDate("validTo"));
-                mapping.markCreatedBy(loginId);
-                userAuthorityMapper.insertUserAuthority(mapping);
+                UserAuthority mapping = insertMapping(targetUserId, sysId, authorGrpId,
+                        source.getLocalDate("validFrom"), source.getLocalDate("validTo"), loginId);
                 histories.add(UserAuthorityHistory.of(AuthorityAction.GRANT, targetUserId, sysId, authorGrpId,
                         mapping.getUserAuthorId(), mapping.getValidFrom(), mapping.getValidTo(), null, null,
                         reason, loginId));
@@ -331,6 +335,18 @@ public class UserAuthorityService {
         log.info("[사용자권한] 복사 완료: 원본 userId={}, 성공={}, 중복={}, 실패={}", request.getSourceUserId(), success, duplicate,
                 failed);
         return new UserAuthorityCopyResultResponse(success, duplicate, failed);
+    }
+
+    /** 부서원 복사 전제: 원본 부서가 있고 모든 대상 사용자가 같은 부서여야 한다(아니면 INVALID_CHANGE_REQUEST). */
+    private void requireSameDepartment(Long sourceDeptId, List<Long> targetUserIds) {
+        if (sourceDeptId == null) {
+            throw new BusinessException(UserAuthorityErrorCode.INVALID_CHANGE_REQUEST);
+        }
+        for (Long targetUserId : targetUserIds) {
+            if (!sourceDeptId.equals(findUser(targetUserId).getLong("deptId"))) {
+                throw new BusinessException(UserAuthorityErrorCode.INVALID_CHANGE_REQUEST);
+            }
+        }
     }
 
     /**

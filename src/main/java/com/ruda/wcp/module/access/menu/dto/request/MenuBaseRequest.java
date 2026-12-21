@@ -21,7 +21,7 @@ import lombok.Setter;
 /* ============================================================================
  * 파일명: com.ruda.wcp.module.access.menu.dto.request.MenuBaseRequest
  * 프로그램 목적: 메뉴 등록 요청(그대로 사용)이자 수정 요청(MenuUpdateRequest)의 공통 항목·검증.
- *  - 업무 설명: 메뉴 유형별 URL 규칙 - group(분류): URL 없음, main/popup(화면): / 로 시작, link(외부): http(s)://
+ *  - 업무 설명: 메뉴 유형별 URL 규칙 - group(분류): URL 없음, main/popup(화면): / 로 시작, link(외부): https://
  * -----------------------------------------------------------------------
  * 주요 기능 : 1) 필드·검증(@UpperSnakeCode·@YesNo 재사용)  2) 유형별 URL 검증  3) DB 모델 변환(toModel)
  * -----------------------------------------------------------------------
@@ -40,8 +40,8 @@ public class MenuBaseRequest {
     public static final String TYPE_LINK = "link";
     /** 화면 경로: / 로 시작, 영문·숫자·경로 기호만 (스크립트·공백·따옴표 차단) */
     private static final String PAGE_URL_REGEXP = "^/[A-Za-z0-9._~/-]*$";
-    /** 외부 링크: http(s):// + 공백·꺾쇠·따옴표 없는 문자 (javascript: 등 스킴 차단) */
-    private static final String LINK_URL_REGEXP = "^https?://[^\\s<>\"']+$";
+    /** 외부 링크는 HTTPS만 허용한다. 내부망 목적지 검증은 별도 정책이 확정될 때까지 보류한다. */
+    private static final String LINK_URL_REGEXP = "^https://[^\\s<>\"']+$";
 
     /** 상위 메뉴 PK (최상위는 null) */
     @Positive
@@ -83,7 +83,7 @@ public class MenuBaseRequest {
 
     /** 메뉴 유형별 URL 규칙. 유형 값 자체의 오류는 @Pattern 이 따로 알려 준다. */
     @JsonIgnore // JSON 입출력 대상이 아님 (검증 전용)
-    @AssertTrue(message = "메뉴 유형에 맞는 URL 을 입력해 주세요. (분류: 없음, 기본·팝업 화면: /경로, 외부링크: http(s)://)")
+    @AssertTrue(message = "메뉴 유형에 맞는 URL 을 입력해 주세요. (분류: 없음, 기본·팝업 화면: /경로, 외부링크: https://)")
     public boolean isMenuUrlValidForType() {
         if (TYPE_GROUP.equals(menuTypeCode)) {
             return StringUtils.isBlank(menuUrl);

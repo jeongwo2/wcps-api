@@ -18,4 +18,8 @@ public class UserAuthority extends BaseAuditModel {
     private Long authorGrpId;
     private LocalDate validFrom;
     private LocalDate validTo;
+    /** 부여 사유(개인 예외 권한, 선택) */
+    private String grantReason;
+    /** 열람범위 재지정(NULL 이면 권한그룹 기본값) */
+    private String dataScopeCode;
 }

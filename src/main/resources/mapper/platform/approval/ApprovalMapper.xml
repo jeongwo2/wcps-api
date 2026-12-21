@@ -18,6 +18,8 @@
       , (SELECT f.form_code FROM tb_aprv_form f WHERE f.aprv_form_id = d.form_id) AS form_code   /* 결재 양식 코드 */
       , d.form_data_json                                             /* 양식 입력값 JSON */
       , d.doc_no                                                     /* 공식 문서번호 */
+      , d.draft_dept_id
+      , d.file_grp_id
       , d.curr_step_no                                               /* 현재 결재 순번 */
       , d.tot_step_cnt                                               /* 전체 결재 단계 수 */
       , d.created_at                                                 /* 등록 일시 */
@@ -70,6 +72,7 @@
           , updated_by                                               /* 수정자 */
           , draft_dt                                                 /* 상신 일시 */
           , draft_dept_id                                            /* 기안 부서 ID(직원 소속 우선) */
+          , file_grp_id
           , form_id                                                  /* 결재 양식 ID */
           , form_data_json                                           /* 양식 입력값 JSON */
           , curr_step_no                                             /* 현재 결재 순번 */
@@ -87,7 +90,8 @@
           , #{createdBy}                                             /* 등록자 */
           , #{updatedBy}                                             /* 수정자 */
           , CASE WHEN #{statusCode} = 'PROGRESS' THEN CURRENT_TIMESTAMP(3) ELSE NULL END   /* 상신 일시(임시저장은 비움) */
-          , (SELECT COALESCE(e.dept_id, u.dept_id) FROM tb_user u LEFT JOIN tb_employee e ON e.employee_id = u.employee_id WHERE u.user_id = #{drafterId})
+          , COALESCE(#{draftDeptId,jdbcType=BIGINT}, (SELECT COALESCE(e.dept_id, u.dept_id) FROM tb_user u LEFT JOIN tb_employee e ON e.employee_id = u.employee_id WHERE u.user_id = #{drafterId}))
+          , #{fileGrpId,jdbcType=BIGINT}
           , (SELECT f.aprv_form_id FROM tb_aprv_form f WHERE f.form_code = #{formCode,jdbcType=VARCHAR} AND f.use_yn = 'Y')
           , #{formDataJson,jdbcType=VARCHAR}                         /* 양식 입력값 JSON */
           , COALESCE(#{currStepNo,jdbcType=INTEGER}, 0)              /* 현재 결재 순번 */
@@ -123,7 +127,8 @@
     <select id="selectDocument" resultType="com.ruda.wcp.module.platform.approval.model.ApprovalDocument">
         SELECT <include refid="documentColumns"/>
           FROM tb_aprv_doc d                                         /* [결재 문서] */
-          JOIN tb_user u ON u.user_id = d.drafter_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id                 /* [사용자] 기안자 */
+          JOIN tb_user u ON u.user_id = d.drafter_id
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id                 /* [사용자] 기안자 */
          WHERE d.aprv_doc_id = #{aprvDocId}                          /* PK 조건 */
     </select>
 
@@ -140,7 +145,8 @@
              , l.decision_comment                                    /* 결재 의견 */
              , l.decided_at                                          /* 결재 처리 일시 */
           FROM tb_aprv_line l                                        /* [결재선] */
-          JOIN tb_user u ON u.user_id = l.approver_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id                /* [사용자] 결재자 */
+          JOIN tb_user u ON u.user_id = l.approver_id
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id                /* [사용자] 결재자 */
          WHERE l.aprv_doc_id = #{aprvDocId}                          /* 결재 문서 */
          ORDER BY l.step_no                                          /* 결재 순서 */
     </select>
@@ -148,7 +154,8 @@
     <select id="selectWaitingDocuments" resultType="com.ruda.wcp.module.platform.approval.model.ApprovalDocument">
         SELECT <include refid="documentColumns"/>
           FROM tb_aprv_doc d                                         /* [결재 문서] */
-          JOIN tb_user u ON u.user_id = d.drafter_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id                 /* [사용자] 기안자 */
+          JOIN tb_user u ON u.user_id = d.drafter_id
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id                 /* [사용자] 기안자 */
           JOIN tb_aprv_line current_line ON current_line.aprv_doc_id = d.aprv_doc_id   /* [결재선] 내 결재선 */
                                       AND current_line.approver_id = #{approverId}     /* 결재자 본인 */
                                       AND current_line.decision_code IS NULL           /* 아직 처리 전 */
@@ -166,11 +173,54 @@
     <select id="selectMyDocuments" resultType="com.ruda.wcp.module.platform.approval.model.ApprovalDocument">
         SELECT <include refid="documentColumns"/>
           FROM tb_aprv_doc d                                         /* [결재 문서] */
-          JOIN tb_user u ON u.user_id = d.drafter_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id                 /* [사용자] 기안자 */
+          JOIN tb_user u ON u.user_id = d.drafter_id
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id                 /* [사용자] 기안자 */
          WHERE d.drafter_id = #{drafterId}                           /* 기안자 본인 */
         <if test="status != null and status != ''">AND d.status_code = #{status}</if>                          <!-- 문서 상태 -->
         <if test="keyword != null and keyword != ''">AND d.title LIKE CONCAT('%', #{keyword}, '%')</if>        <!-- 문서 제목 부분 일치 -->
          ORDER BY d.created_at DESC, d.aprv_doc_id DESC              /* 최신순 */
+    </select>
+
+    <sql id="portalBoxWhere">
+        <choose>
+            <when test="q.box == 'DRAFT'">d.drafter_id = #{q.userId} AND d.status_code = 'DRAFT'</when>
+            <when test="q.box == 'MY_ING'">d.drafter_id = #{q.userId} AND d.status_code = 'PROGRESS'</when>
+            <when test="q.box == 'MY_RETURNED'">d.drafter_id = #{q.userId} AND d.status_code IN ('REJECTED', 'CANCEL')</when>
+            <when test="q.box == 'MY_DONE'">
+                d.status_code = 'APPROVED' AND
+                <choose>
+                    <when test="q.scope == 'ACTED'">EXISTS (SELECT 1 FROM tb_aprv_line al WHERE al.aprv_doc_id=d.aprv_doc_id
+                        AND al.approver_id=#{q.userId} AND al.decision_code='APPROVE')</when>
+                    <otherwise>d.drafter_id = #{q.userId}</otherwise>
+                </choose>
+            </when>
+            <when test="q.box == 'CC'">d.status_code IN ('PROGRESS','APPROVED')
+                AND EXISTS (SELECT 1 FROM tb_aprv_line cc WHERE cc.aprv_doc_id=d.aprv_doc_id
+                    AND cc.approver_id=#{q.userId} AND cc.appr_type_code='CC')</when>
+            <otherwise>1 = 0</otherwise>
+        </choose>
+        <if test="q.from != null">AND DATE(COALESCE(d.draft_dt,d.created_at)) &gt;= #{q.from}</if>
+        <if test="q.to != null">AND DATE(COALESCE(d.draft_dt,d.created_at)) &lt;= #{q.to}</if>
+        <if test="q.keyword != null">AND d.title LIKE CONCAT('%', #{q.keyword}, '%')</if>
+        <if test="q.urgent != null">AND d.urgent_yn = #{q.urgent}</if>
+    </sql>
+
+    <select id="selectPortalBoxDocuments" resultType="com.ruda.wcp.module.platform.approval.model.ApprovalDocument">
+        SELECT <include refid="documentColumns"/>
+          FROM tb_aprv_doc d
+          JOIN tb_user u ON u.user_id=d.drafter_id
+          LEFT JOIN tb_employee ue ON ue.employee_id=u.employee_id
+         WHERE <include refid="portalBoxWhere"/>
+        <choose>
+            <when test="q.sort == 'oldest'">ORDER BY d.created_at ASC, d.aprv_doc_id ASC</when>
+            <when test="q.sort == 'title'">ORDER BY d.title ASC, d.aprv_doc_id DESC</when>
+            <otherwise>ORDER BY d.created_at DESC, d.aprv_doc_id DESC</otherwise>
+        </choose>
+         LIMIT #{q.limit} OFFSET #{q.offset}
+    </select>
+
+    <select id="countPortalBoxDocuments" resultType="long">
+        SELECT COUNT(*) FROM tb_aprv_doc d WHERE <include refid="portalBoxWhere"/>
     </select>
 
     <select id="selectCurrentLine" resultType="com.ruda.wcp.module.platform.approval.model.ApprovalLine">
@@ -217,7 +267,8 @@
              , version = version + 1                                 /* 낙관적 잠금 버전 증가 */
              , updated_at = CURRENT_TIMESTAMP(3)                     /* 수정 일시 */
              , updated_by = #{updatedBy}                             /* 수정자 */
-             , comp_dt = CASE WHEN #{status} IN ('APPROVED', 'REJECTED') THEN CURRENT_TIMESTAMP(3) ELSE comp_dt END   /* 최종 승인/반려 일시 */
+             , comp_dt = CASE WHEN #{status} IN ('APPROVED', 'REJECTED')
+                         THEN CURRENT_TIMESTAMP(3) ELSE comp_dt END   /* 최종 승인/반려 일시 */
              , curr_step_no = COALESCE((SELECT MIN(x.step_no) FROM tb_aprv_line x WHERE x.aprv_doc_id = tb_aprv_doc.aprv_doc_id
                                          AND x.appr_type_code &lt;&gt; 'CC' AND x.decision_code IS NULL AND x.appr_stat_code &lt;&gt; 'SKIP'), tot_step_cnt)   /* 현재 결재 순번 */
              , doc_no = CASE WHEN #{status} = 'APPROVED' THEN CONCAT('APPR-', REPLACE(CURRENT_DATE, '-', ''), '-', LPAD(aprv_doc_id, 4, '0')) ELSE doc_no END /* 승인 시 공식 문서번호 */
@@ -241,6 +292,84 @@
          WHERE form_code = #{formCode} AND use_yn = 'Y'
     </select>
 
+    <select id="selectFormById" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT aprv_form_id, form_code, form_nm, aprv_type_code, form_desc, form_tmpl,
+               biz_link_type, keep_years, delegate_role, sort_ordr
+        FROM tb_aprv_form WHERE aprv_form_id = #{formId} AND use_yn = 'Y'
+    </select>
+
+    <select id="selectPortalForms" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT f.aprv_form_id, f.form_code, f.form_nm, f.aprv_type_code, f.form_desc,
+               f.form_tmpl, f.biz_link_type, f.keep_years, f.delegate_role, f.sort_ordr,
+               CASE WHEN fav.form_id IS NULL THEN 'N' ELSE 'Y' END AS fav_yn
+        FROM tb_aprv_form f
+        LEFT JOIN tb_aprv_form_fav fav ON fav.form_id = f.aprv_form_id AND fav.user_id = #{userId}
+        WHERE f.use_yn = 'Y'
+        ORDER BY CASE WHEN fav.form_id IS NULL THEN 1 ELSE 0 END, f.sort_ordr, f.aprv_form_id
+    </select>
+
+    <select id="selectRecentFormIds" resultType="long">
+        SELECT d.form_id FROM tb_aprv_doc d
+        WHERE d.drafter_id = #{userId} AND d.form_id IS NOT NULL
+        GROUP BY d.form_id ORDER BY MAX(d.created_at) DESC LIMIT 3
+    </select>
+
+    <select id="countFormFavorites" resultType="int">
+        SELECT COUNT(*) FROM tb_aprv_form_fav WHERE user_id = #{userId}
+    </select>
+
+    <select id="lockFavoriteOwner" resultType="long">
+        SELECT user_id FROM tb_user WHERE user_id = #{userId} FOR UPDATE
+    </select>
+
+    <insert id="insertFormFavorite">
+        INSERT INTO tb_aprv_form_fav (user_id, form_id) VALUES (#{userId}, #{formId})
+    </insert>
+
+    <delete id="deleteFormFavorite">
+        DELETE FROM tb_aprv_form_fav WHERE user_id = #{userId} AND form_id = #{formId}
+    </delete>
+
+    <select id="countUserDepartment" resultType="int">
+        SELECT COUNT(*) FROM (
+            SELECT COALESCE(e.dept_id, u.dept_id) AS dept_id FROM tb_user u
+            LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+            WHERE u.user_id = #{userId}
+            UNION ALL
+            SELECT c.dept_id FROM tb_user_concurrent_post c
+            WHERE c.user_id = #{userId} AND c.use_yn = 'Y'
+              AND c.start_date &lt;= #{today} AND (c.end_date IS NULL OR c.end_date &gt;= #{today})
+        ) x WHERE x.dept_id = #{deptId}
+    </select>
+
+    <select id="countOwnedFileGroup" resultType="int">
+        SELECT COUNT(*) FROM tb_file_grp g
+        WHERE g.file_grp_id = #{fileGrpId} AND g.created_by = #{loginId}
+          AND g.ref_type = 'APPR_DOC'
+          AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </select>
+
+    <select id="countGroupFiles" resultType="int">
+        SELECT COUNT(DISTINCT f.file_id) FROM tb_file f
+        WHERE f.file_grp_id = #{fileGrpId} AND f.del_yn = 'N'
+          AND f.file_status_code = 'ACTIVE'
+        <if test="requireClean">AND f.scan_status_code = 'CLEAN'</if>
+          AND f.file_id IN
+        <foreach collection="fileIds" item="fileId" open="(" separator="," close=")">#{fileId}</foreach>
+    </select>
+
+    <select id="countUnsafeGroupFiles" resultType="int">
+        SELECT COUNT(*) FROM tb_file f
+        WHERE f.file_grp_id = #{fileGrpId} AND f.del_yn = 'N'
+          AND (f.file_status_code &lt;&gt; 'ACTIVE' OR f.scan_status_code &lt;&gt; 'CLEAN')
+    </select>
+
+    <delete id="deleteDraftDocument">
+        DELETE FROM tb_aprv_doc
+        WHERE aprv_doc_id = #{aprvDocId} AND drafter_id = #{drafterId}
+          AND version = #{version} AND status_code = 'DRAFT'
+    </delete>
+
     <select id="selectDutyCode" resultType="string">
         /* selectDutyCode: 결재자 직책 코드 - 조건: userId */
         SELECT COALESCE(e.duty_code, u.duty_code)
@@ -260,6 +389,8 @@
              , status_code = #{statusCode}
              , form_id = (SELECT f.aprv_form_id FROM tb_aprv_form f WHERE f.form_code = #{formCode,jdbcType=VARCHAR} AND f.use_yn = 'Y')
              , form_data_json = #{formDataJson,jdbcType=VARCHAR}
+             , draft_dept_id = COALESCE(#{draftDeptId,jdbcType=BIGINT}, draft_dept_id)
+             , file_grp_id = #{fileGrpId,jdbcType=BIGINT}
              , curr_step_no = COALESCE(#{currStepNo,jdbcType=INTEGER}, 0)
              , tot_step_cnt = COALESCE(#{totStepCnt,jdbcType=INTEGER}, 0)
              , draft_dt = CASE WHEN #{statusCode} = 'PROGRESS' THEN CURRENT_TIMESTAMP(3) ELSE draft_dt END
@@ -317,6 +448,23 @@
            AND (he.employee_id IS NULL OR (he.use_yn='Y' AND he.status_code='ACTIVE'))
            AND (COALESCE(he.dept_id,h.dept_id)=d.dept_id OR EXISTS(SELECT 1 FROM tb_user_concurrent_post c WHERE c.user_id=h.user_id
              AND c.dept_id=d.dept_id AND c.use_yn='Y' AND c.start_date &lt;= #{today} AND (c.end_date IS NULL OR c.end_date &gt;= #{today})))
+         ORDER BY m.user_id
+    </select>
+    <select id="selectDepartmentHeadsForDraft" resultType="long">
+        SELECT DISTINCT m.user_id FROM tb_dept d
+          JOIN tb_dept_manager m ON m.dept_id=d.dept_id AND m.manager_type_code='HEAD'
+          JOIN tb_user h ON h.user_id=m.user_id
+          LEFT JOIN tb_employee he ON he.employee_id=h.employee_id
+         WHERE d.dept_id=#{deptId} AND d.use_yn='Y' AND d.approval_auto_yn='Y'
+           AND d.valid_from &lt;= #{today} AND d.valid_to &gt;= #{today}
+           AND m.use_yn='Y' AND m.start_date &lt;= #{today}
+           AND (m.end_date IS NULL OR m.end_date &gt;= #{today})
+           AND h.user_id != #{userId} AND h.use_yn='Y' AND h.status_code='ACTIVE' AND h.lock_yn='N'
+           AND (he.employee_id IS NULL OR (he.use_yn='Y' AND he.status_code='ACTIVE'))
+           AND (COALESCE(he.dept_id,h.dept_id)=d.dept_id OR EXISTS(
+               SELECT 1 FROM tb_user_concurrent_post c WHERE c.user_id=h.user_id
+                 AND c.dept_id=d.dept_id AND c.use_yn='Y'
+                 AND c.start_date &lt;= #{today} AND (c.end_date IS NULL OR c.end_date &gt;= #{today})))
          ORDER BY m.user_id
     </select>
 </mapper>

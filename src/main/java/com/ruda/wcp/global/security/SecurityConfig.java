@@ -1,5 +1,6 @@
 package com.ruda.wcp.global.security;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -7,12 +8,14 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
@@ -29,11 +32,13 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
  * -----------------------------------------------------------------------
  * 2026.11.11  WCPS    최초작성
  * 2026.11.12  WCPS    BCrypt 세션 인증 경로 및 업무 API 차단 적용
+ * 2026.12.20  WCPS    서버 세션 → JWT(HttpOnly 쿠키) STATELESS 인증으로 전환, /api/auth/refresh 공개
  * ============================================================================
  * [주의] 공개 경로 추가·CSRF 해제 등 이 파일의 변경은 보안 검토·승인 후에만 한다.
  */
 @Configuration // 설정 클래스: 안의 @Bean 메서드 결과를 Spring Bean 으로 등록
 @EnableWebSecurity // Spring Security 웹 보안 활성화
+@EnableConfigurationProperties(JwtProperties.class) // wcps.jwt.* 설정 바인딩
 public class SecurityConfig {
 
     /** 인증 없이 호출 가능한 경로 (서버 상태 확인용). 추가 시 승인 필요 */
@@ -50,15 +55,21 @@ public class SecurityConfig {
      * @throws Exception 설정 오류
      */
     @Bean // 반환 객체를 Spring Bean 으로 등록
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, com.ruda.wcp.shared.auth.AdminAccessMapper accountMapper) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, com.ruda.wcp.shared.auth.AdminAccessMapper accountMapper,
+            JwtCookieService jwtCookieService) throws Exception {
         http
+                // [0] 서버 세션을 만들지 않는다(STATELESS). 인증은 Access 쿠키의 JWT 하나만 사용하며 다중 AP 로 확장할 수 있다.
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .addFilterBefore(new JwtAuthenticationFilter(jwtCookieService), UsernamePasswordAuthenticationFilter.class)
                 // [1] 인증 API 외 업무 API는 세션 인증 후 각 Service의 권한 검사를 다시 거친다.
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/account-requests").permitAll()
-                        .requestMatchers("/api/auth/logout").authenticated()
+                        // 재발급·로그아웃은 Access 가 만료돼도 호출돼야 한다(Refresh 쿠키 검증·쿠키 삭제만 수행, CSRF 는 그대로 적용)
+                        .requestMatchers(HttpMethod.POST, "/api/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
                         .requestMatchers("/api/**").access((supplier, context) -> {
                             var authentication = supplier.get();
                             if (authentication == null || !authentication.isAuthenticated()
@@ -107,7 +118,7 @@ public class SecurityConfig {
      * 하는 일  : 빈 사용자 저장소 등록 → Spring Boot 가 기본 사용자(user/랜덤 비밀번호)를 만들어 로그에 출력하는 것을 막는다
      * @return 사용자가 없는 저장소
      */
-    // 세션 인증은 AuthService의 DB 검증으로 처리한다.
+    // 자격 증명은 AuthService의 DB 검증으로 처리하고, 토큰은 JwtCookieService 가 쿠키로 전달한다.
     @Bean
     public UserDetailsService userDetailsService() {
         return new InMemoryUserDetailsManager();

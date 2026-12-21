@@ -129,6 +129,12 @@
          WHERE author_grp_id /* 권한그룹 ID(PK) */ = #{authorGrpId}
     </select>
 
+    <select id="countRoleGroupLinks" resultType="int">
+        SELECT COUNT(*)
+          FROM tb_user_group_auth /* [사용자그룹 권한 매핑] */
+         WHERE author_grp_id = #{authorGrpId}
+    </select>
+
     <!--
     .쿼리 Id : selectActiveRoleOptions
     .목적    : 사용자에게 지정할 수 있는 사용 중인 권한그룹 목록 (선택 목록)

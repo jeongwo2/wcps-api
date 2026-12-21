@@ -25,7 +25,7 @@
 
         <!-- Spring Boot BOM 에 없는 라이브러리 버전 (Boot 3.5 호환 라인) -->
         <mybatis-spring-boot.version>3.0.5</mybatis-spring-boot.version>
-        <jjwt.version>0.11.5</jjwt.version>
+        <jjwt.version>0.12.6</jjwt.version>
         <springdoc.version>2.8.17</springdoc.version>
         <jasypt-spring-boot.version>3.0.5</jasypt-spring-boot.version>
         <poi.version>5.5.1</poi.version>
@@ -243,17 +243,14 @@
 
     <build>
         <resources>
+            <!-- [변경 2026.12.14] 클래스패스에는 local H2 기동에 쓰는 h2_crt_*.sql 만 싣는다.
+                 db/dev(MariaDB 수동 실행용)와 h2_change_*.sql(기존 DB 반영용)은 기동에 쓰이지 않으므로 빌드 산출물에서 제외한다. -->
             <resource>
                 <directory>src/main/resources</directory>
-            </resource>
-            <!-- local H2 기동 스크립트: 최종 스키마·최종 데이터(database/h2/h2_crt_*.sql, build_db_scripts.py 생성본)를 db/local 로 복사한다. -->
-            <resource>
-                <directory>../database/h2</directory>
-                <targetPath>db/local</targetPath>
-                <includes>
-                    <include>h2_crt_schema.sql</include>
-                    <include>h2_crt_data.sql</include>
-                </includes>
+                <excludes>
+                    <exclude>db/dev/**</exclude>
+                    <exclude>db/local/h2_change_*.sql</exclude>
+                </excludes>
             </resource>
             <!-- 기본 예제 데이터(테스트가 건수·정렬을 고정해서 쓴다). crt_data 생성의 입력이기도 하다. -->
             <resource>

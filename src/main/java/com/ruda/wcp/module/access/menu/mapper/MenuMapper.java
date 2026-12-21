@@ -27,6 +27,9 @@ public interface MenuMapper {
      */
     List<Long> selectAllMenuIds();
 
+    /** 화면의 예정 ID 안내용 조회. 실제 채번은 등록 트랜잭션에서 다시 수행한다. */
+    List<Long> selectAllMenuIdsSnapshot();
+
     /**
      * 메소드명 : cloneMenuId
      * 하는 일  : clone Menu Id 실행 쿼리. 같은 id 의 XML SQL(#{} 바인딩)과 연결된다.
@@ -45,6 +48,7 @@ public interface MenuMapper {
     int moveMenuParents(@Param("oldId") Long oldId, @Param("newId") Long newId);
     int moveAuthorReferences(@Param("oldId") Long oldId, @Param("newId") Long newId);
     int moveProgramReferences(@Param("oldId") Long oldId, @Param("newId") Long newId);
+    int moveFavoriteReferences(@Param("oldId") Long oldId, @Param("newId") Long newId);
     int moveAuditReferences(@Param("oldId") Long oldId, @Param("newId") Long newId);
     int restoreMenuCode(@Param("newId") Long newId, @Param("code") String code);
 
@@ -68,6 +72,12 @@ public interface MenuMapper {
             @Param("updatedBy") String updatedBy);
 
     int countChildMenus(@Param("menuId") Long menuId);
+
+    int countMenuAuthor(@Param("menuId") Long menuId);
+
+    int countMenuFavorite(@Param("menuId") Long menuId);
+
+    int countMenuProgram(@Param("menuId") Long menuId);
 
     /** 권한그룹 메뉴 권한(tb_author_menu) + 메뉴·API 연결(tb_menu_prog) 건수. */
     int countMenuReferences(@Param("menuId") Long menuId);

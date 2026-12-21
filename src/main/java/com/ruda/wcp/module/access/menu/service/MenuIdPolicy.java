@@ -50,7 +50,7 @@ public final class MenuIdPolicy {
         if (level == 3) throw new IllegalArgumentException("메뉴는 3레벨까지만 등록할 수 있습니다.");
         long step = level == 0 ? 1_000_000L : level == 1 ? 1_000L : 1L;
         long first = parent == null ? 101_000_000L : parent + step;
-        long limit = parent == null ? 1_000_000_000L : parent + step * 1_000L;
+        long limit = parent == null ? 800_000_000L : parent + step * 1_000L;
         for (long candidate = first; candidate < limit; candidate += step) {
             long from = candidate;
             if (used.stream().noneMatch(id -> id >= from && id < from + step)) return candidate;

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+파일명: mapper/mywork/dashboard/DashboardMapper.xml
+프로그램 목적: 대시보드 실시간 집계. 주요 기능: 계정·접속·오류·배치 COUNT.
+코딩 순서: 한국 오늘 범위 바인딩 → 단일 행 집계. 변경이력: 2026.11.18 WCPS 최초작성.
+-->
+<mapper namespace="com.ruda.wcp.module.mywork.dashboard.mapper.DashboardMapper">
+    <!--
+    .쿼리 Id : selectAdminSummary
+    .목적 : 계정 현황 및 오늘 성공 로그인 고유 사용자 수
+    .사용처 : DashboardService.getAdminSummary
+    .기능 : 전체는 미사용 포함, 활성은 사용 중 ACTIVE 비잠금, 잠금은 사용 중 lock_yn=Y
+    .Request : fromInclusive, toExclusive (Asia/Seoul DATETIME)
+    .Response : CamelHashMap
+    -->
+    <select id="selectAdminSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectAdminSummary: 계정 및 접속 집계 - 조건: 한국 오늘 시작 이상, 다음 날 시작 미만 */
+        SELECT (SELECT COUNT(*) FROM tb_user) AS total_users /* 전체 계정: 미사용 포함 */
+             , (SELECT COUNT(*) FROM tb_user
+                 WHERE use_yn = 'Y' AND status_code = 'ACTIVE' AND lock_yn = 'N') AS active_users /* 로그인 가능한 계정 */
+             , (SELECT COUNT(*) FROM tb_user
+                 WHERE use_yn = 'Y' AND lock_yn = 'Y') AS locked_users /* 사용 중 잠금 계정 */
+             , (SELECT COUNT(DISTINCT user_id) FROM tb_sys_log
+                 WHERE log_cat_cd = 'ACCESS' AND log_type_code = 'LOGIN' AND result_code = 'SUCCESS'
+                   AND created_at &gt;= #{fromInclusive}
+                   AND created_at &lt; #{toExclusive}) AS today_unique_users /* 현재 상태와 무관한 실제 성공 접속자, NULL 제외 */
+    </select>
+
+    <!--
+    .쿼리 Id : selectDeveloperSummary
+    .목적 : 운영 오류와 WCP 배치 마지막 실패 상태 집계
+    .사용처 : DashboardService.getDeveloperSummary
+    .기능 : 기존 오류 조회와 동일하게 모든 시스템·미지정 로그 포함, 배치는 WCP 소속 (미사용 포함)
+    .Request : fromInclusive, toExclusive (Asia/Seoul DATETIME)
+    .Response : CamelHashMap
+    -->
+    <select id="selectDeveloperSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDeveloperSummary: 운영 집계 - 조건: ERROR, 오늘 범위, OPEN/IN_PROGRESS, WCP 마지막 FAIL */
+        SELECT (SELECT COUNT(*) FROM tb_sys_log
+                 WHERE log_cat_cd = 'ERR' AND log_type_code = 'ERROR'
+                   AND created_at &gt;= #{fromInclusive}
+                   AND created_at &lt; #{toExclusive}) AS today_errors /* 오늘 ERROR 전체 */
+             , (SELECT COUNT(*) FROM tb_sys_log
+                 WHERE log_cat_cd = 'ERR' AND log_type_code = 'ERROR'
+                   AND process_status_code IN ('OPEN', 'IN_PROGRESS')) AS open_errors /* 날짜 제한 없는 미조치 */
+             , (SELECT COUNT(*) FROM tb_batch_job
+                 WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+                   AND last_result_code = 'FAIL') AS failed_batches /* 실행 날짜·사용 여부와 무관한 WCP 마지막 실패 */
+    </select>
+</mapper>
+<!-- 코드 리뷰: SELECT만 사용. 핵심 개념: COUNT는 빈 집합도 0, 바인딩은 SQL과 값을 분리한다. -->

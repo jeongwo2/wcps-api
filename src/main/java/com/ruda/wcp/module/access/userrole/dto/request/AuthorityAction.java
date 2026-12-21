@@ -9,5 +9,7 @@ package com.ruda.wcp.module.access.userrole.dto.request;
 public enum AuthorityAction {
     GRANT,
     UPDATE_PERIOD,
-    REVOKE
+    REVOKE,
+    /** 종료일 경과 자동 기록(배치 전용, 요청 본문으로는 받지 않는다) */
+    EXPIRE
 }

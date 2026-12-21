@@ -28,7 +28,9 @@ public enum CommonCodeErrorCode implements ErrorCode {
     CODE_GROUP_DUPLICATED(HttpStatus.CONFLICT, "CMC_002", "이미 등록된 코드그룹 코드입니다."),
     CODE_GROUP_IN_USE(HttpStatus.CONFLICT, "CMC_003", "하위 코드가 있어 삭제할 수 없습니다."),
     CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "CMC_004", "상세 코드를 찾을 수 없습니다."),
-    CODE_DUPLICATED(HttpStatus.CONFLICT, "CMC_005", "같은 그룹에 이미 등록된 코드값입니다.");
+    CODE_DUPLICATED(HttpStatus.CONFLICT, "CMC_005", "같은 그룹에 이미 등록된 코드값입니다."),
+    CODE_DELETE_FORBIDDEN(HttpStatus.CONFLICT, "CODE-E409-NO-DELETE", "저장된 코드는 삭제할 수 없습니다. 미사용으로 전환하세요."),
+    CODE_VALUE_IMMUTABLE(HttpStatus.CONFLICT, "CODE-E409-IMMUTABLE", "등록된 상세코드 값은 변경할 수 없습니다.");
 
     private final HttpStatus status;
     private final String code;

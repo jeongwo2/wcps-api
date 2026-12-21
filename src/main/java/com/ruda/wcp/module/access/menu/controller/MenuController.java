@@ -19,10 +19,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ruda.wcp.global.response.CommonResponse;
 import com.ruda.wcp.global.response.SaveResponse;
+import com.ruda.wcp.global.response.AvailabilityResponse;
 import com.ruda.wcp.module.access.menu.dto.request.MenuBaseRequest;
 import com.ruda.wcp.module.access.menu.dto.request.MenuReorderRequest;
 import com.ruda.wcp.module.access.menu.dto.request.MenuUpdateRequest;
 import com.ruda.wcp.module.access.menu.dto.response.MenuDetailResponse;
+import com.ruda.wcp.module.access.menu.dto.response.MenuDeleteCheckResponse;
+import com.ruda.wcp.module.access.menu.dto.response.MenuNextIdResponse;
 import com.ruda.wcp.module.access.menu.dto.response.MenuTreeResponse;
 import com.ruda.wcp.module.access.menu.service.MenuService;
 
@@ -30,6 +33,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
@@ -48,10 +53,25 @@ import lombok.RequiredArgsConstructor;
 @Slf4j
 @RestController // JSON 응답 Controller
 @RequestMapping("/api/access/systems/{sysId}/menus")
+@org.springframework.validation.annotation.Validated
 @RequiredArgsConstructor // final 필드 생성자 주입
 public class MenuController {
 
     private final MenuService menuService;
+
+    @Operation(summary = "메뉴코드 중복확인")
+    @GetMapping("/code-availability")
+    public CommonResponse<AvailabilityResponse> isMenuCodeAvailable(@PathVariable @Positive Long sysId,
+            @RequestParam @NotBlank @Pattern(regexp = "^[A-Z][A-Z0-9_]{2,19}$") String code) {
+        return CommonResponse.ok(menuService.isMenuCodeAvailable(sysId, code));
+    }
+
+    @Operation(summary = "다음 메뉴 ID 미리보기 (등록 시 다시 채번)")
+    @GetMapping("/next-id")
+    public CommonResponse<MenuNextIdResponse> getNextMenuId(@PathVariable @Positive Long sysId,
+            @RequestParam(required = false) @Positive Long parentMenuId) {
+        return CommonResponse.ok(menuService.getNextMenuId(sysId, parentMenuId));
+    }
 
     /**
      * 메소드명 : getMenuTree
@@ -86,6 +106,13 @@ public class MenuController {
     public CommonResponse<MenuDetailResponse> getMenu(@PathVariable @Positive Long sysId, @PathVariable @Positive Long menuId) {
         log.info("[Controller] MenuController.getMenu request");
         return CommonResponse.ok(menuService.getMenu(sysId, menuId));
+    }
+
+    @Operation(summary = "메뉴 삭제 사전 확인 (하위·권한·즐겨찾기·프로그램 연결 건수)")
+    @GetMapping("/{menuId}/delete-check")
+    public CommonResponse<MenuDeleteCheckResponse> getDeleteCheck(@PathVariable @Positive Long sysId,
+            @PathVariable @Positive Long menuId) {
+        return CommonResponse.ok(menuService.getDeleteCheck(sysId, menuId));
     }
 
     /**

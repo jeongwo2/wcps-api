@@ -21,6 +21,7 @@ import com.ruda.wcp.module.master.commoncode.dto.response.CodeGroupResponse;
 import com.ruda.wcp.module.master.commoncode.mapper.CommonCodeMapper;
 import com.ruda.wcp.module.master.commoncode.model.CodeGroup;
 import com.ruda.wcp.shared.auth.CurrentUserProvider;
+import com.ruda.wcp.shared.auth.AdministratorChecker;
 import com.ruda.wcp.shared.code.CodeProvider;
 import com.ruda.wcp.shared.history.HistoryRecorder;
 
@@ -53,6 +54,7 @@ public class CommonCodeService {
      */
     private final CommonCodeMapper commonCodeMapper;
     private final CurrentUserProvider currentUserProvider;
+    private final AdministratorChecker administratorChecker;
     private final CodeProvider codeProvider; // 공통코드 캐시: 변경이 커밋되면 다시 읽도록 요청
     private final HistoryRecorder historyRecorder; // 기준정보 변경 이력 (같은 트랜잭션에서 기록)
 
@@ -97,6 +99,12 @@ public class CommonCodeService {
         return CodeGroupDetailResponse.of(codeGroup, commonCodeMapper.selectCodeList(codeGrpId));
     }
 
+    /** 신규 상세코드 입력 시 같은 그룹의 코드값 중복을 확인한다. */
+    public boolean isCodeDuplicated(Long codeGrpId, String codeVal) {
+        findCodeGroup(codeGrpId);
+        return commonCodeMapper.countCodeByValue(codeGrpId, codeVal, null) > 0;
+    }
+
     /**
      * 메소드명 : createCodeGroup
      * 하는 일  : [3 단계] 코드그룹을 등록한다. 같은 코드그룹 코드가 있으면 등록하지 않는다.
@@ -109,6 +117,7 @@ public class CommonCodeService {
      */
     @Transactional // 쓰기 트랜잭션: 메서드 안의 DB 작업이 모두 성공해야 반영(commit), 예외 시 전부 취소(rollback)
     public CodeGroupResponse createCodeGroup(CodeGroupCreateRequest request) {
+        administratorChecker.requireAdministrator();
         codeProvider.refreshAfterCommit(); // 커밋 후 공통코드 캐시 갱신 예약
         // [1] 중복 검사: 업무 키(코드그룹 코드)가 같으면 화면에서 어떤 코드인지 구분할 수 없으므로 막는다
         // [주의] 두 사용자가 동시에 같은 코드를 등록하면 둘 다 검사를 통과할 수 있다
@@ -143,6 +152,7 @@ public class CommonCodeService {
      */
     @Transactional // 쓰기 트랜잭션
     public CodeGroupResponse updateCodeGroup(Long codeGrpId, CodeGroupUpdateRequest request) {
+        administratorChecker.requireAdministrator();
         codeProvider.refreshAfterCommit(); // 커밋 후 공통코드 캐시 갱신 예약
         CodeGroup codeGroup = request.toModel(codeGrpId);
         codeGroup.markUpdatedBy(currentUserProvider.getLoginId());
@@ -165,6 +175,7 @@ public class CommonCodeService {
      */
     @Transactional // 쓰기 트랜잭션
     public void deleteCodeGroup(Long codeGrpId) {
+        administratorChecker.requireAdministrator();
         codeProvider.refreshAfterCommit(); // 커밋 후 공통코드 캐시 갱신 예약
         // [1] 존재 확인: 없는 PK 를 지우려 하면 404 로 명확히 알려 준다
         findCodeGroup(codeGrpId);
@@ -197,6 +208,7 @@ public class CommonCodeService {
      */
     @Transactional
     public CodeResponse createCode(Long codeGrpId, CodeSaveRequest request) {
+        administratorChecker.requireAdministrator();
         codeProvider.refreshAfterCommit(); // 커밋 후 공통코드 캐시 갱신 예약
         findCodeGroup(codeGrpId);
         requireValidPeriod(request);
@@ -223,8 +235,12 @@ public class CommonCodeService {
      */
     @Transactional
     public CodeResponse updateCode(Long codeGrpId, Long cmmnCodeId, CodeSaveRequest request) {
+        administratorChecker.requireAdministrator();
         codeProvider.refreshAfterCommit(); // 커밋 후 공통코드 캐시 갱신 예약
         Code before = findCode(codeGrpId, cmmnCodeId);
+        if (!before.getCodeVal().equals(request.getCodeVal())) {
+            throw new BusinessException(CommonCodeErrorCode.CODE_VALUE_IMMUTABLE);
+        }
         requireValidPeriod(request);
         if (commonCodeMapper.countCodeByValue(codeGrpId, request.getCodeVal(), cmmnCodeId) > 0) {
             throw new BusinessException(CommonCodeErrorCode.CODE_DUPLICATED);
@@ -243,25 +259,15 @@ public class CommonCodeService {
 
     /**
      * 메소드명 : deleteCodes
-     * 하는 일  : 선택한 상세 코드 일괄 삭제. 하나라도 이 그룹 소속이 아니면 전체 취소
+     * 하는 일  : 저장된 상세 코드의 물리 삭제 요청을 거부한다.
      * @param codeGrpId 소속 그룹 PK
      * @param request 삭제할 코드 PK 목록
-     * @throws BusinessException 코드 없음(CMC_004)
+     * @throws BusinessException 물리 삭제 금지(CODE-E409-NO-DELETE)
      */
     @Transactional
     public void deleteCodes(Long codeGrpId, CodeBulkRequest request) {
-        codeProvider.refreshAfterCommit(); // 커밋 후 공통코드 캐시 갱신 예약
-        findCodeGroup(codeGrpId);
-        List<Long> ids = request.getItems().stream().map(CodeBulkRequest.Item::getCmmnCodeId).distinct().toList();
-        // 삭제 전 값을 이력에 남기기 위해 먼저 읽는다 (그룹에 속하지 않는 코드는 아래 건수 비교에서 걸러진다)
-        List<Code> deleting = ids.stream().map(id -> commonCodeMapper.selectCode(codeGrpId, id)).flatMap(java.util.Optional::stream).toList();
-        // [주의] 삭제 건수가 요청 건수와 다르면 존재하지 않거나 다른 그룹의 코드가 섞인 것이므로 롤백한다.
-        if (commonCodeMapper.deleteCodes(codeGrpId, ids) != ids.size()) {
-            throw new BusinessException(CommonCodeErrorCode.CODE_NOT_FOUND);
-        }
-        log.info("[공통코드] 코드 삭제 완료: codeGrpId={}, {}건", codeGrpId, ids.size());
-        deleting.forEach(code -> historyRecorder.recordMasterChange(HistoryRecorder.TARGET_CODE, codeKey(codeGrpId, code.getCodeVal()),
-                code.getCmmnCodeId(), HistoryRecorder.MASTER_DELETE, snapshot(code), null));
+        administratorChecker.requireAdministrator();
+        throw new BusinessException(CommonCodeErrorCode.CODE_DELETE_FORBIDDEN);
     }
 
     /** 유효기간 종료일이 시작일보다 앞서면 거부한다 (둘 다 있을 때만 비교) */
@@ -295,6 +301,7 @@ public class CommonCodeService {
      */
     @Transactional
     public void saveCodeOrder(Long codeGrpId, CodeBulkRequest request) {
+        administratorChecker.requireAdministrator();
         codeProvider.refreshAfterCommit(); // 커밋 후 공통코드 캐시 갱신 예약
         findCodeGroup(codeGrpId);
         String loginId = currentUserProvider.getLoginId();

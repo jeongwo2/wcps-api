@@ -1,0 +1,384 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/content/notice/NoticeAdminMapper.xml
+    프로그램 목적: 공지사항 관리(CSM_NOTI_MGT) SQL. 공지 목록·저장·상태 조치·고정·대상 부서·열람 현황·변경 이력
+    연결 Java   : com.ruda.wcp.module.content.notice.mapper.NoticeAdminMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 choose 고정 SQL
+    - 낙관적 잠금: 행의 updated_at 이 화면이 읽은 version 과 같을 때만 UPDATE (0건이면 충돌)
+    - 화면 상태(POSTING 등)는 저장하지 않고 조회 시 기간으로 계산한다(dispStatus 조각)
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.content.notice.mapper.NoticeAdminMapper">
+
+    <!-- 화면 상태 계산: 저장 상태가 PUBLISHED 일 때만 기간으로 SCHEDULED, ENDED, POSTING 을 나눈다 -->
+    <sql id="dispStatus">
+        CASE WHEN n.notice_status_code &lt;&gt; 'PUBLISHED' THEN n.notice_status_code
+             WHEN n.publish_from IS NOT NULL AND n.publish_from &gt; #{now} THEN 'SCHEDULED'
+             WHEN n.publish_to IS NOT NULL AND n.publish_to &lt; #{now} THEN 'ENDED'
+             ELSE 'POSTING' END
+    </sql>
+
+    <sql id="noticeFrom">
+          FROM tb_notice n                                           /* [공지사항] */
+          LEFT JOIN tb_dept pd ON pd.dept_id = n.post_dept_id        /* [부서] 게시부서 */
+    </sql>
+
+    <sql id="noticeBaseWhere">
+            AND n.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 공지 */
+            AND COALESCE(n.publish_from, n.created_at) &lt; #{toExcl}   /* 기간 겹침: 시작이 조회 종료 전 */
+            AND (n.publish_to IS NULL OR n.publish_to &gt;= #{fromDt})  /* 기간 겹침: 종료가 조회 시작 이후 */
+            <if test="c.scope != null">
+            AND n.scope_code = #{c.scope}
+            </if>
+            <if test="c.deptId != null">
+            AND (n.target_dept_id = #{c.deptId}
+                 OR EXISTS (SELECT 1 FROM tb_notice_target t WHERE t.notice_id = n.notice_id AND t.dept_id = #{c.deptId}))
+            </if>
+            <if test="c.categoryNm != null">
+            AND n.category_nm = #{c.categoryNm}
+            </if>
+            <if test="c.pinned != null">
+            AND n.pin_yn = #{c.pinned}
+            </if>
+            <if test="c.keyword != null">
+            AND (n.notice_title LIKE CONCAT('%', #{c.keyword}, '%') OR n.created_by LIKE CONCAT(#{c.keyword}, '%'))
+            </if>
+    </sql>
+
+    <sql id="noticeStatusWhere">
+        <choose>
+            <when test="c.status != null">
+            AND (<include refid="dispStatus"/>) = #{c.status}
+            </when>
+            <when test="!c.includeDeleted">
+            AND n.notice_status_code &lt;&gt; 'DELETED'
+            </when>
+        </choose>
+    </sql>
+
+    <sql id="noticeOrder">
+         ORDER BY CASE WHEN n.pin_yn = 'Y' THEN 0 ELSE 1 END, n.pin_ordr,
+        <choose>
+            <when test="c.sort == 'created_at'">n.created_at DESC</when>
+            <when test="c.sort == 'view_cnt'">n.view_cnt DESC</when>
+            <otherwise>COALESCE(n.publish_from, n.created_at) DESC</otherwise>
+        </choose>
+         , n.notice_id DESC
+    </sql>
+
+    <sql id="noticeRowColumns">
+          n.notice_id, n.notice_title AS title, n.category_nm, n.urgent_yn, n.pin_yn, n.pin_ordr, n.scope_code AS scope
+        , n.publish_from, n.publish_to, n.notice_status_code AS status_code, <include refid="dispStatus"/> AS disp_status
+        , pd.dept_nm AS post_dept_nm, n.created_by, n.updated_at, n.updated_at AS version
+        , (SELECT COUNT(*) FROM tb_notice_target t WHERE t.notice_id = n.notice_id) AS target_cnt
+        , (SELECT MIN(d.dept_nm) FROM tb_notice_target t JOIN tb_dept d ON d.dept_id = t.dept_id WHERE t.notice_id = n.notice_id) AS first_target_nm
+        , (SELECT COUNT(*) FROM tb_file f WHERE f.file_grp_id = n.file_grp_id AND f.del_yn = 'N' AND f.file_status_code = 'ACTIVE') AS file_cnt
+        , (SELECT COUNT(*) FROM tb_notice_read r WHERE r.notice_id = n.notice_id) AS read_cnt
+    </sql>
+
+    <!--
+    .쿼리 Id : selectNoticeList / countNoticeList / selectNoticeExport
+    .목적    : 공지 목록·건수·엑셀. 고정 공지 우선, 정렬 기준은 choose 고정
+    .사용처  : NoticeAdminService.getNotices / exportNotices
+    -->
+    <select id="selectNoticeList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectNoticeList: 공지 목록 - 조건: scope, deptId, categoryNm, status, pinned, 기간, keyword, sort, page, size */
+        SELECT <include refid="noticeRowColumns"/>
+        <include refid="noticeFrom"/>
+        <where>
+            <include refid="noticeBaseWhere"/>
+            <include refid="noticeStatusWhere"/>
+        </where>
+        <include refid="noticeOrder"/>
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countNoticeList" resultType="int">
+        /* countNoticeList: 공지 건수 - 조건: selectNoticeList 와 같음 */
+        SELECT COUNT(*)
+        <include refid="noticeFrom"/>
+        <where>
+            <include refid="noticeBaseWhere"/>
+            <include refid="noticeStatusWhere"/>
+        </where>
+    </select>
+
+    <select id="selectNoticeExport" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectNoticeExport: 엑셀용 공지 목록(본문 제외) - 조건: selectNoticeList 와 같음, 최대 limit 건 */
+        SELECT <include refid="noticeRowColumns"/>
+        <include refid="noticeFrom"/>
+        <where>
+            <include refid="noticeBaseWhere"/>
+            <include refid="noticeStatusWhere"/>
+        </where>
+        <include refid="noticeOrder"/>
+         LIMIT #{limit}
+    </select>
+
+    <select id="selectNoticeSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectNoticeSummary: 상태 칩 건수 - 조건: 목록 조건에서 status 제외, 삭제 제외 */
+        SELECT COUNT(*) AS total
+             , COALESCE(SUM(CASE WHEN x.disp = 'POSTING' THEN 1 ELSE 0 END), 0) AS posting
+             , COALESCE(SUM(CASE WHEN x.disp = 'SCHEDULED' THEN 1 ELSE 0 END), 0) AS scheduled
+             , COALESCE(SUM(CASE WHEN x.disp = 'DRAFT' THEN 1 ELSE 0 END), 0) AS draft
+             , COALESCE(SUM(CASE WHEN x.disp = 'ENDED' THEN 1 ELSE 0 END), 0) AS ended
+             , COALESCE(SUM(CASE WHEN x.disp = 'HIDDEN' THEN 1 ELSE 0 END), 0) AS hidden
+          FROM (SELECT <include refid="dispStatus"/> AS disp
+        <include refid="noticeFrom"/>
+        <where>
+            <include refid="noticeBaseWhere"/>
+            AND n.notice_status_code &lt;&gt; 'DELETED'
+        </where>
+               ) x
+    </select>
+
+    <select id="selectNoticeDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectNoticeDetail: 공지 상세 - 조건: noticeId */
+        SELECT n.notice_id, n.notice_title AS title, n.category_nm, n.urgent_yn, n.pin_yn, n.pin_ordr, n.pin_to, n.scope_code AS scope
+             , n.post_dept_id, pd.dept_nm AS post_dept_nm, n.publish_from, n.publish_to, n.notice_status_code AS status_code
+             , <include refid="dispStatus"/> AS disp_status
+             , n.notify_yn, n.notified_at, n.notice_cntnt AS body, n.file_grp_id, n.mod_reason, n.created_by, n.updated_by
+             , n.updated_at, n.updated_at AS version
+        <include refid="noticeFrom"/>
+         WHERE n.notice_id = #{noticeId}
+           AND n.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </select>
+
+    <select id="selectNoticeForUpdate" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectNoticeForUpdate: 조치 직전 행 잠금 - 조건: noticeId */
+        SELECT n.notice_id, n.notice_title AS title, n.notice_status_code AS status_code, n.prev_status_code, n.pin_yn, n.pin_ordr
+             , n.publish_from, n.publish_to, n.pin_to, n.scope_code AS scope, n.file_grp_id, n.notified_at, n.updated_at AS version
+          FROM tb_notice n
+         WHERE n.notice_id = #{noticeId}
+           AND n.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           FOR UPDATE
+    </select>
+
+    <select id="selectNoticeTargets" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectNoticeTargets: 대상 부서 목록 - 조건: noticeId */
+        SELECT t.dept_id, d.dept_nm, t.include_sub_yn
+          FROM tb_notice_target t                                    /* [공지 대상 부서] */
+          JOIN tb_dept d ON d.dept_id = t.dept_id                    /* [부서] */
+         WHERE t.notice_id = #{noticeId}
+         ORDER BY d.dept_nm, t.dept_id
+    </select>
+
+    <select id="selectNoticeFiles" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectNoticeFiles: 첨부 목록 - 조건: fileGrpId */
+        SELECT f.file_id, f.orgnl_file_nm AS file_nm, f.file_sz_cnt AS file_size, f.scan_status_code
+          FROM tb_file f                                             /* [파일] */
+         WHERE f.file_grp_id = #{fileGrpId} AND f.del_yn = 'N' AND f.file_status_code = 'ACTIVE'
+         ORDER BY f.file_sort_ordr, f.file_id
+    </select>
+
+    <!-- ===================================================================== 저장 -->
+
+    <insert id="insertNotice" useGeneratedKeys="true" keyProperty="row.noticeId" keyColumn="notice_id">
+        /* insertNotice: 공지 등록(임시저장 또는 게시) - 값: row */
+        INSERT INTO tb_notice (sys_id, category_nm, notice_title, notice_cntnt, pin_yn, pin_ordr, pin_to, notice_status_code, view_cnt
+                             , scope_code, target_dept_id, urgent_yn, post_start_date, post_end_date, file_grp_id
+                             , publish_from, publish_to, notify_yn, post_dept_id, created_by, updated_by)
+        VALUES (<include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, #{row.categoryNm}, #{row.title}, #{row.body}, #{row.pinYn}, #{row.pinOrdr}
+              , #{row.pinTo}, #{row.status}, 0, #{row.scope}, #{row.targetDeptId}, #{row.urgentYn}, #{row.postStartDate}, #{row.postEndDate}
+              , #{row.fileGrpId}, #{row.publishFrom}, #{row.publishTo}, #{row.notifyYn}, #{row.postDeptId}, #{row.actor}, #{row.actor})
+    </insert>
+
+    <update id="updateNotice">
+        /* updateNotice: 공지 수정 - 조건: noticeId, version(updated_at) */
+        UPDATE tb_notice
+           SET category_nm = #{row.categoryNm}, notice_title = #{row.title}, notice_cntnt = #{row.body}
+             , pin_yn = #{row.pinYn}, pin_ordr = #{row.pinOrdr}, pin_to = #{row.pinTo}, notice_status_code = #{row.status}
+             , scope_code = #{row.scope}, target_dept_id = #{row.targetDeptId}, urgent_yn = #{row.urgentYn}
+             , post_start_date = #{row.postStartDate}, post_end_date = #{row.postEndDate}, file_grp_id = #{row.fileGrpId}
+             , publish_from = #{row.publishFrom}, publish_to = #{row.publishTo}, notify_yn = #{row.notifyYn}
+             , post_dept_id = #{row.postDeptId}, updated_by = #{row.actor}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE notice_id = #{noticeId} AND updated_at = #{version}
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </update>
+
+    <delete id="deleteNoticeTargets">
+        /* deleteNoticeTargets: 대상 부서 교체 1단계 - 조건: noticeId */
+        DELETE FROM tb_notice_target WHERE notice_id = #{noticeId}
+    </delete>
+
+    <insert id="insertNoticeTarget">
+        /* insertNoticeTarget: 대상 부서 교체 2단계 - 1건 등록 */
+        INSERT INTO tb_notice_target (notice_id, dept_id, include_sub_yn, created_by)
+        VALUES (#{noticeId}, #{deptId}, COALESCE(#{includeSubYn}, 'Y'), #{actor})
+    </insert>
+
+    <update id="updateNoticeStatus">
+        /* updateNoticeStatus: 상태 전이 - 조건: noticeId, version. publishTo 가 있으면 종료일시도 바꾸고 clearPin 이면 고정을 푼다 */
+        UPDATE tb_notice
+           SET notice_status_code = #{status}, prev_status_code = #{prevStatus}, mod_reason = #{reason}
+        <if test="publishTo != null">
+             , publish_to = #{publishTo}, post_end_date = CAST(#{publishTo} AS DATE)
+        </if>
+        <if test="clearPin">
+             , pin_yn = 'N', pin_ordr = NULL, pin_to = NULL
+        </if>
+             , updated_by = #{actor}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE notice_id = #{noticeId} AND updated_at = #{version}
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </update>
+
+    <update id="updateNoticePin">
+        /* updateNoticePin: 고정 변경 - 조건: noticeId, version */
+        UPDATE tb_notice
+           SET pin_yn = #{pinYn}, pin_ordr = #{pinOrdr}
+        <if test="pinYn == 'N'">
+             , pin_to = NULL
+        </if>
+             , updated_by = #{actor}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE notice_id = #{noticeId} AND updated_at = #{version}
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </update>
+
+    <select id="lockPlatform" resultType="long">
+        /* lockPlatform: 고정 상한 판정 직렬화를 위해 시스템 행 잠금 */
+        SELECT sys_id FROM tb_sys WHERE sys_code = 'WCP' FOR UPDATE
+    </select>
+
+    <select id="countOverlapPinned" resultType="int">
+        /* countOverlapPinned: 기간이 겹치는 고정 공지 수 - 조건: selfId 제외, from, to(없으면 무기한) */
+        SELECT COUNT(*)
+          FROM tb_notice n                                           /* [공지사항] */
+         WHERE n.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND n.notice_status_code = 'PUBLISHED' AND n.pin_yn = 'Y'
+        <if test="selfId != null">
+           AND n.notice_id &lt;&gt; #{selfId}
+        </if>
+        <if test="to != null">
+           AND COALESCE(n.publish_from, n.created_at) &lt; #{to}
+        </if>
+           AND (COALESCE(n.pin_to, n.publish_to) IS NULL OR COALESCE(n.pin_to, n.publish_to) &gt; #{from})
+    </select>
+
+    <select id="existsFileGrp" resultType="int">
+        /* existsFileGrp: 첨부 그룹 존재 - 조건: fileGrpId */
+        SELECT COUNT(*) FROM tb_file_grp WHERE file_grp_id = #{fileGrpId}
+    </select>
+
+    <select id="countBlockedFiles" resultType="int">
+        /* countBlockedFiles: 검사중 또는 감염 첨부 수 - 조건: fileGrpId */
+        SELECT COUNT(*) FROM tb_file
+         WHERE file_grp_id = #{fileGrpId} AND del_yn = 'N' AND file_status_code = 'ACTIVE'
+           AND scan_status_code IN ('PENDING', 'INFECTED')
+    </select>
+
+    <!-- ===================================================================== 대상 부서·열람 -->
+
+    <select id="countActiveDepts" resultType="int">
+        /* countActiveDepts: 사용 중인 부서 수 - 조건: ids */
+        SELECT COUNT(*) FROM tb_dept WHERE use_yn = 'Y' AND dept_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="selectDeptParents" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDeptParents: 사용 중인 부서의 부모 관계 */
+        SELECT dept_id, parent_id FROM tb_dept WHERE use_yn = 'Y'
+    </select>
+
+    <sql id="activeUserFrom">
+          FROM tb_user u                                             /* [사용자] */
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id   /* [직원] */
+    </sql>
+
+    <sql id="activeUserWhere">
+         u.use_yn = 'Y' AND u.status_code = 'ACTIVE'                 /* 사용 중인 계정만 대상 */
+        <if test="deptIds != null">
+         AND COALESCE(e.dept_id, u.dept_id) IN
+            <foreach collection="deptIds" item="d" open="(" separator="," close=")">#{d}</foreach>
+        </if>
+    </sql>
+
+    <select id="countTargetUsers" resultType="long">
+        /* countTargetUsers: 대상 인원 - 조건: deptIds(없으면 전사) */
+        SELECT COUNT(*)
+        <include refid="activeUserFrom"/>
+         WHERE <include refid="activeUserWhere"/>
+    </select>
+
+    <select id="countReadUsers" resultType="long">
+        /* countReadUsers: 열람 인원 - 조건: noticeId, deptIds */
+        SELECT COUNT(*)
+        <include refid="activeUserFrom"/>
+          JOIN tb_notice_read r ON r.user_id = u.user_id AND r.notice_id = #{noticeId}   /* [공지 열람 기록] */
+         WHERE <include refid="activeUserWhere"/>
+    </select>
+
+    <select id="selectReadByDept" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectReadByDept: 부서별 대상·열람 집계(열람률 낮은 순) - 조건: noticeId, deptIds */
+        SELECT d.dept_nm, COUNT(*) AS target_cnt, COUNT(r.user_id) AS read_cnt
+        <include refid="activeUserFrom"/>
+          LEFT JOIN tb_dept d ON d.dept_id = COALESCE(e.dept_id, u.dept_id)               /* [부서] */
+          LEFT JOIN tb_notice_read r ON r.user_id = u.user_id AND r.notice_id = #{noticeId}
+         WHERE <include refid="activeUserWhere"/>
+         GROUP BY d.dept_id, d.dept_nm
+         ORDER BY COUNT(r.user_id) * 1.0 / COUNT(*), d.dept_nm
+    </select>
+
+    <sql id="readerWhere">
+         <include refid="activeUserWhere"/>
+        <if test="c.readYn == 'Y'">
+         AND r.user_id IS NOT NULL
+        </if>
+        <if test="c.readYn == 'N'">
+         AND r.user_id IS NULL
+        </if>
+        <if test="c.userNm != null">
+         AND COALESCE(e.employee_nm, u.user_nm) LIKE CONCAT(#{c.userNm}, '%')
+        </if>
+    </sql>
+
+    <select id="selectReaders" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectReaders: 열람 명단 - 조건: noticeId, deptIds, readYn, userNm, page 또는 limit */
+        SELECT d.dept_nm, COALESCE(e.employee_nm, u.user_nm) AS user_nm, r.first_read_at
+        <include refid="activeUserFrom"/>
+          LEFT JOIN tb_dept d ON d.dept_id = COALESCE(e.dept_id, u.dept_id)
+          LEFT JOIN tb_notice_read r ON r.user_id = u.user_id AND r.notice_id = #{noticeId}
+         WHERE <include refid="readerWhere"/>
+         ORDER BY d.dept_nm, COALESCE(e.employee_nm, u.user_nm), u.user_id
+        <choose>
+            <when test="limit != null">LIMIT #{limit}</when>
+            <otherwise>LIMIT #{c.size} OFFSET #{c.offset}</otherwise>
+        </choose>
+    </select>
+
+    <select id="countReaders" resultType="int">
+        /* countReaders: 열람 명단 건수 - 조건: selectReaders 와 같음 */
+        SELECT COUNT(*)
+        <include refid="activeUserFrom"/>
+          LEFT JOIN tb_notice_read r ON r.user_id = u.user_id AND r.notice_id = #{noticeId}
+         WHERE <include refid="readerWhere"/>
+    </select>
+
+    <insert id="upsertNoticeRead">
+        /* upsertNoticeRead: 열람 기록 - 첫 열람은 INSERT, 이후는 횟수와 마지막 열람 일시만 갱신 */
+        INSERT INTO tb_notice_read (notice_id, user_id, first_read_at, last_read_at, read_cnt)
+        SELECT #{noticeId}, u.user_id, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), 1
+          FROM tb_user u WHERE u.login_id = #{loginId}
+        ON DUPLICATE KEY UPDATE read_cnt = read_cnt + 1, last_read_at = CURRENT_TIMESTAMP(3)
+    </insert>
+
+    <!-- ===================================================================== 변경 이력 -->
+
+    <select id="selectHistories" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectHistories: 변경 이력(최신순) - 조건: targetCode, refId */
+        SELECT h.change_his_id, h.created_at, h.created_by, h.action_code, h.before_val, h.after_val, h.change_reason
+          FROM tb_master_change_his h                                /* [마스터 변경 이력] */
+         WHERE h.target_code = #{targetCode} AND h.ref_id = #{refId}
+         ORDER BY h.created_at DESC, h.change_his_id DESC
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countHistories" resultType="int">
+        /* countHistories: 변경 이력 건수 - 조건: targetCode, refId */
+        SELECT COUNT(*) FROM tb_master_change_his h WHERE h.target_code = #{targetCode} AND h.ref_id = #{refId}
+    </select>
+</mapper>

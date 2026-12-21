@@ -84,6 +84,25 @@ public class AuthService {
     }
 
     /**
+     * 메소드명 : refresh
+     * 하는 일  : Refresh 토큰 재발급 요청을 검증한다. 계정이 아직 사용 가능하고 토큰의 인증 버전이 DB 와 같아야 한다.
+     *            (비밀번호 변경·잠금으로 auth_version 이 바뀌면 기존 토큰은 모두 거부된다)
+     * @param loginId      Refresh 토큰의 로그인 ID
+     * @param tokenVersion Refresh 토큰에 담긴 인증 버전
+     * @return 프로필과 현재 인증 버전
+     * @throws BusinessException 사용 불가 계정이거나 버전 불일치(COM_401)
+     * [사용처] AuthController.refresh
+     */
+    public AuthenticationResult refresh(String loginId, long tokenVersion) {
+        CamelHashMap user = mapper.findByLoginId(loginId).orElse(null);
+        long version = user == null ? -1L : user.getLong("authVersion", 0L);
+        if (!isActiveLocal(user) || version != tokenVersion) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+        }
+        return new AuthenticationResult(profile(user), version);
+    }
+
+    /**
      * 메소드명 : currentProfile
      * 하는 일 : [2 단계] 로그인 후에도 계정이 사용 가능한지 확인한다.
      * @param loginId 현재 인증 사용자 ID

@@ -59,7 +59,10 @@ public class SqlLoggingInterceptor implements Interceptor {
     private static final char NEWLINE = (char) 10;
     private static final char QUOTE = (char) 39; // 작은따옴표
     /** SQL 로그에서 제외할 쿼리('클래스.메서드'). 요청마다 START/END 로 2건씩 쌓여 화면 쿼리가 묻히는 시스템 로그 INSERT */
-    // 문의 본문·제목·검색어는 local/dev DEBUG에서도 값이 바인딩된 SQL 로그에 남기지 않는다.
+    // 인증·세션 조회에는 로그인 ID가 바인딩되므로 관련 Mapper 전체를 DEBUG SQL 로그에서 제외한다.
+    // 문의 본문·제목·검색어도 local/dev DEBUG에서 값이 바인딩된 SQL 로그에 남기지 않는다.
+    private static final Set<String> SENSITIVE_MAPPERS = Set.of(
+            "AuthMapper", "AdminAccessMapper", "UserIdMapper", "DeveloperAccessMapper");
     private static final Set<String> SKIP_STATEMENTS = Set.of("LogMapper.insertSysLog", "PersonalScheduleMapper.insert",
             "InquiryMapper.insertInquiry", "InquiryMapper.updateInquiry", "InquiryMapper.selectInquiries", "InquiryMapper.countInquiries",
             "AccountRequestMapper.insertRequest", "AccountRequestMapper.countRecentByEmail",
@@ -89,8 +92,11 @@ public class SqlLoggingInterceptor implements Interceptor {
             return invocation.proceed(); // 운영 등 DEBUG 가 아니면 아무 일도 하지 않는다
         }
         MappedStatement target = (MappedStatement) invocation.getArgs()[0];
-        if (SKIP_STATEMENTS.contains(shortId(target.getId()))) {
-            return invocation.proceed(); // 시스템 로그 INSERT 는 SQL 로그를 남기지 않는다(로그가 로그를 부르는 소음 방지)
+        String statementId = shortId(target.getId());
+        int separator = statementId.indexOf('.');
+        String mapperName = separator < 0 ? statementId : statementId.substring(0, separator);
+        if (SENSITIVE_MAPPERS.contains(mapperName) || SKIP_STATEMENTS.contains(statementId)) {
+            return invocation.proceed(); // 인증 입력값과 민감정보는 SQL 로그에 남기지 않는다.
         }
         long start = System.nanoTime();
         Object result = null;

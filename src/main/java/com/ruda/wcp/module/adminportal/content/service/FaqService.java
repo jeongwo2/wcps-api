@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.response.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
+import com.ruda.wcp.global.util.StringUtils;
 import com.ruda.wcp.module.adminportal.AdminPortalErrorCode;
 import com.ruda.wcp.module.adminportal.content.dto.ContentDtos;
 import com.ruda.wcp.module.adminportal.content.mapper.FaqMapper;
@@ -52,6 +53,32 @@ public class FaqService {
             return PageResponse.of(List.of(), 0, condition);
         }
         return PageResponse.of(mapper.selectList(condition).stream().map(row -> ContentDtos.Faq.from(row, false)).toList(), total, condition);
+    }
+
+    /** 현재 공개 중인 FAQ의 분류별 건수. 검색어가 있으면 해당 결과만 센다. */
+    public ContentDtos.FaqCategories getCategories(String keyword) {
+        currentUserProvider.getLoginId();
+        List<ContentDtos.FaqCategory> categories = mapper.selectCategories(StringUtils.toLikePattern(keyword)).stream()
+                .map(row -> new ContentDtos.FaqCategory(row.getString("categoryCode"), row.getString("codeName"), row.getLong("faqCount")))
+                .toList();
+        return new ContentDtos.FaqCategories(categories, categories.stream().mapToLong(ContentDtos.FaqCategory::count).sum());
+    }
+
+    /** 현행 저장소의 누적 조회수를 기준으로 TOP 목록을 제공한다. */
+    public List<ContentDtos.FaqTop> getTop(int size) {
+        currentUserProvider.getLoginId();
+        return mapper.selectTop(size).stream()
+                .map(row -> new ContentDtos.FaqTop(row.getLong("faqId"), row.getString("question"), row.getString("categoryCode"), row.getInt("viewCnt", 0)))
+                .toList();
+    }
+
+    /** 질문을 우선하는 자동완성. 검색어 통계 테이블은 아직 없어 인기 검색어는 비운다. */
+    public ContentDtos.FaqSuggestions getSuggestions(String keyword) {
+        currentUserProvider.getLoginId();
+        List<ContentDtos.FaqSuggestion> items = mapper.selectSuggestions(StringUtils.toLikePattern(keyword)).stream()
+                .map(row -> new ContentDtos.FaqSuggestion(row.getLong("faqId"), row.getString("question"), row.getString("matchType")))
+                .toList();
+        return new ContentDtos.FaqSuggestions(items, List.of());
     }
 
     /**

@@ -34,8 +34,48 @@
         SELECT <include refid="columns"/>
           FROM tb_faq   /* [FAQ] */
         <include refid="where"/>
-         ORDER BY category_code, sort_ordr, faq_id
+         ORDER BY
+         <choose>
+           <when test="c.sort == 'popular'">view_cnt DESC, sort_ordr, faq_id DESC</when>
+           <when test="c.sort == 'recent'">updated_at DESC, faq_id DESC</when>
+           <when test="c.sort == 'accuracy' and c.keywordPattern != null">CASE WHEN LOWER(question) LIKE #{c.keywordPattern} THEN 0 ELSE 1 END, view_cnt DESC, faq_id DESC</when>
+           <otherwise>category_code, sort_ordr, faq_id</otherwise>
+         </choose>
          LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="selectCategories" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT f.category_code, COALESCE(code.code_nm, f.category_code) AS code_name, COUNT(*) AS faq_count
+          FROM tb_faq f
+          LEFT JOIN tb_cmmn_code_grp grp ON grp.code_grp_code = 'FAQ_CATEGORY'
+            AND grp.sys_id = (SELECT sys_id FROM tb_sys WHERE sys_code = 'WCP') AND grp.use_yn = 'Y'
+          LEFT JOIN tb_cmmn_code code ON code.code_grp_id = grp.code_grp_id
+            AND code.code_val = f.category_code AND code.use_yn = 'Y'
+         WHERE f.use_yn = 'Y'
+         <if test="keywordPattern != null">
+           AND (LOWER(f.question) LIKE #{keywordPattern} OR LOWER(f.answer) LIKE #{keywordPattern})
+         </if>
+         GROUP BY f.category_code, code.code_nm
+         ORDER BY MIN(f.sort_ordr), f.category_code
+    </select>
+
+    <select id="selectTop" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT faq_id, question, category_code, view_cnt
+          FROM tb_faq
+         WHERE use_yn = 'Y'
+         ORDER BY view_cnt DESC, sort_ordr, faq_id DESC
+         LIMIT #{size}
+    </select>
+
+    <select id="selectSuggestions" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT faq_id, question,
+               CASE WHEN LOWER(question) LIKE #{keywordPattern} THEN 'TITLE' ELSE 'ANSWER' END AS match_type
+          FROM tb_faq
+         WHERE use_yn = 'Y'
+           AND (LOWER(question) LIKE #{keywordPattern} OR LOWER(answer) LIKE #{keywordPattern})
+         ORDER BY CASE WHEN LOWER(question) LIKE #{keywordPattern} THEN 0 ELSE 1 END,
+                  view_cnt DESC, faq_id DESC
+         LIMIT 5
     </select>
 
     <select id="selectOne" resultType="com.ruda.wcp.global.util.CamelHashMap">

@@ -2,8 +2,10 @@ package com.ruda.wcp.module.mywork.leave.controller;
 
 import lombok.extern.slf4j.Slf4j;
 
+import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +22,7 @@ import com.ruda.wcp.global.response.CommonResponse;
 import com.ruda.wcp.module.mywork.leave.dto.request.LeaveCreateRequest;
 import com.ruda.wcp.module.mywork.leave.dto.request.LeaveDecisionRequest;
 import com.ruda.wcp.module.mywork.leave.dto.response.LeaveBalanceResponse;
+import com.ruda.wcp.module.mywork.leave.dto.response.LeaveCalcResponse;
 import com.ruda.wcp.module.mywork.leave.dto.response.LeaveRequestResponse;
 import com.ruda.wcp.module.mywork.leave.service.LeaveService;
 
@@ -28,6 +31,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 
@@ -66,6 +70,26 @@ public class LeaveController {
     public CommonResponse<LeaveBalanceResponse> balance(@RequestParam @Min(2000) @Max(2100) int year) {
         log.info("[Controller] LeaveController.balance request");
         return CommonResponse.ok(leaveService.getBalance(year));
+    }
+
+    /**
+     * 메소드명 : calc
+     * 하는 일  : GET /api/portal/leaves/calc 요청을 받아 leaveService.calc 를 호출해 결과를 공통 응답(CommonResponse)으로 돌려준다.
+     * @param type 휴가 유형(ANNUAL, HALF_AM, HALF_PM)
+     * @param startDate 시작일
+     * @param endDate 종료일
+     * @return 공통 응답(CommonResponse) - LeaveCalcResponse
+     * <pre>
+     *  [사용처] 휴가 신청 화면에서 기간·유형 선택 시 GET /api/portal/leaves/calc 호출
+     * </pre>
+     */
+    @Operation(summary = "휴가 일수 미리보기(차감 일수·신청 후 잔여·중복 여부). 저장하지 않음")
+    @GetMapping("/calc")
+    public CommonResponse<LeaveCalcResponse> calc(@RequestParam @Pattern(regexp = "ANNUAL|HALF_AM|HALF_PM") String type,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        log.info("[Controller] LeaveController.calc request");
+        return CommonResponse.ok(leaveService.calc(type, startDate, endDate));
     }
 
     /**

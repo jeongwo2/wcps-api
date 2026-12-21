@@ -6,6 +6,16 @@
         CASE g.code_grp_code /* 코드그룹 코드 */ WHEN 'POSI_CODE' THEN 'GRADE' WHEN 'DUTY_CODE' THEN 'POSITION'
             WHEN 'JOB_CODE' THEN 'JOB' WHEN 'JOB_GRP_CODE' THEN 'JOB_GROUP' END
     </sql>
+    <select id="selectTypeSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT COALESCE(SUM(CASE WHEN g.code_grp_code = 'POSI_CODE' THEN 1 ELSE 0 END), 0) AS rank,
+               COALESCE(SUM(CASE WHEN g.code_grp_code = 'DUTY_CODE' THEN 1 ELSE 0 END), 0) AS duty,
+               COALESCE(SUM(CASE WHEN g.code_grp_code = 'JOB_CODE' THEN 1 ELSE 0 END), 0) AS job,
+               COALESCE(SUM(CASE WHEN g.code_grp_code = 'JOB_GRP_CODE' THEN 1 ELSE 0 END), 0) AS job_grp
+          FROM tb_cmmn_code c
+          JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
+         WHERE g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND g.code_grp_code IN ('POSI_CODE', 'DUTY_CODE', 'JOB_CODE', 'JOB_GRP_CODE')
+    </select>
     <sql id="columns">
         c.cmmn_code_id AS position_id /* 기준 ID */
       , c.code_grp_id /* 공통코드 그룹 */

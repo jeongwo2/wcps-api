@@ -364,8 +364,17 @@ public class UserService {
     }
 
     public com.ruda.wcp.module.system.user.dto.response.UserWorkspace.Summary summary() {
+        return summary(new UserSearchRequest());
+    }
+
+    /** 상태 카드는 상태 필터를 제외한 부서·계정유형·검색어 범위의 분포를 보여 준다. */
+    public com.ruda.wcp.module.system.user.dto.response.UserWorkspace.Summary summary(UserSearchRequest condition) {
         administratorChecker.requireAdministrator();
-        var row = userMapper.summary(new UserSearchRequest());
+        UserSearchRequest summaryCondition = new UserSearchRequest();
+        summaryCondition.setDeptId(condition.getDeptId());
+        summaryCondition.setAccountType(condition.getAccountType());
+        summaryCondition.setKeyword(condition.getKeyword());
+        var row = userMapper.summary(summaryCondition);
         return new com.ruda.wcp.module.system.user.dto.response.UserWorkspace.Summary(row.getLong("totalCount",0L),row.getLong("normalCount",0L),row.getLong("lockedCount",0L),row.getLong("inactiveCount",0L));
     }
 

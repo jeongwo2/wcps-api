@@ -23,6 +23,8 @@ public class ApprovalDocument extends BaseAuditModel {
     private String formCode; // 결재 양식 코드(tb_aprv_form.form_code)
     private String formDataJson; // 양식별 입력값 JSON(휴가일수·금액 등)
     private String docNo; // 공식 문서번호(최종 승인 시 채번)
+    private Long draftDeptId;
+    private Long fileGrpId;
     private Integer currStepNo; // 현재 결재 대기 순번
     private Integer totStepCnt; // 전체 결재 단계 수(참조 제외)
 }

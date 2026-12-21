@@ -130,5 +130,7 @@ public interface LibraryMapper {
      *  [사용처] PortalLibraryService 에서 호출
      * </pre>
      */
-    List<CamelHashMap> selectPortalDocs(@Param("postId") Long postId);
+    List<CamelHashMap> selectPortalDocs(@Param("postId") Long postId, @Param("userId") Long userId);
+
+    CamelHashMap selectPortalDownload(@Param("postId") Long postId, @Param("userId") Long userId);
 }

@@ -34,9 +34,9 @@
     </insert>
 
     <insert id="insertMasterChange">
-        /* insertMasterChange: 기준정보 변경 이력 - 값: targetCode, targetKey, refId, actionCode, beforeVal, afterVal */
-        INSERT INTO tb_master_change_his (target_code, target_key, ref_id, action_code, before_val, after_val, created_by)   /* [기준정보 변경 이력] */
-        VALUES (#{his.targetCode}, #{his.targetKey}, #{his.refId}, #{his.actionCode}, #{his.beforeVal}, #{his.afterVal}, #{his.loginId})
+        /* insertMasterChange: 기준정보 변경 이력 - 값: targetCode, targetKey, targetNm, refId, actionCode, beforeVal, afterVal, changeReason */
+        INSERT INTO tb_master_change_his (target_code, target_key, target_nm, ref_id, action_code, before_val, after_val, change_reason, created_by)   /* [기준정보 변경 이력] */
+        VALUES (#{his.targetCode}, #{his.targetKey}, #{his.targetNm}, #{his.refId}, #{his.actionCode}, #{his.beforeVal}, #{his.afterVal}, #{his.changeReason}, #{his.loginId})
     </insert>
 
 </mapper>

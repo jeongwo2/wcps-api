@@ -152,6 +152,8 @@
             author_grp_id /* 권한그룹 ID(PK) */,
             valid_from /* 유효 시작일 */,
             valid_to /* 유효 종료일 */,
+            grant_reason /* 부여 사유 */,
+            data_scope_code /* 열람범위 재지정 */,
             created_by /* 최초 생성자 ID */,
             updated_by /* 최종 수정자 ID */
         ) VALUES (
@@ -160,6 +162,8 @@
             #{authorGrpId},                                    /* 권한그룹 ID */
             #{validFrom},                                      /* 권한 유효 시작일 */
             #{validTo},                                        /* 권한 유효 종료일 */
+            #{grantReason},                                    /* 부여 사유 */
+            #{dataScopeCode},                                  /* 열람범위 재지정 */
             #{createdBy},                                      /* 최초 부여자 ID */
             #{updatedBy}
         )

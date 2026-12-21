@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
+import com.ruda.wcp.global.response.AvailabilityResponse;
 import com.ruda.wcp.global.util.JsonUtils;
 import com.ruda.wcp.global.util.ListUtils;
 import com.ruda.wcp.global.validation.YesNo;
@@ -55,7 +56,7 @@ public class RoleService {
     // [변경 2026.11.12] "SYSTEM_ADMIN" 문자열 → PlatformCodes.ADMIN_AUTHOR_GRP_CODE(SYS_ADMIN) 공통 상수 (XML 과 같은 값 사용)
     private static final String ADMIN_GROUP_CODE = PlatformCodes.ADMIN_AUTHOR_GRP_CODE;
     /** 신규 권한그룹의 기본 데이터 범위 (ALL=전체, DEPT=부서, SELF=본인) */
-    private static final String DEFAULT_DATA_SCOPE = "ALL";
+    private static final String DEFAULT_DATA_SCOPE = "SELF";
 
     // [변경 2026.11.22] 역할 속성 기본값 (등록 시 요청에서 비운 항목에 채운다)
     private static final String DEFAULT_ROLE_TYPE = "BIZ";
@@ -93,6 +94,12 @@ public class RoleService {
         return roleMapper.selectActiveRoleOptions().stream()
                 .map(RoleOptionResponse::from)
                 .toList();
+    }
+
+    /** 등록 화면의 코드 중복확인은 저장 시 수행하는 최종 중복 검사를 대체하지 않는다. */
+    public AvailabilityResponse isRoleCodeAvailable(String code) {
+        administratorChecker.requireAdministrator();
+        return new AvailabilityResponse(code, roleMapper.countRoleCode(code, null) == 0);
     }
 
     /**
@@ -156,6 +163,9 @@ public class RoleService {
                         || (request.getRoleTypeCode() != null && !request.getRoleTypeCode().equals(existing.getRoleTypeCode())))) {
             throw new BusinessException(RoleErrorCode.ROLE_PROTECTED);
         }
+        if (!existing.getAuthorGrpCode().equals(request.getAuthorGrpCode())) {
+            throw new BusinessException(RoleErrorCode.ROLE_CODE_IMMUTABLE);
+        }
         RoleResponse before = RoleResponse.from(existing); // 변경 이력의 변경 전 값
 
         // [2] 코드 중복 검사 (자기 자신은 제외)
@@ -192,7 +202,7 @@ public class RoleService {
             if (isProtected(role)) {
                 throw new BusinessException(RoleErrorCode.ROLE_PROTECTED);
             }
-            if (roleMapper.countRoleUsers(authorGrpId) > 0) {
+            if (roleMapper.countRoleUsers(authorGrpId) > 0 || roleMapper.countRoleGroupLinks(authorGrpId) > 0) {
                 throw new BusinessException(RoleErrorCode.ROLE_IN_USE);
             }
         }

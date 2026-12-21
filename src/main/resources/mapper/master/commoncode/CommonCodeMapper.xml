@@ -309,8 +309,7 @@
     <update id="updateCode" parameterType="com.ruda.wcp.module.master.commoncode.model.Code">
         /* updateCode: 상세 코드 수정 - 조건: codeGrpId, cmmnCodeId */
         UPDATE tb_cmmn_code                                          /* [공통코드 상세] */
-           SET code_val   = #{codeVal}                               /* 코드값 */
-             , code_nm    = #{codeNm}                                /* 코드명 */
+           SET code_nm    = #{codeNm}                                /* 코드명 */
              , sort_ordr  = #{sortOrdr}                              /* 정렬 순서 */
              , use_yn     = #{useYn}                                 /* 사용 여부 */
              , valid_from = COALESCE(#{validFrom, jdbcType=DATE}, DATE '1900-01-01')   /* 유효기간 시작(비우면 무제한) */

@@ -45,6 +45,9 @@ public class ApprovalSubmitRequest {
     /** 결재 양식 코드(tb_aprv_form.form_code). 양식 없이 기안하면 null. */
     @Size(max = 30)
     private String formCode;
+    private Long draftDeptId;
+    private Long fileGrpId;
+    private List<Long> fileIds = new ArrayList<>();
 
     /** 양식별 입력값(휴가: type·startDate·endDate·reason, 지출: amount·account 등). 서버가 JSON 으로 저장한다. */
     @Size(max = 30)

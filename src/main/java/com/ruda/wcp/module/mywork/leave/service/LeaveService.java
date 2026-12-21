@@ -18,6 +18,7 @@ import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.DateTimeUtils;
 import com.ruda.wcp.module.mywork.leave.LeaveRequestErrorCode;
 import com.ruda.wcp.module.mywork.leave.dto.request.LeaveCreateRequest;
+import com.ruda.wcp.module.mywork.leave.dto.response.LeaveCalcResponse;
 import com.ruda.wcp.module.mywork.leave.dto.request.LeaveDecisionRequest;
 import com.ruda.wcp.module.mywork.leave.dto.response.LeaveBalanceResponse;
 import com.ruda.wcp.module.mywork.leave.dto.response.LeaveRequestResponse;
@@ -85,6 +86,27 @@ public class LeaveService {
         Long userId = userIdResolver.requireUserId(loginId);
         CamelHashMap balance = ensureBalance(userId, year, loginId);
         return toBalance(userId, year, balance);
+    }
+
+    /**
+     * 메소드명 : calc
+     * 하는 일  : 신청 전 미리보기. 신청과 같은 규칙으로 기간을 검증하고 차감 일수·신청 전후 잔여·기간 중복을 계산한다. 아무것도 저장하지 않는다.
+     * @throws BusinessException LRQ_001 기간 오류
+     * <pre>[사용처] LeaveController.calc</pre>
+     */
+    @Transactional(readOnly = true)
+    public LeaveCalcResponse calc(String type, LocalDate startDate, LocalDate endDate) {
+        Long userId = userIdResolver.requireUserId(currentUserProvider.getLoginId());
+        LeaveCreateRequest request = new LeaveCreateRequest(type, startDate, endDate, null);
+        validatePeriod(request);
+        BigDecimal days = calculateDays(request);
+        int year = startDate.getYear();
+        CamelHashMap balance = mapper.findBalance(userId, year); // 행이 없으면 기본 부여일로 본다(조회만, 생성하지 않음)
+        BigDecimal pending = mapper.sumRequestedDays(userId, firstDay(year), lastDay(year));
+        BigDecimal before = balance == null ? DEFAULT_ANNUAL_DAYS.subtract(pending) : remaining(balance, pending);
+        BigDecimal after = before.subtract(days);
+        boolean overlapped = mapper.countOverlap(userId, startDate, endDate) > 0;
+        return new LeaveCalcResponse(type, startDate, endDate, days, before, after, after.signum() >= 0 && !overlapped, overlapped);
     }
 
     /**

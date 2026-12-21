@@ -22,16 +22,20 @@
     <select id="selectAllMenuIds" resultType="long">
         SELECT menu_id FROM tb_menu ORDER BY menu_id FOR UPDATE
     </select>
+    <select id="selectAllMenuIdsSnapshot" resultType="long">
+        SELECT menu_id FROM tb_menu ORDER BY menu_id
+    </select>
     <!-- FK를 끄지 않고 새 식별자로 복제한 뒤 참조 이전·구행 삭제·코드 복원을 수행한다. -->
     <insert id="cloneMenuId">
         INSERT INTO tb_menu (menu_id, sys_id, parent_menu_id, menu_code, menu_nm, menu_type_code,
-            menu_url, icon_code, sort_ordr, display_yn, use_yn, created_at, created_by, updated_at, updated_by)
+            menu_url, icon_code, sort_ordr, display_yn, use_yn, menu_desc, sys_menu_yn, version, created_at, created_by, updated_at, updated_by)
         SELECT #{newId}, sys_id, #{parentId}, CONCAT('~MOVE', #{newId}), menu_nm, menu_type_code,
             menu_url                                           /* 화면 이동 URL */
           , icon_code                                          /* 메뉴 아이콘 코드 */
           , sort_ordr                                          /* 정렬 순서 */
           , display_yn                                         /* 화면 표시 여부(Y/N) */
           , use_yn                                             /* 사용 여부(Y/N) */
+          , menu_desc, sys_menu_yn, version                    /* 메뉴 관리 확장 컬럼(이동 시 유실 방지) */
           , created_at                                         /* 최초 생성 일시 */
           , created_by                                         /* 최초 생성자 ID */
           , updated_at                                         /* 최종 변경 일시 */
@@ -46,6 +50,9 @@
     </update>
     <update id="moveProgramReferences">
         UPDATE tb_menu_prog SET menu_id = #{newId} WHERE menu_id = #{oldId}
+    </update>
+    <update id="moveFavoriteReferences">
+        UPDATE tb_user_favorite SET menu_id = #{newId}, updated_at = updated_at WHERE menu_id = #{oldId}
     </update>
     <update id="moveAuditReferences">
         UPDATE tb_sys_log SET menu_id = #{newId}, updated_at = updated_at WHERE menu_id = #{oldId}
@@ -215,6 +222,16 @@
         SELECT COUNT(*)
           FROM tb_menu /* [메뉴 정보] */
          WHERE parent_menu_id /* 상위 메뉴 ID */ = #{menuId}
+    </select>
+
+    <select id="countMenuAuthor" resultType="int">
+        SELECT COUNT(*) FROM tb_author_menu WHERE menu_id = #{menuId}
+    </select>
+    <select id="countMenuFavorite" resultType="int">
+        SELECT COUNT(*) FROM tb_user_favorite WHERE menu_id = #{menuId}
+    </select>
+    <select id="countMenuProgram" resultType="int">
+        SELECT COUNT(*) FROM tb_menu_prog WHERE menu_id = #{menuId}
     </select>
 
     <!-- countMenuReferences: 권한그룹 메뉴 권한 + 메뉴·API 연결 건수 (삭제 전 확인) -->

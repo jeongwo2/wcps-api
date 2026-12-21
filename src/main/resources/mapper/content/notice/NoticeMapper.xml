@@ -37,6 +37,10 @@
             <if test="statusCode != null and statusCode != ''">
             AND notice_status_code = #{statusCode}                   /* 게시 상태 */
             </if>
+            <if test="statusCode == 'PUBLISHED'">
+            AND (publish_from IS NULL OR publish_from &lt;= CURRENT_TIMESTAMP(3))   /* [변경 2026.12.15] 예약(시작 전) 공지 제외 */
+            AND (publish_to IS NULL OR publish_to &gt;= CURRENT_TIMESTAMP(3))       /* [변경 2026.12.15] 종료된 공지 제외 */
+            </if>
         </where>
     </sql>
 
@@ -123,6 +127,8 @@
              , updated_at = updated_at                               /* 변경 일시 유지(조회는 수정이 아님) */
          WHERE notice_id = #{noticeId}                               /* PK 조건 */
            AND notice_status_code = 'PUBLISHED'                      /* 게시 중인 공지만 */
+           AND (publish_from IS NULL OR publish_from &lt;= CURRENT_TIMESTAMP(3))   /* [변경 2026.12.15] 예약 공지 제외 */
+           AND (publish_to IS NULL OR publish_to &gt;= CURRENT_TIMESTAMP(3))       /* [변경 2026.12.15] 종료 공지 제외 */
            AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </update>
 

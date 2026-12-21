@@ -75,8 +75,9 @@ public class UserController {
 
     private final UserService userService;
     @GetMapping(USERS + "/summary")
-    public CommonResponse<com.ruda.wcp.module.system.user.dto.response.UserWorkspace.Summary> summary() {
-        log.info("[Controller] UserController.summary request"); return CommonResponse.ok(userService.summary()); }
+    public CommonResponse<com.ruda.wcp.module.system.user.dto.response.UserWorkspace.Summary> summary(
+            @Valid @ModelAttribute UserSearchRequest condition) {
+        log.info("[Controller] UserController.summary request"); return CommonResponse.ok(userService.summary(condition)); }
     @GetMapping(USERS + "/management-number-availability")
     public CommonResponse<AvailabilityResponse> managementNumber(@RequestParam @Pattern(regexp="[A-Za-z0-9_-]{1,30}") String number,
             @RequestParam(required=false) @Positive Long exclude) {

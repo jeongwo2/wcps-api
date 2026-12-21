@@ -5,6 +5,7 @@ import com.ruda.wcp.global.response.PageResponse;
 import com.ruda.wcp.global.util.DateTimeUtils;
 import com.ruda.wcp.global.util.ExcelUtils;
 import com.ruda.wcp.module.system.organization.dto.request.DepartmentMemberSearch;
+import com.ruda.wcp.module.system.organization.dto.request.DepartmentAdminSearchRequest;
 import com.ruda.wcp.module.system.organization.dto.request.DepartmentOrderRequest;
 import com.ruda.wcp.module.system.organization.dto.response.DepartmentMemberResponse;
 import java.util.HashSet;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
@@ -110,6 +112,29 @@ public class DepartmentService {
                 .stream()
                 .map(DepartmentTreeResponse::from)
                 .toList();
+    }
+
+    /** 검색 결과에 이르는 상위 경로를 유지한 관리자 조직 트리. */
+    public List<DepartmentTreeResponse> getAdminTree(DepartmentAdminSearchRequest search) {
+        administratorChecker.requireAdministrator();
+        String useYn = search.isIncludeInactive() && YesNo.Y.equals(search.getUseYn())
+                ? "ALL" : search.getUseYn();
+        List<CamelHashMap> rows = departmentMapper.selectDepartmentList(!YesNo.Y.equals(useYn));
+        String keyword = StringUtils.trimToEmpty(search.getKeyword());
+        String mgrKeyword = StringUtils.trimToEmpty(search.getMgrKeyword());
+        Set<Long> managerIds = mgrKeyword.isEmpty() ? Set.of()
+                : new HashSet<>(departmentMapper.selectManagerDepartmentIds(mgrKeyword));
+        rows = ListUtils.filterWithAncestors(rows, row ->
+                        (keyword.isEmpty() || StringUtils.containsIgnoreCase(row.getString("deptNm"), keyword)
+                                || StringUtils.containsIgnoreCase(row.getString("deptCode"), keyword))
+                                && (mgrKeyword.isEmpty() || managerIds.contains(row.getLong("deptId")))
+                                && ("ALL".equals(search.getSrcTypeCode())
+                                        || search.getSrcTypeCode().equals(row.getString("sourceCode")))
+                                && ("ALL".equals(useYn) || useYn.equals(row.getString("useYn"))),
+                row -> row.getLong("deptId"), row -> row.getLong("parentId"));
+        return ListUtils.buildTree(rows, row -> row.getLong("deptId"), row -> row.getLong("parentId"),
+                        (row, children) -> row.put(DepartmentTreeResponse.CHILDREN_KEY, children))
+                .stream().map(DepartmentTreeResponse::from).toList();
     }
 
     /**
@@ -343,10 +368,19 @@ public class DepartmentService {
     public void saveOrder(DepartmentOrderRequest request) {
         String actor = administratorChecker.requireAdministrator(); departmentMapper.lockOrganization();
         var ids = new HashSet<Long>();
-        // 전체 버전을 먼저 검증해 잘못된 묶음 요청은 첫 행조차 변경하지 않는다.
+        Long parentId = null;
+        boolean first = true;
+        // 형제 관계와 전체 버전을 먼저 검증해 잘못된 묶음 요청은 첫 행조차 변경하지 않는다.
         for (var item : request.items()) {
             if (!ids.add(item.deptId())) throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-            if (!Objects.equals(findDepartment(item.deptId()).getLocalDateTime("updatedAt"), item.version()))
+            CamelHashMap department = findDepartment(item.deptId());
+            if (first) {
+                parentId = department.getLong("parentId");
+                first = false;
+            } else if (!Objects.equals(parentId, department.getLong("parentId"))) {
+                throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+            }
+            if (!Objects.equals(department.getLocalDateTime("updatedAt"), item.version()))
                 throw new BusinessException(CommonErrorCode.CONFLICT);
         }
         for (var item : request.items()) {

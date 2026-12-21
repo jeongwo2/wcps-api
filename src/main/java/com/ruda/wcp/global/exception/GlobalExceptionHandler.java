@@ -165,7 +165,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleSchemaMismatch(BadSqlGrammarException ex, HttpServletRequest request) {
         request.setAttribute(UNHANDLED_EXCEPTION_ATTRIBUTE, ex); // tb_sys_log ERROR 행 기록용 (handleUnexpected 와 동일)
         // [주의] 원인(DB 메시지)과 매퍼 XML 위치만 한 줄로 남긴다. SQL 본문·바인딩 값은 남기지 않는다(개인정보 방지). 전체 스택은 DEBUG
-        log.error("[DB 스키마 불일치] 서버 코드와 DB 구조가 다릅니다. database/seed/CHANGEDDL 의 미적용 섹션을 확인하세요. 원인={}, 매퍼={}",
+        log.error("[DB 스키마 불일치] 서버 코드와 DB 구조가 다릅니다. database/seed/CHANGESQL_*.sql 의 미적용 DDL 섹션을 확인하세요. 원인={}, 매퍼={}",
                 StringUtils.sanitizeForLog(NestedExceptionUtils.getMostSpecificCause(ex).getMessage()), mapperFile(ex));
         log.debug("DB schema mismatch stack", ex);
         return toResponse(CommonErrorCode.SCHEMA_MISMATCH, null);

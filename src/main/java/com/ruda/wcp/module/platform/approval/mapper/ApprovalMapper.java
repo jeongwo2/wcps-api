@@ -11,6 +11,7 @@ import org.apache.ibatis.annotations.Param;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.module.platform.approval.model.ApprovalDocument;
 import com.ruda.wcp.module.platform.approval.model.ApprovalLine;
+import com.ruda.wcp.module.platform.approval.model.PortalBoxQuery;
 
 /* ============================================================================
  * 파일명: com.ruda.wcp.module.platform.approval.mapper.ApprovalMapper
@@ -26,6 +27,8 @@ import com.ruda.wcp.module.platform.approval.model.ApprovalLine;
 @Mapper
 public interface ApprovalMapper {
     List<Long> selectDefaultDepartmentHeads(@Param("userId") long userId, @Param("today") LocalDate today);
+    List<Long> selectDepartmentHeadsForDraft(@Param("userId") long userId,
+            @Param("deptId") Long deptId, @Param("today") LocalDate today);
     /** 결재자 후보(사용 중인 사용자, 본인 제외). 조인 결과라 CamelHashMap 로 받는다. */
     List<CamelHashMap> selectApprovers(@Param("excludeUserId") Long excludeUserId);
     /** 결재선 사용자 중 사용 중인 사람 수 (입력 수와 같아야 유효). */
@@ -43,6 +46,8 @@ public interface ApprovalMapper {
     /** 내가 기안한 문서 (status·keyword 가 null 이면 조건 없음). */
     List<ApprovalDocument> selectMyDocuments(@Param("drafterId") Long drafterId,
             @Param("status") String status, @Param("keyword") String keyword);
+    List<ApprovalDocument> selectPortalBoxDocuments(@Param("q") PortalBoxQuery query);
+    long countPortalBoxDocuments(@Param("q") PortalBoxQuery query);
     /** 아직 결정하지 않은 첫 결재선(현재 순서). 모두 끝났으면 빈 값. */
     Optional<ApprovalLine> selectCurrentLine(@Param("aprvDocId") Long aprvDocId);
 
@@ -77,4 +82,21 @@ public interface ApprovalMapper {
     /** 기안자 회수. 결재가 시작됐거나 version 이 다르면 0. */
     int withdrawDocument(@Param("aprvDocId") Long aprvDocId, @Param("drafterId") Long drafterId,
             @Param("version") Long version, @Param("updatedBy") String updatedBy);
+    /** 본인 임시저장만 버전 조건으로 삭제한다. 결재선은 FK CASCADE로 함께 삭제된다. */
+    int deleteDraftDocument(@Param("aprvDocId") Long aprvDocId, @Param("drafterId") Long drafterId,
+            @Param("version") Long version);
+    /** 화면의 양식 ID를 기존 결재 엔진의 formCode로 변환한다. */
+    Optional<CamelHashMap> selectFormById(@Param("formId") Long formId);
+    List<CamelHashMap> selectPortalForms(@Param("userId") Long userId);
+    List<Long> selectRecentFormIds(@Param("userId") Long userId);
+    int countFormFavorites(@Param("userId") Long userId);
+    Long lockFavoriteOwner(@Param("userId") Long userId);
+    int insertFormFavorite(@Param("userId") Long userId, @Param("formId") Long formId);
+    int deleteFormFavorite(@Param("userId") Long userId, @Param("formId") Long formId);
+    int countUserDepartment(@Param("userId") Long userId, @Param("deptId") Long deptId,
+            @Param("today") LocalDate today);
+    int countOwnedFileGroup(@Param("fileGrpId") Long fileGrpId, @Param("loginId") String loginId);
+    int countGroupFiles(@Param("fileGrpId") Long fileGrpId, @Param("fileIds") List<Long> fileIds,
+            @Param("requireClean") boolean requireClean);
+    int countUnsafeGroupFiles(@Param("fileGrpId") Long fileGrpId);
 }

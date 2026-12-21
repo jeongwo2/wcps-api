@@ -44,6 +44,15 @@ public class PositionService {
     private final PositionMapper positionMapper;
     private final AdministratorChecker administratorChecker;
 
+    /** 탭 건수는 목록 검색 조건과 무관하게 전체 유형을 집계한다. */
+    public PositionSummaryResponse getTypeSummary() {
+        administratorChecker.requireAdministrator();
+        CamelHashMap counts = positionMapper.selectTypeSummary();
+        return new PositionSummaryResponse(
+                counts.getLong("rank", 0L), counts.getLong("duty", 0L),
+                counts.getLong("job", 0L), counts.getLong("jobGrp", 0L));
+    }
+
     /** [2 단계] 목록과 건수가 같은 검색 조건을 사용한다. 사용처: 목록 API. */
     public PageResponse<PositionResponse> searchPositions(PositionSearchRequest condition) {
         administratorChecker.requireAdministrator();
@@ -116,6 +125,7 @@ public class PositionService {
                 positionMapper.countUserReferences(before.stdTypeCode(), before.posCode()) > 0) {
             throw new BusinessException(PositionErrorCode.POSITION_IN_USE);
         }
+        validateDeactivation(before, value.getUseYn());
         validate(value, request.getApplySysCodes());
         if (value.isDraft()) value.setUseYn(YesNo.N);
         save(value, request.getVersion());
@@ -162,6 +172,7 @@ public class PositionService {
             if (before.draft() && YesNo.Y.equals(request.getUseYn())) {
                 throw new BusinessException(CommonErrorCode.INVALID_INPUT);
             }
+            validateDeactivation(before, request.getUseYn());
             Position value = model(before);
             value.setUseYn(request.getUseYn());
             value.setChangeReason(request.getChangeReason());
@@ -278,6 +289,14 @@ public class PositionService {
      */
     private void unique(List<Long> ids) {
         if (new HashSet<>(ids).size() != ids.size()) throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+    }
+
+    /** 사용 중인 직급·직책 코드는 새 발령만 막는 상태로 바꾸기 전에 기존 사용자 참조를 확인한다. */
+    private void validateDeactivation(PositionResponse before, String useYn) {
+        if (YesNo.Y.equals(before.useYn()) && YesNo.N.equals(useYn)
+                && positionMapper.countUserReferences(before.stdTypeCode(), before.posCode()) > 0) {
+            throw new BusinessException(PositionErrorCode.POSITION_IN_USE);
+        }
     }
 
     /**

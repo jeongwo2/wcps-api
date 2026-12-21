@@ -13,10 +13,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.response.AvailabilityResponse;
+import com.ruda.wcp.global.validation.UpperSnakeCode;
 import com.ruda.wcp.module.access.role.dto.request.MenuPermissionSaveRequest;
 import com.ruda.wcp.module.access.role.dto.request.RoleDeleteRequest;
 import com.ruda.wcp.module.access.role.dto.request.RoleSaveRequest;
@@ -29,7 +32,9 @@ import com.ruda.wcp.module.access.role.service.RoleService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
 /* ============================================================================
@@ -81,6 +86,14 @@ public class RoleController {
     public CommonResponse<List<RoleOptionResponse>> getRoleOptions() {
         log.info("[Controller] RoleController.getRoleOptions request");
         return CommonResponse.ok(roleService.getRoleOptions());
+    }
+
+    @Operation(summary = "권한그룹 코드 사용 가능 여부")
+    @GetMapping("/code-availability")
+    public CommonResponse<AvailabilityResponse> checkRoleCode(
+            @RequestParam @NotBlank @Size(max = 20) @UpperSnakeCode String code) {
+        log.info("[Controller] RoleController.checkRoleCode request");
+        return CommonResponse.ok(roleService.isRoleCodeAvailable(code));
     }
 
     /**

@@ -56,6 +56,11 @@ mybatis:
 # ---------------------------------------------------------------------
 server:
   port: ${SERVER_PORT:8282}                   # 환경변수 SERVER_PORT 가 없으면 8282
+  # Nginx 가 전달한 X-Forwarded-Proto / For / Host 를 신뢰해 원래 프로토콜·클라이언트 IP 를 복원한다
+  # (Secure 쿠키, 리다이렉트 URL, 감사 로그 IP). Nginx 를 거치지 않는 외부 직접 접근은 방화벽으로 차단한다.
+  forward-headers-strategy: framework
+  # 배포·종료 시 처리 중인 요청을 마친 뒤 종료한다 (무중단 전환 대비, 기본 대기 30초)
+  shutdown: graceful
   servlet:
     # 모든 URL 앞에 /wcps 가 붙는다 (API: /wcps/api/**, health: /wcps/actuator/health)
     # Nginx(http://localhost/wcps/api/) → 127.0.0.1:8282/wcps/api/ 로 경로 변환 없이 그대로 전달한다
@@ -64,6 +69,16 @@ server:
     include-stacktrace: never                 # 스택트레이스 노출 금지
     include-message: never                    # 예외 메시지 노출 금지
     include-binding-errors: never             # 바인딩 오류 상세 노출 금지
+
+# ---------------------------------------------------------------------
+# 3-1. 인증 (JWT + HttpOnly 쿠키, 서버 세션 없음)
+# ---------------------------------------------------------------------
+wcps:
+  jwt:
+    secret: ${WCP_JWT_SECRET:}                # 32바이트 이상. prod 필수(환경변수 또는 ENC(...)), local/dev 는 비우면 기동마다 무작위
+    access-ttl: 30m                           # Access Token 수명 (만료 시 화면이 refresh 로 자동 재발급)
+    refresh-ttl: 8h                           # Refresh Token 수명 (로그인 유지 선택 시 쿠키도 이 기간만큼 유지)
+    cookie-secure: true                       # HTTPS 에서만 쿠키 전송. HTTP 로 개발하는 local 에서만 false
 
 # ---------------------------------------------------------------------
 # 4. 모니터링 (Actuator)

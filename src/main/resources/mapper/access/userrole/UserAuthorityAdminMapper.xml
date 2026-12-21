@@ -1,0 +1,361 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/access/userrole/UserAuthorityAdminMapper.xml
+    프로그램 목적: 권한별 사용자 관리(AMM_MAP_USR) 사용자 목록·그룹 상속·실효 권한·만료 배치 SQL
+    연결 Java   : com.ruda.wcp.module.access.userrole.mapper.UserAuthorityAdminMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지), 정렬은 choose 고정 SQL
+    - 날짜 비교는 CAST 로 H2(MariaDB 모드)·MariaDB 양쪽 호환. 날짜 기준은 Java 가 넘기는 today·baseDate
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.access.userrole.mapper.UserAuthorityAdminMapper">
+
+    <!-- 사용자 목록 공통 조건 (withExpiring=true 일 때만 만료임박 필터 적용) -->
+    <sql id="userWhere">
+         WHERE u.use_yn = 'Y'                                 /* 삭제되지 않은 사용자 */
+        <if test="c.deptId != null">
+           AND COALESCE(ue.dept_id, u.dept_id) = #{c.deptId}
+        </if>
+        <if test="c.userTypeCode == 'EMPLOYEE'">
+           AND u.employee_id IS NOT NULL
+        </if>
+        <if test="c.userTypeCode == 'NON_EMP'">
+           AND u.employee_id IS NULL
+        </if>
+        <if test="c.acctStatus != null">
+           AND u.status_code = #{c.acctStatus}
+        </if>
+        <if test="c.keyword != null">
+           AND (u.login_id LIKE CONCAT('%', #{c.keyword}, '%')
+             OR COALESCE(ue.employee_nm, u.user_nm) LIKE CONCAT('%', #{c.keyword}, '%')
+             OR ue.employee_no LIKE CONCAT('%', #{c.keyword}, '%'))
+        </if>
+        <if test="c.authorGrpId != null">
+           AND EXISTS (SELECT 1 FROM tb_user_author x
+                        WHERE x.user_id = u.user_id AND x.author_grp_id = #{c.authorGrpId}
+                          AND (x.valid_to IS NULL OR x.valid_to >= #{today}))
+        </if>
+        <if test="withExpiring and c.expiringDays != null">
+           AND EXISTS (SELECT 1 FROM tb_user_author x
+                        WHERE x.user_id = u.user_id AND x.valid_to IS NOT NULL
+                          AND x.valid_to >= #{today} AND x.valid_to &lt;= #{limit}
+                          AND (x.valid_from IS NULL OR x.valid_from &lt;= #{today}))
+        </if>
+    </sql>
+
+    <sql id="userFrom">
+          FROM tb_user u                                      /* [사용자] */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+          LEFT JOIN tb_dept d ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)   /* [소속 부서] */
+    </sql>
+
+    <!--
+    .쿼리 Id : selectUsers
+    .목적    : 권한별 사용자 관리 사용자 목록 (회수필요 → 만료임박 → 성명 순)
+    .사용처  : UserAuthorityAdminService.searchUsers
+    .Request : UserSearch, today, limit
+    .Response: CamelHashMap (user_id, login_id, user_nm, dept_nm, user_type_code, acct_status, min_valid_to, revoke_needed)
+    -->
+    <select id="selectUsers" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUsers: 사용자 목록 - 조건: 부서, 유형, 상태, 만료임박, 역할, 검색어 */
+        SELECT t.*
+          FROM (
+                SELECT u.user_id                                         /* 사용자 PK */
+                     , u.login_id                                        /* 로그인 ID */
+                     , COALESCE(ue.employee_nm, u.user_nm) AS user_nm    /* 성명 */
+                     , d.dept_nm                                         /* 소속 부서명 */
+                     , CASE WHEN u.employee_id IS NULL THEN 'NON_EMP' ELSE 'EMPLOYEE' END AS user_type_code  /* 사용자 유형 */
+                     , u.status_code AS acct_status                      /* 계정 상태 */
+                     , (SELECT MIN(x.valid_to) FROM tb_user_author x
+                         WHERE x.user_id = u.user_id AND x.valid_to IS NOT NULL AND x.valid_to >= #{today}
+                           AND (x.valid_from IS NULL OR x.valid_from &lt;= #{today})) AS min_valid_to  /* 가장 가까운 종료일 */
+                     , CASE WHEN u.status_code &lt;> 'ACTIVE' AND EXISTS (
+                              SELECT 1 FROM tb_user_author x WHERE x.user_id = u.user_id
+                                 AND (x.valid_to IS NULL OR x.valid_to >= #{today})) THEN 1 ELSE 0 END AS revoke_needed  /* 회수필요 */
+        <include refid="userFrom"/>
+        <include refid="userWhere"/>
+               ) t
+         ORDER BY
+        <choose>
+            <when test="c.sort == 'user_nm'">
+               t.user_nm, t.user_id
+            </when>
+            <otherwise>
+               t.revoke_needed DESC, CASE WHEN t.min_valid_to IS NULL THEN 1 ELSE 0 END, t.min_valid_to, t.user_nm, t.user_id
+            </otherwise>
+        </choose>
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countUsers" resultType="long">
+        /* countUsers: 사용자 목록 건수 */
+        SELECT COUNT(*)
+        <include refid="userFrom"/>
+        <include refid="userWhere"/>
+    </select>
+
+    <!-- 배지 건수: 만료임박 필터는 빼고(withExpiring 미지정) 같은 조건에서 센다 -->
+    <select id="selectUserBadgeCounts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserBadgeCounts: 만료임박·회수필요 사용자 수 */
+        SELECT COALESCE(SUM(CASE WHEN EXISTS (
+                      SELECT 1 FROM tb_user_author x WHERE x.user_id = u.user_id AND x.valid_to IS NOT NULL
+                         AND x.valid_to >= #{today} AND x.valid_to &lt;= #{limit}
+                         AND (x.valid_from IS NULL OR x.valid_from &lt;= #{today})) THEN 1 ELSE 0 END), 0) AS expiring_cnt   /* 만료임박 */
+             , COALESCE(SUM(CASE WHEN u.status_code &lt;> 'ACTIVE' AND EXISTS (
+                      SELECT 1 FROM tb_user_author x WHERE x.user_id = u.user_id
+                         AND (x.valid_to IS NULL OR x.valid_to >= #{today})) THEN 1 ELSE 0 END), 0) AS revoke_needed_cnt  /* 회수필요 */
+        <include refid="userFrom"/>
+        <include refid="userWhere"/>
+    </select>
+
+    <select id="selectUserDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserDetail: 사용자 상세 헤더 - 조건: userId */
+        SELECT u.user_id                                              /* 사용자 PK */
+             , u.login_id                                             /* 로그인 ID */
+             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm         /* 성명 */
+             , d.dept_nm                                              /* 소속 부서명 */
+             , CASE WHEN u.employee_id IS NULL THEN 'NON_EMP' ELSE 'EMPLOYEE' END AS user_type_code  /* 사용자 유형 */
+             , u.status_code AS acct_status                           /* 계정 상태 */
+             , u.valid_to AS acct_valid_to                            /* 계정 만료일 */
+        <include refid="userFrom"/>
+         WHERE u.user_id = #{userId}
+           AND u.use_yn = 'Y'
+    </select>
+
+    <select id="selectUserForUpdate" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserForUpdate: 저장 직렬화 잠금 - 조건: userId */
+        SELECT user_id, login_id, status_code, valid_to, employee_id
+          FROM tb_user
+         WHERE user_id = #{userId}
+           AND use_yn = 'Y'
+           FOR UPDATE
+    </select>
+
+    <select id="selectEffectiveDepts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectEffectiveDepts: 주소속 + 기준일 유효 겸직 부서 - 조건: userId, baseDate */
+        SELECT COALESCE(ue.dept_id, u.dept_id) AS dept_id, d.dept_nm, 'Y' AS main_yn
+        <include refid="userFrom"/>
+         WHERE u.user_id = #{userId}
+        UNION ALL
+        SELECT c.dept_id, d2.dept_nm, 'N' AS main_yn
+          FROM tb_user_concurrent_post c                           /* [겸직] */
+          JOIN tb_dept d2 ON d2.dept_id = c.dept_id
+         WHERE c.user_id = #{userId} AND c.use_yn = 'Y'
+           AND c.start_date &lt;= #{baseDate} AND (c.end_date IS NULL OR c.end_date >= #{baseDate})
+    </select>
+
+    <select id="selectPersonalAuthorities" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPersonalAuthorities: 개인 예외 권한 - 조건: userId, sysId, since */
+        SELECT ua.user_author_id                                      /* 매핑 PK */
+             , ua.sys_id                                              /* 시스템 PK */
+             , ua.author_grp_id                                       /* 권한그룹 PK */
+             , g.author_grp_code                                      /* 권한그룹 코드 */
+             , g.author_grp_nm                                        /* 권한그룹명 */
+             , COALESCE(ua.data_scope_code, g.data_scope_code) AS data_scope_code  /* 열람범위 */
+             , ua.valid_from                                          /* 유효 시작일 */
+             , ua.valid_to                                            /* 유효 종료일 */
+             , ua.grant_reason                                        /* 부여 사유 */
+             , ua.created_by AS granted_by                            /* 부여자 */
+             , ua.updated_at                                          /* 버전값(낙관적 잠금) */
+             , CASE WHEN EXISTS (
+                    SELECT 1 FROM tb_user_group_member m
+                      JOIN tb_user_group g2 ON g2.user_group_id = m.user_group_id AND g2.use_yn = 'Y'
+                      JOIN tb_user_group_auth ga ON ga.user_group_id = m.user_group_id AND ga.author_grp_id = ua.author_grp_id
+                     WHERE m.user_id = ua.user_id
+                       AND COALESCE(m.valid_to, CAST('9999-12-31' AS DATE)) >= COALESCE(ua.valid_from, CAST('1900-01-01' AS DATE))
+                       AND COALESCE(m.valid_from, CAST('1900-01-01' AS DATE)) &lt;= COALESCE(ua.valid_to, CAST('9999-12-31' AS DATE))
+                       AND COALESCE(ga.valid_to, CAST('9999-12-31' AS DATE)) >= COALESCE(ua.valid_from, CAST('1900-01-01' AS DATE))
+                       AND COALESCE(ga.valid_from, CAST('1900-01-01' AS DATE)) &lt;= COALESCE(ua.valid_to, CAST('9999-12-31' AS DATE))
+                 ) THEN 'Y' ELSE 'N' END AS held_by_group             /* 그룹 중복 여부 */
+          FROM tb_user_author ua
+          JOIN tb_author_grp g ON g.author_grp_id = ua.author_grp_id
+         WHERE ua.user_id = #{userId}
+        <if test="sysId != null">
+           AND ua.sys_id = #{sysId}
+        </if>
+           AND (ua.valid_to IS NULL OR ua.valid_to >= #{since})
+         ORDER BY CASE WHEN ua.valid_to IS NULL THEN 1 ELSE 0 END, ua.valid_to, ua.user_author_id
+    </select>
+
+    <select id="selectInheritedAuthorities" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectInheritedAuthorities: 그룹 상속 역할(기준일 유효) - 조건: userId, sysId, baseDate */
+        SELECT g.user_group_id                                        /* 그룹 PK */
+             , g.group_code                                           /* 그룹 코드 */
+             , g.group_nm                                             /* 그룹명 */
+             , m.join_type_code                                       /* 편입 구분(AUTO 인사연동, MAN 수동) */
+             , ag.author_grp_id                                       /* 권한그룹 PK */
+             , ag.author_grp_code                                     /* 권한그룹 코드 */
+             , ag.author_grp_nm                                       /* 권한그룹명 */
+             , COALESCE(ga.data_scope_code, ag.data_scope_code) AS data_scope_code  /* 열람범위 */
+             , m.valid_from                                           /* 소속 시작일 */
+             , m.valid_to                                             /* 소속 종료일 */
+          FROM tb_user_group_member m                                 /* [그룹 구성원] */
+          JOIN tb_user_group g ON g.user_group_id = m.user_group_id AND g.use_yn = 'Y'
+          JOIN tb_user_group_auth ga ON ga.user_group_id = g.user_group_id
+          JOIN tb_author_grp ag ON ag.author_grp_id = ga.author_grp_id AND ag.use_yn = 'Y'
+         WHERE m.user_id = #{userId}
+        <if test="sysId != null">
+           AND ag.sys_id = #{sysId}
+        </if>
+           AND (m.valid_from IS NULL OR m.valid_from &lt;= #{baseDate}) AND (m.valid_to IS NULL OR m.valid_to >= #{baseDate})
+           AND (ga.valid_from IS NULL OR ga.valid_from &lt;= #{baseDate}) AND (ga.valid_to IS NULL OR ga.valid_to >= #{baseDate})
+         ORDER BY g.group_nm, ag.author_grp_code
+    </select>
+
+    <select id="selectRoleOptions" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRoleOptions: 시스템 역할 + 사용자 보유 상태 - 조건: sysId, userId */
+        SELECT g.author_grp_id                                        /* 권한그룹 PK */
+             , g.author_grp_code                                      /* 권한그룹 코드 */
+             , g.author_grp_nm                                        /* 권한그룹명 */
+             , g.data_scope_code AS default_scope                     /* 기본 열람범위 */
+             , CASE WHEN EXISTS (
+                    SELECT 1 FROM tb_user_group_member m
+                      JOIN tb_user_group g2 ON g2.user_group_id = m.user_group_id AND g2.use_yn = 'Y'
+                      JOIN tb_user_group_auth ga ON ga.user_group_id = m.user_group_id AND ga.author_grp_id = g.author_grp_id
+                     WHERE m.user_id = #{userId}
+                       AND COALESCE(m.valid_to, #{farFuture}) >= #{today}
+                       AND COALESCE(ga.valid_to, #{farFuture}) >= #{today}) THEN 'GROUP'
+                    WHEN EXISTS (
+                    SELECT 1 FROM tb_user_author x
+                     WHERE x.user_id = #{userId} AND x.author_grp_id = g.author_grp_id
+                       AND (x.valid_to IS NULL OR x.valid_to >= #{today})) THEN 'PERSONAL'
+                    ELSE NULL END AS held_by                          /* 보유 구분 */
+          FROM tb_author_grp g
+         WHERE g.sys_id = #{sysId} AND g.use_yn = 'Y'
+         ORDER BY g.prio_ord, g.author_grp_code
+    </select>
+
+    <select id="countGroupHeld" resultType="int">
+        /* countGroupHeld: 기간이 겹치는 그룹 보유 건수 - 조건: userId, authorGrpId, from, to */
+        SELECT COUNT(*)
+          FROM tb_user_group_member m
+          JOIN tb_user_group g ON g.user_group_id = m.user_group_id AND g.use_yn = 'Y'
+          JOIN tb_user_group_auth ga ON ga.user_group_id = m.user_group_id AND ga.author_grp_id = #{authorGrpId}
+         WHERE m.user_id = #{userId}
+           AND COALESCE(m.valid_to, CAST('9999-12-31' AS DATE)) >= #{from}
+           AND COALESCE(m.valid_from, CAST('1900-01-01' AS DATE)) &lt;= #{to}
+           AND COALESCE(ga.valid_to, CAST('9999-12-31' AS DATE)) >= #{from}
+           AND COALESCE(ga.valid_from, CAST('1900-01-01' AS DATE)) &lt;= #{to}
+    </select>
+
+    <select id="countPersonalOverlap" resultType="int">
+        /* countPersonalOverlap: 기간이 겹치는 개인 예외 건수 - 조건: userId, sysId, authorGrpId, from, to */
+        SELECT COUNT(*)
+          FROM tb_user_author ua
+         WHERE ua.user_id = #{userId} AND ua.sys_id = #{sysId} AND ua.author_grp_id = #{authorGrpId}
+        <if test="excludeId != null">
+           AND ua.user_author_id &lt;> #{excludeId}
+        </if>
+           AND COALESCE(ua.valid_to, CAST('9999-12-31' AS DATE)) >= #{from}
+           AND COALESCE(ua.valid_from, CAST('1900-01-01' AS DATE)) &lt;= #{to}
+    </select>
+
+    <select id="selectMappingByRole" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMappingByRole: 같은 사용자·권한그룹의 기존 매핑 - uk_tb_user_author(user_id, author_grp_id) 때문에 재부여는 행을 재사용한다 */
+        SELECT user_author_id, sys_id, valid_from, valid_to
+          FROM tb_user_author
+         WHERE user_id = #{userId} AND author_grp_id = #{authorGrpId}
+    </select>
+
+    <update id="updateUserAuthorityReuse">
+        /* updateUserAuthorityReuse: 종료된 매핑을 새 기간으로 재부여 */
+        UPDATE tb_user_author
+           SET sys_id = #{sysId}
+             , valid_from = #{validFrom}
+             , valid_to = #{validTo}
+             , grant_reason = #{grantReason}
+             , data_scope_code = #{dataScopeCode}
+             , expire_logged_yn = 'N'
+             , updated_by = #{updatedBy}
+         WHERE user_author_id = #{userAuthorId}
+    </update>
+
+    <update id="updateUserAuthorityEnd">
+        /* updateUserAuthorityEnd: 시작된 권한 종료일 지정 회수 - 조건: userAuthorId, version */
+        UPDATE tb_user_author
+           SET valid_to = #{validTo}                                  /* 종료일(어제) */
+             , expire_logged_yn = 'Y'                                 /* 회수 이력이 있으므로 만료 배치 기록 제외 */
+             , updated_by = #{updatedBy}
+         WHERE user_author_id = #{userAuthorId}
+           AND updated_at = #{version}                                /* 낙관적 잠금 */
+    </update>
+
+    <select id="selectRevokeAllTargets" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRevokeAllTargets: 일괄회수 대상 - 조건: userId, sysId */
+        SELECT user_author_id, user_id, sys_id, author_grp_id, valid_from, valid_to, updated_at
+          FROM tb_user_author
+         WHERE user_id = #{userId}
+        <if test="sysId != null">
+           AND sys_id = #{sysId}
+        </if>
+           AND (valid_to IS NULL OR valid_to >= #{today})
+         ORDER BY user_author_id
+    </select>
+
+    <!-- 기준일에 유효한 개인 예외 + 그룹 상속 역할(실효 권한 합산 기반) -->
+    <sql id="effectiveRoles">
+        SELECT ua.author_grp_id, 'PERSONAL' AS source_type, ag.author_grp_code, ag.author_grp_nm
+             , COALESCE(ua.data_scope_code, ag.data_scope_code) AS data_scope_code, ua.valid_from, ua.valid_to
+          FROM tb_user_author ua
+          JOIN tb_author_grp ag ON ag.author_grp_id = ua.author_grp_id AND ag.use_yn = 'Y' AND ag.sys_id = #{sysId}
+         WHERE ua.user_id = #{userId} AND ua.sys_id = #{sysId}
+           AND (ua.valid_from IS NULL OR ua.valid_from &lt;= #{baseDate}) AND (ua.valid_to IS NULL OR ua.valid_to >= #{baseDate})
+        UNION ALL
+        SELECT ga.author_grp_id, 'GROUP' AS source_type, ag.author_grp_code, ag.author_grp_nm
+             , COALESCE(ga.data_scope_code, ag.data_scope_code) AS data_scope_code, m.valid_from, m.valid_to
+          FROM tb_user_group_member m
+          JOIN tb_user_group g ON g.user_group_id = m.user_group_id AND g.use_yn = 'Y'
+          JOIN tb_user_group_auth ga ON ga.user_group_id = g.user_group_id
+          JOIN tb_author_grp ag ON ag.author_grp_id = ga.author_grp_id AND ag.use_yn = 'Y' AND ag.sys_id = #{sysId}
+         WHERE m.user_id = #{userId}
+           AND (m.valid_from IS NULL OR m.valid_from &lt;= #{baseDate}) AND (m.valid_to IS NULL OR m.valid_to >= #{baseDate})
+           AND (ga.valid_from IS NULL OR ga.valid_from &lt;= #{baseDate}) AND (ga.valid_to IS NULL OR ga.valid_to >= #{baseDate})
+    </sql>
+
+    <select id="selectEffectiveRoles" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectEffectiveRoles: 기준일 실효 역할 - 조건: userId, sysId, baseDate */
+        SELECT r.* FROM (
+        <include refid="effectiveRoles"/>
+        ) r
+         ORDER BY r.author_grp_code, r.source_type
+    </select>
+
+    <select id="selectEffectiveMenus" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectEffectiveMenus: 실효 메뉴 버튼 권한(OR 합산) - 조건: userId, sysId, baseDate */
+        SELECT mn.menu_id, mn.menu_code, mn.menu_nm, mn.parent_menu_id
+             , MAX(am.inquire_yn) AS inquire_yn, MAX(am.create_yn) AS create_yn, MAX(am.update_yn) AS update_yn
+             , MAX(am.delete_yn) AS delete_yn, MAX(am.export_yn) AS export_yn
+             , MAX(CASE WHEN r.source_type = 'PERSONAL' THEN 1 ELSE 0 END) AS personal_flag  /* 개인 출처 */
+             , MAX(CASE WHEN r.source_type = 'GROUP' THEN 1 ELSE 0 END) AS group_flag        /* 그룹 출처 */
+          FROM (
+        <include refid="effectiveRoles"/>
+               ) r
+          JOIN tb_author_menu am ON am.author_grp_id = r.author_grp_id
+          JOIN tb_menu mn ON mn.menu_id = am.menu_id AND mn.sys_id = #{sysId} AND mn.use_yn = 'Y'
+         GROUP BY mn.menu_id, mn.menu_code, mn.menu_nm, mn.parent_menu_id
+         ORDER BY mn.menu_id
+    </select>
+
+    <select id="selectExpiredUnlogged" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectExpiredUnlogged: 만료 감사 미기록 개인 예외(배치) - 조건: today */
+        SELECT user_author_id, user_id, sys_id, author_grp_id, valid_from, valid_to
+          FROM tb_user_author
+         WHERE valid_to &lt; #{today} AND expire_logged_yn = 'N'
+         ORDER BY user_author_id
+         LIMIT #{limit}
+    </select>
+
+    <update id="markExpireLogged">
+        /* markExpireLogged: 만료 감사 기록 완료 표시 */
+        UPDATE tb_user_author
+           SET expire_logged_yn = 'Y'
+         WHERE user_author_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+</mapper>

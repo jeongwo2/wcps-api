@@ -36,6 +36,12 @@ public interface FaqMapper {
     /** 목록(분류·정렬순). */
     List<CamelHashMap> selectList(@Param("c") ContentDtos.FaqSearch condition);
 
+    List<CamelHashMap> selectCategories(@Param("keywordPattern") String keywordPattern);
+
+    List<CamelHashMap> selectTop(@Param("size") int size);
+
+    List<CamelHashMap> selectSuggestions(@Param("keywordPattern") String keywordPattern);
+
     /** 사용 중인 FAQ 1건. 없으면 null. */
     CamelHashMap selectOne(@Param("faqId") Long faqId);
 

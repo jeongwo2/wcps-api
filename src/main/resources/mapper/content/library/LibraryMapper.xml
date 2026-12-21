@@ -167,21 +167,61 @@
     .Request : postId(선택)
     .Response: CamelHashMap 목록 (post_id, post_title, post_cntnt, meta_json, created_at, updated_at)
     -->
+    <sql id="portalLibraryFrom">
+          FROM tb_board_post p                                       /* [게시물] */
+          JOIN tb_board b ON b.board_id = p.board_id AND b.board_code = 'BRD_LIBRARY'   /* [게시판] 사내 자료실 */
+                         AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+                         AND b.use_yn = 'Y'
+    </sql>
+
+    <sql id="portalLibraryVisibility">
+         WHERE p.post_status_code = 'NORMAL'                         /* 숨김 자료 제외 */
+           AND (p.post_start_date IS NULL OR p.post_start_date &lt;= CURRENT_DATE())
+           AND (p.post_end_date IS NULL OR p.post_end_date &gt;= CURRENT_DATE())
+           AND (p.scope_code = 'ALL' OR (p.scope_code = 'DEPT' AND EXISTS (
+                 SELECT 1 FROM tb_user u
+                 LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+                  WHERE u.user_id = #{userId}
+                    AND (COALESCE(u.dept_id, e.dept_id) = p.target_dept_id
+                         OR EXISTS (SELECT 1 FROM tb_user_concurrent_post cp
+                                     WHERE cp.user_id = u.user_id
+                                       AND cp.dept_id = p.target_dept_id
+                                       AND cp.use_yn = 'Y'
+                                       AND cp.start_date &lt;= CURRENT_DATE()
+                                       AND (cp.end_date IS NULL OR cp.end_date &gt;= CURRENT_DATE()))
+                    )
+           )))
+    </sql>
+
     <select id="selectPortalDocs" resultType="com.ruda.wcp.global.util.CamelHashMap">
-        /* selectPortalDocs: 사내 자료실 문서 - 조건: 게시 상태, 시스템 WCP, 단건 postId(선택) */
+        /* selectPortalDocs: 사내 자료실 문서 - 게시기간·부서범위는 서버에서 판정 */
         SELECT p.post_id                                             /* 게시물 ID */
              , p.post_title                                          /* 자료명 */
              , p.post_cntnt                                          /* 자료 설명 */
              , p.meta_json                                           /* 분류·문서번호·주관 부서·버전·파일 정보 JSON */
              , p.created_at                                          /* 등록 일시 */
              , p.updated_at                                          /* 개정 일시 */
-          FROM tb_board_post p                                       /* [게시물] */
-          JOIN tb_board b ON b.board_id = p.board_id AND b.board_code = 'BRD_LIBRARY'   /* [게시판] 사내 자료실 */
-                         AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
-         WHERE p.post_status_code = 'NORMAL'                         /* 숨김 자료 제외 */
+        <include refid="portalLibraryFrom"/>
+        <include refid="portalLibraryVisibility"/>
         <if test="postId != null">AND p.post_id = #{postId}</if>
          ORDER BY p.post_id
          LIMIT 500
+    </select>
+
+    <select id="selectPortalDownload" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPortalDownload: 자료·파일 소속과 검사 완료 상태를 함께 확인 */
+        SELECT f.orgnl_file_nm AS file_name
+             , f.storage_key AS storage_key
+        <include refid="portalLibraryFrom"/>
+          JOIN tb_file_grp g ON g.file_grp_id = p.file_grp_id AND g.sys_id = b.sys_id
+          JOIN tb_file f ON f.file_grp_id = g.file_grp_id
+                        AND f.file_status_code = 'ACTIVE' AND f.del_yn = 'N'
+                        AND f.scan_status_code = 'CLEAN'
+                        AND f.storage_provider = 'LOCAL'
+        <include refid="portalLibraryVisibility"/>
+           AND p.post_id = #{postId}
+         ORDER BY f.file_sort_ordr, f.file_id
+         LIMIT 1
     </select>
 
 </mapper>

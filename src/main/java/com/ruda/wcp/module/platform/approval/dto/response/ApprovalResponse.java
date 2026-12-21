@@ -27,7 +27,9 @@ public record ApprovalResponse(
         String docNo,
         Integer currStepNo,
         Integer totStepCnt,
-        List<Line> line) {
+        List<Line> line,
+        Long draftDeptId,
+        Long fileGrpId) {
 
     /**
      * 메소드명 : from
@@ -46,7 +48,7 @@ public record ApprovalResponse(
                 document.getDrafterName(), document.getCreatedAt().toLocalDate(), document.getVersion(),
                 document.getFormCode(), parseFormData(document.getFormDataJson()), document.getDocNo(),
                 document.getCurrStepNo(), document.getTotStepCnt(),
-                lines.stream().map(Line::from).toList());
+                lines.stream().map(Line::from).toList(), document.getDraftDeptId(), document.getFileGrpId());
     }
 
     private static Map<String, Object> parseFormData(String json) {

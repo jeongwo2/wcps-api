@@ -1,16 +1,16 @@
 package com.ruda.wcp.global.util;
 
 import java.nio.charset.StandardCharsets;
-import java.security.Key;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Map;
+
+import javax.crypto.SecretKey;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 
 /* ============================================================================
@@ -77,13 +77,13 @@ public final class JwtTokenUtils {
             throw new IllegalArgumentException("토큰 유효 시간은 0보다 커야 합니다.");
         }
         Instant now = Instant.now();
-        // [주의] setClaims 는 기존 값을 통째로 바꾸므로 반드시 subject·시각 설정보다 먼저 호출한다 (순서가 바뀌면 sub·exp 가 사라짐)
+        // [주의] claims 로 넣은 sub·iat·exp 는 뒤이은 subject·issuedAt·expiration 설정이 덮어쓰므로 이 순서를 유지한다
         return Jwts.builder()
-                .setClaims(claims)
-                .setSubject(subject)
-                .setIssuedAt(Date.from(now))
-                .setExpiration(Date.from(now.plusMillis(expirationMillis)))
-                .signWith(signingKey(secret), SignatureAlgorithm.HS256) // 알고리즘을 명시해 키 길이에 따라 바뀌지 않게 고정
+                .claims(claims)
+                .subject(subject)
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plusMillis(expirationMillis)))
+                .signWith(signingKey(secret), Jwts.SIG.HS256) // 알고리즘을 명시해 키 길이에 따라 바뀌지 않게 고정
                 .compact();
     }
 
@@ -96,7 +96,7 @@ public final class JwtTokenUtils {
      * @throws IllegalArgumentException 비밀키 설정 오류 (토큰 문제가 아니라 서버 설정 문제이므로 숨기지 않는다)
      */
     public static TokenStatus validate(String secret, String token) {
-        Key key = signingKey(secret);
+        SecretKey key = signingKey(secret);
         if (token == null || token.isBlank()) {
             return TokenStatus.INVALID;
         }
@@ -148,16 +148,16 @@ public final class JwtTokenUtils {
         return parseClaims(secret, token).getSubject();
     }
 
-    private static Claims parse(Key key, String token) {
-        // parseClaimsJws: 서명된 토큰(JWS)만 허용 → 서명 없는 토큰은 예외로 거부된다
-        return Jwts.parserBuilder()
-                .setSigningKey(key)
+    private static Claims parse(SecretKey key, String token) {
+        // parseSignedClaims: 서명된 토큰(JWS)만 허용 → 서명 없는 토큰은 예외로 거부된다
+        return Jwts.parser()
+                .verifyWith(key)
                 .build()
-                .parseClaimsJws(token)
-                .getBody();
+                .parseSignedClaims(token)
+                .getPayload();
     }
 
-    private static Key signingKey(String secret) {
+    private static SecretKey signingKey(String secret) {
         byte[] secretBytes = secret == null ? new byte[0] : secret.getBytes(StandardCharsets.UTF_8);
         // 약한(짧은)·기본 비밀키는 서명·검증 전에 거부한다
         if (secretBytes.length < MIN_HMAC_SECRET_BYTES) {

@@ -95,6 +95,11 @@ public class ApprovalService {
         return approvalMapper.selectApprovers(currentUserId()).stream().map(ApproverResponse::from).toList();
     }
 
+    /**
+     * 메소드명 : getDefaultLine
+     * 하는 일  : 결재선을 비우고 상신할 때 쓰는 기본 결재선(내 부서장). 부서장이 둘 이상이면 임의로 고르지 않고 충돌(409)로 거부한다.
+     * <pre>[사용처] ApprovalController.getDefaultLine, submit·updateDraft(결재선 미지정 상신)</pre>
+     */
     public List<Long> getDefaultLine() {
         var heads = approvalMapper.selectDefaultDepartmentHeads(currentUserId(), DateTimeUtils.today());
         if (heads.size() > 1) throw new BusinessException(CommonErrorCode.CONFLICT);
@@ -134,7 +139,7 @@ public class ApprovalService {
     public ApprovalSubmitResponse submit(ApprovalSubmitRequest request) {
         String loginId = currentUserProvider.getLoginId();
         Long drafterId = userIdResolver.requireUserId(loginId);
-        if (!request.isDraft() && noLines(request)) request.setLine(getDefaultLine());
+        fillDefaultLineIfSubmitting(request);
         Draft draft = prepare(request, drafterId);
         ApprovalDocument document = buildDocument(request, draft, drafterId);
         document.setVersion(0L);
@@ -157,17 +162,8 @@ public class ApprovalService {
     public ApprovalSubmitResponse updateDraft(Long aprvDocId, Long version, ApprovalSubmitRequest request) {
         String loginId = currentUserProvider.getLoginId();
         Long drafterId = userIdResolver.requireUserId(loginId);
-        ApprovalDocument current = findDocument(aprvDocId);
-        if (!drafterId.equals(current.getDrafterId())) {
-            throw new BusinessException(ApprovalErrorCode.DOCUMENT_NOT_FOUND); // 남의 문서는 존재 여부를 알리지 않는다
-        }
-        if (!STATUS_DRAFT.equals(current.getStatusCode())) {
-            throw new BusinessException(ApprovalErrorCode.INVALID_STATE);
-        }
-        if (!current.getVersion().equals(version)) {
-            throw new BusinessException(ApprovalErrorCode.CONCURRENT_MODIFICATION);
-        }
-        if (!request.isDraft() && noLines(request)) request.setLine(getDefaultLine());
+        requireEditableDraft(findDocument(aprvDocId), drafterId, version);
+        fillDefaultLineIfSubmitting(request);
         Draft draft = prepare(request, drafterId);
         ApprovalDocument document = buildDocument(request, draft, drafterId);
         document.setAprvDocId(aprvDocId);
@@ -181,6 +177,16 @@ public class ApprovalService {
         if (!request.isDraft()) publishSubmitted(document);
         log.info("[결재] 임시저장 {} 완료: aprvDocId={}", request.isDraft() ? "수정" : "상신 전환", aprvDocId);
         return new ApprovalSubmitResponse(aprvDocId, document.getStatusCode(), version + 1);
+    }
+
+    /** 포털 임시저장함에서 본인 문서만 버전 확인 후 삭제한다. 상신 문서는 삭제할 수 없다. */
+    @Transactional
+    public void deleteDraft(Long aprvDocId, Long version) {
+        Long drafterId = currentUserId();
+        requireEditableDraft(findDocument(aprvDocId), drafterId, version);
+        if (approvalMapper.deleteDraftDocument(aprvDocId, drafterId, version) != 1) {
+            throw new BusinessException(ApprovalErrorCode.CONCURRENT_MODIFICATION);
+        }
     }
 
     /**
@@ -222,12 +228,7 @@ public class ApprovalService {
 
         // [1 단계] 문서가 결재 중이고, 화면이 본 버전과 같은지(낙관적 잠금) 확인
         ApprovalDocument document = findDocument(aprvDocId);
-        if (!STATUS_PROGRESS.equals(document.getStatusCode())) {
-            throw new BusinessException(ApprovalErrorCode.INVALID_STATE);
-        }
-        if (!document.getVersion().equals(request.version())) {
-            throw new BusinessException(ApprovalErrorCode.CONCURRENT_MODIFICATION);
-        }
+        requireInProgress(document, request.version());
 
         // [2 단계] 반려 사유와 현재 결재 순서 본인 여부 확인
         String comment = request.comment() == null ? "" : request.comment().trim();
@@ -235,11 +236,7 @@ public class ApprovalService {
         if (reject && comment.isBlank()) {
             throw new BusinessException(ApprovalErrorCode.REJECT_COMMENT_REQUIRED);
         }
-        ApprovalLine current = approvalMapper.selectCurrentLine(aprvDocId)
-                .orElseThrow(() -> new BusinessException(ApprovalErrorCode.INVALID_STATE));
-        if (!approverId.equals(current.getApproverId())) {
-            throw new BusinessException(ApprovalErrorCode.NOT_CURRENT_APPROVER);
-        }
+        ApprovalLine current = requireCurrentApprover(aprvDocId, approverId);
 
         // [3 단계] 결재선 결정 기록 → 문서 상태 전이. 영향 행이 0 이면 다른 사용자가 먼저 처리한 것
         if (approvalMapper.updateLineDecision(current.getAprvLineId(), approverId, request.decision(), comment) == 0) {
@@ -253,7 +250,7 @@ public class ApprovalService {
             throw new BusinessException(ApprovalErrorCode.CONCURRENT_MODIFICATION);
         }
         // 최종 상태(승인·반려)가 되면 원천 업무(휴가 등)가 자기 상태를 동기화하도록 알린다. 진행 중(PROGRESS)이면 알리지 않는다
-        if (STATUS_APPROVED.equals(nextStatus) || STATUS_REJECTED.equals(nextStatus)) {
+        if (isFinalStatus(nextStatus)) {
             eventPublisher.publishEvent(new ApprovalCompletedEvent(aprvDocId, document.getResourceType(), document.getResourceId(),
                     STATUS_APPROVED.equals(nextStatus), comment));
         }
@@ -286,6 +283,51 @@ public class ApprovalService {
     // [내부] 검증 · 상태 계산 · 조회 보조
     // ------------------------------------------------------------------------
 
+    /** 임시저장 수정 가능 조건: 기안자 본인(남의 문서는 존재 여부를 알리지 않는다) → 임시저장 상태 → 화면이 본 버전과 같음. */
+    private static void requireEditableDraft(ApprovalDocument document, Long drafterId, Long version) {
+        if (!drafterId.equals(document.getDrafterId())) {
+            throw new BusinessException(ApprovalErrorCode.DOCUMENT_NOT_FOUND);
+        }
+        if (!STATUS_DRAFT.equals(document.getStatusCode())) {
+            throw new BusinessException(ApprovalErrorCode.INVALID_STATE);
+        }
+        if (!document.getVersion().equals(version)) {
+            throw new BusinessException(ApprovalErrorCode.CONCURRENT_MODIFICATION);
+        }
+    }
+
+    /** 결재 처리 가능 조건: 문서가 결재 중(PROGRESS)이고 화면이 본 버전과 같아야 한다. */
+    private static void requireInProgress(ApprovalDocument document, Long version) {
+        if (!STATUS_PROGRESS.equals(document.getStatusCode())) {
+            throw new BusinessException(ApprovalErrorCode.INVALID_STATE);
+        }
+        if (!document.getVersion().equals(version)) {
+            throw new BusinessException(ApprovalErrorCode.CONCURRENT_MODIFICATION);
+        }
+    }
+
+    /** 지금 결재 순서(WAIT)의 결재자가 로그인 사용자 본인인지 확인하고 그 결재선 행을 돌려준다. */
+    private ApprovalLine requireCurrentApprover(Long aprvDocId, Long approverId) {
+        ApprovalLine current = approvalMapper.selectCurrentLine(aprvDocId)
+                .orElseThrow(() -> new BusinessException(ApprovalErrorCode.INVALID_STATE));
+        if (!approverId.equals(current.getApproverId())) {
+            throw new BusinessException(ApprovalErrorCode.NOT_CURRENT_APPROVER);
+        }
+        return current;
+    }
+
+    /** 승인·반려로 끝난 최종 상태인지(원천 업무에 알려야 하는 상태). */
+    private static boolean isFinalStatus(String status) {
+        return STATUS_APPROVED.equals(status) || STATUS_REJECTED.equals(status);
+    }
+
+    /** 상신(임시저장 아님)인데 결재선이 비었으면 내 부서장을 기본 결재선으로 채운다. */
+    private void fillDefaultLineIfSubmitting(ApprovalSubmitRequest request) {
+        if (!request.isDraft() && noLines(request)) {
+            request.setLine(getDefaultLine());
+        }
+    }
+
     /** 결정 직후의 문서 상태. 반려=REJECTED, 승인 후 다음 결재자가 남았으면 PROGRESS, 마지막이면 APPROVED. */
     private String nextStatus(Long aprvDocId, boolean reject) {
         if (reject) {
@@ -310,6 +352,15 @@ public class ApprovalService {
 
     /** 요청을 검증하고 정리한다: 양식 존재, 결재선 구성(참조 뒤로), 전결 가능 여부, 양식 입력값 크기. */
     private Draft prepare(ApprovalSubmitRequest request, Long drafterId) {
+        if (request.getTitle() == null || request.getContent() == null
+                || (!request.isDraft() && (request.getTitle().isBlank() || request.getContent().isBlank()))) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        if (request.getDraftDeptId() != null && approvalMapper.countUserDepartment(
+                drafterId, request.getDraftDeptId(), DateTimeUtils.today()) == 0) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN);
+        }
+        validateFiles(request);
         CamelHashMap form = null;
         if (StringUtils.isNotBlank(request.getFormCode())) {
             form = approvalMapper.selectForm(request.getFormCode().trim())
@@ -326,6 +377,23 @@ public class ApprovalService {
             throw new BusinessException(ApprovalErrorCode.FORM_DATA_INVALID); // 휴가 양식은 기간이 있어야 원천 업무를 만들 수 있다
         }
         return new Draft(form, specs, formDataJson);
+    }
+
+    private void validateFiles(ApprovalSubmitRequest request) {
+        List<Long> ids = request.getFileIds() == null ? List.of() : request.getFileIds();
+        if (request.getFileGrpId() == null) {
+            if (!ids.isEmpty()) throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+            return;
+        }
+        String loginId = currentUserProvider.getLoginId();
+        if (approvalMapper.countOwnedFileGroup(request.getFileGrpId(), loginId) != 1) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN);
+        }
+        if (ids.stream().anyMatch(id -> id == null || id <= 0) || new HashSet<>(ids).size() != ids.size()
+                || (!ids.isEmpty() && approvalMapper.countGroupFiles(request.getFileGrpId(), ids, !request.isDraft()) != ids.size())
+                || (!request.isDraft() && approvalMapper.countUnsafeGroupFiles(request.getFileGrpId()) > 0)) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
     }
 
     /** lines(유형 포함)를 우선하고, 없으면 line(ID 목록)을 모두 결재(APPR)로 본다. 참조(CC)는 항상 뒤로 보낸다. */
@@ -356,6 +424,8 @@ public class ApprovalService {
         document.setDrafterId(drafterId);
         document.setFormCode(request.getFormCode() == null ? null : request.getFormCode().trim());
         document.setFormDataJson(draft.formDataJson());
+        document.setDraftDeptId(request.getDraftDeptId());
+        document.setFileGrpId(request.getFileGrpId());
         document.setTotStepCnt((int) draft.specs().stream().filter(spec -> !LINE_TYPE_CC.equals(spec.type())).count());
         document.setCurrStepNo(request.isDraft() || document.getTotStepCnt() == 0 ? 0 : 1);
         return document;
@@ -398,6 +468,10 @@ public class ApprovalService {
      * 전결 허용은 결재(APPR) 유형이고 양식의 전결 가능 직책과 결재자 직책이 같을 때만 허용한다(화면 값을 믿지 않고 서버가 판단).
      */
     private void validateLine(List<LineSpec> specs, Long drafterId, boolean draft, CamelHashMap form) {
+        long actionCount = specs.stream().filter(spec -> !LINE_TYPE_CC.equals(spec.type())).count();
+        if (actionCount > 10 || specs.size() - actionCount > 30) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
         boolean hasApprover = specs.stream().anyMatch(spec -> !LINE_TYPE_CC.equals(spec.type()));
         if (!draft && !hasApprover) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);

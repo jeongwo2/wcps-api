@@ -40,6 +40,18 @@ public class HistoryRecorder {
     public static final String TARGET_CODE = "CODE";
     /** 권한그룹(역할) 변경 이력의 대상 구분 (tb_master_change_his.target_code) */
     public static final String TARGET_ROLE = "ROLE";
+    /** 메뉴권한 관리(AMM_MENU_AUTH) 역할 매트릭스 변경 이력의 target_code. */
+    public static final String TARGET_ROLE_MATRIX = "ROLE_MATRIX";
+    // [변경 2026.12.15] 게시판 관리(CSM_BRD_MGT) 이력 대상: 게시판 설정 / 게시물 조치 / 댓글 조치
+    public static final String TARGET_BOARD = "BOARD";
+    public static final String TARGET_BOARD_POST = "BOARD_POST";
+    public static final String TARGET_BOARD_CMT = "BOARD_CMT";
+    // [변경 2026.12.15] 공지사항 관리(CSM_NOTI_MGT) 이력 대상
+    public static final String TARGET_NOTICE = "NOTICE";
+    public static final String TARGET_BATCH_JOB = "BATCH_JOB";
+    public static final String TARGET_BATCH_RUN = "BATCH_RUN";
+    // [변경 2026.12.15] 알림 템플릿 관리(CSM_MSG_TPL) 이력 대상
+    public static final String TARGET_NOTIF_TPL = "NOTIF_TPL";
     public static final String MASTER_CREATE = "CREATE";
     public static final String MASTER_UPDATE = "UPDATE";
     public static final String MASTER_DELETE = "DELETE";
@@ -79,6 +91,18 @@ public class HistoryRecorder {
         historyMapper.insertMasterChange(withLoginId(new CamelHashMap())
                 .set("targetCode", targetCode).set("targetKey", targetKey).set("refId", refId).set("actionCode", actionCode)
                 .set("beforeVal", beforeVal).set("afterVal", afterVal));
+    }
+
+    /**
+     * 기준정보 변경 이력(대상명·변경 사유 포함). 사유가 필요한 변경(예: 메뉴권한 매트릭스 저장)에서 사용한다.
+     * @param targetNm 대상 표시명(NULL 허용)
+     * @param changeReason 변경 사유(NULL 허용, 500자 이내)
+     */
+    public void recordMasterChange(String targetCode, String targetKey, String targetNm, Long refId, String actionCode,
+            String beforeVal, String afterVal, String changeReason) {
+        historyMapper.insertMasterChange(withLoginId(new CamelHashMap())
+                .set("targetCode", targetCode).set("targetKey", targetKey).set("targetNm", targetNm).set("refId", refId)
+                .set("actionCode", actionCode).set("beforeVal", beforeVal).set("afterVal", afterVal).set("changeReason", changeReason));
     }
 
     /** 수행자 로그인 ID 를 한 곳에서 채운다 (미인증이면 NULL). 4개 기록 메서드가 공통으로 사용. */

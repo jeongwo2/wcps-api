@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
 import com.ruda.wcp.global.response.SaveResponse;
+import com.ruda.wcp.global.response.AvailabilityResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.ListUtils;
 import com.ruda.wcp.module.access.menu.MenuErrorCode;
@@ -22,6 +23,8 @@ import com.ruda.wcp.module.access.menu.dto.request.MenuBaseRequest;
 import com.ruda.wcp.module.access.menu.dto.request.MenuReorderRequest;
 import com.ruda.wcp.module.access.menu.dto.request.MenuUpdateRequest;
 import com.ruda.wcp.module.access.menu.dto.response.MenuDetailResponse;
+import com.ruda.wcp.module.access.menu.dto.response.MenuDeleteCheckResponse;
+import com.ruda.wcp.module.access.menu.dto.response.MenuNextIdResponse;
 import com.ruda.wcp.module.access.menu.dto.response.MenuTreeResponse;
 import com.ruda.wcp.module.access.menu.mapper.MenuMapper;
 import com.ruda.wcp.module.access.menu.model.Menu;
@@ -94,6 +97,29 @@ public class MenuService {
         return MenuDetailResponse.from(findMenu(sysId, menuId));
     }
 
+    public MenuDeleteCheckResponse getDeleteCheck(Long sysId, Long menuId) {
+        administratorChecker.requireAdministrator();
+        findMenu(sysId, menuId);
+        return new MenuDeleteCheckResponse(menuMapper.countChildMenus(menuId), menuMapper.countMenuAuthor(menuId),
+                menuMapper.countMenuFavorite(menuId), menuMapper.countMenuProgram(menuId));
+    }
+
+    public AvailabilityResponse isMenuCodeAvailable(Long sysId, String code) {
+        administratorChecker.requireAdministrator();
+        applicationService.requireSystem(sysId);
+        return new AvailabilityResponse(code, menuMapper.countMenuCode(sysId, code, null) == 0);
+    }
+
+    public MenuNextIdResponse getNextMenuId(Long sysId, Long parentMenuId) {
+        administratorChecker.requireAdministrator();
+        applicationService.requireSystem(sysId);
+        if (parentMenuId != null) {
+            findMenu(sysId, parentMenuId);
+        }
+        long id = nextMenuId(parentMenuId, new HashSet<>(menuMapper.selectAllMenuIdsSnapshot()));
+        return new MenuNextIdResponse(id, MenuIdPolicy.level(id));
+    }
+
     /**
      * 메소드명 : createMenu
      * 하는 일  : [2 단계] 메뉴 등록. 시스템 확인 → 코드 중복 → 상위 메뉴 확인 → 저장
@@ -112,6 +138,7 @@ public class MenuService {
         menuMapper.lockMenuNamespace();
         validateCode(menu);
         validateParent(menu);
+        validateRootType(menu);
         menu.setMenuId(nextMenuId(menu.getParentMenuId(), new HashSet<>(menuMapper.selectAllMenuIds())));
         menu.markCreatedBy(loginId);
         // [주의] 동시 등록이 코드 검사를 함께 통과하면 UNIQUE(sys_id, menu_code) 위반 → GlobalExceptionHandler 가 409(COM_409)
@@ -133,8 +160,12 @@ public class MenuService {
         CamelHashMap before = findMenu(sysId, menuId);
 
         Menu menu = request.toModel(sysId, menuId);
+        if (!Objects.equals(before.getString("menuCode"), menu.getMenuCode())) {
+            throw new BusinessException(MenuErrorCode.MENU_CODE_IMMUTABLE);
+        }
         validateCode(menu);
         validateParent(menu);
+        validateRootType(menu);
         if (!Objects.equals(before.getLong("parentMenuId"), menu.getParentMenuId())) {
             // 재채번 전에 버전을 검사해 충돌한 요청이 참조 데이터를 이동시키지 않게 한다.
             if (!Objects.equals(menuMapper.selectMenuVersion(menuId), request.getVersion())) {
@@ -205,7 +236,7 @@ public class MenuService {
     }
 
     /** 메뉴 코드는 시스템 안에서 중복될 수 없다 (수정은 자기 자신 제외). */
-    private void validateCode(Menu menu) {
+    public void validateCode(Menu menu) {
         if (menuMapper.countMenuCode(menu.getSysId(), menu.getMenuCode(), menu.getMenuId()) > 0) {
             throw new BusinessException(MenuErrorCode.MENU_CODE_DUPLICATED);
         }
@@ -222,7 +253,7 @@ public class MenuService {
      *  [사용처] createMenu
      * </pre>
      */
-    private long nextMenuId(Long parentId, Set<Long> used) {
+    public long nextMenuId(Long parentId, Set<Long> used) {
         try {
             return MenuIdPolicy.next(parentId, used);
         } catch (IllegalArgumentException error) {
@@ -234,7 +265,7 @@ public class MenuService {
      * 상위 변경 시 하위 메뉴도 함께 재채번한다. FK를 유지한 복제·참조 이전으로 권한·감사 연결을 보존한다.
      * 호출한 updateMenu 트랜잭션이 실패하면 전체 이전도 함께 롤백된다.
      */
-    private long reparentMenuIds(Long sysId, Long rootId, Long parentId) {
+    public long reparentMenuIds(Long sysId, Long rootId, Long parentId) {
         List<CamelHashMap> all = menuMapper.selectMenuList(sysId);
         Map<Long, CamelHashMap> byId = ListUtils.toMap(all, row -> row.getLong("menuId"));
         List<Long> subtree = new ArrayList<>();
@@ -265,6 +296,7 @@ public class MenuService {
             menuMapper.moveMenuParents(entry.getKey(), entry.getValue());
             menuMapper.moveAuthorReferences(entry.getKey(), entry.getValue());
             menuMapper.moveProgramReferences(entry.getKey(), entry.getValue());
+            menuMapper.moveFavoriteReferences(entry.getKey(), entry.getValue());
             menuMapper.moveAuditReferences(entry.getKey(), entry.getValue());
         }
         for (Long oldId : subtree) menuMapper.deleteMenu(sysId, oldId);
@@ -278,7 +310,7 @@ public class MenuService {
      * @param menu 저장할 메뉴 (등록은 menuId = null)
      * @throws BusinessException MNU_002
      */
-    private void validateParent(Menu menu) {
+    public void validateParent(Menu menu) {
         Long parentId = menu.getParentMenuId();
         if (parentId == null) {
             return;
@@ -294,8 +326,15 @@ public class MenuService {
         }
     }
 
+    /** 9자리 대분류 블록은 화면 링크가 아닌 폴더 메뉴로 유지한다. */
+    public void validateRootType(Menu menu) {
+        if (menu.getParentMenuId() == null && !MenuBaseRequest.TYPE_GROUP.equals(menu.getMenuTypeCode())) {
+            throw new BusinessException(MenuErrorCode.ROOT_MUST_BE_GROUP);
+        }
+    }
+
     /** 시스템·PK 로 메뉴 조회, 없으면 COM_404 (다른 시스템 메뉴도 없음으로 처리). */
-    private CamelHashMap findMenu(Long sysId, Long menuId) {
+    public CamelHashMap findMenu(Long sysId, Long menuId) {
         return menuMapper.selectMenu(sysId, menuId)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
     }

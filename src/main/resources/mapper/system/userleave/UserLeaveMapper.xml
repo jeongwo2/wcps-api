@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/system/userleave/UserLeaveMapper.xml
+    프로그램 목적: 휴직·복직·퇴사 신청(tb_user_leave) 조회·등록·처리 SQL
+    연결 Java   : com.ruda.wcp.module.system.userleave.mapper.UserLeaveMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL
+    - 조인 조회는 CamelHashMap, 단일 테이블 INSERT 는 UserLeave 모델
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.system.userleave.mapper.UserLeaveMapper">
+
+    <sql id="leaveJoinColumns">
+        l.leave_id                                                   /* 신청 ID */
+      , l.user_id                                                    /* 대상 사원 ID */
+      , u.login_id                                                   /* 로그인 계정 ID */
+      , COALESCE(ue.employee_nm, u.user_nm) AS user_nm                                                    /* 사원명 */
+      , d.dept_nm                                                    /* 소속 부서명 */
+      , l.leave_type_code                                            /* 신청 구분(휴직·복직·퇴사) */
+      , l.reason_code                                                /* 사유 코드 */
+      , l.reason_dtl AS reason_detail                                /* 사유 상세 */
+      , l.start_date                                                 /* 시작일(시행일) */
+      , l.end_date                                                   /* 종료 예정일(휴직만) */
+      , l.status_code                                                /* 처리 상태 */
+      , l.decided_at                                                 /* 처리 일시 */
+      , l.decided_by                                                 /* 처리자 */
+      , l.created_at                                                 /* 신청 일시 */
+    </sql>
+
+    <sql id="leaveJoinFrom">
+          FROM tb_user_leave l                                       /* [휴직·퇴사 신청] */
+          JOIN tb_user u ON u.user_id = l.user_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id                    /* 대상 사원 */
+          LEFT JOIN tb_dept d ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)   /* 소속 부서 */
+    </sql>
+
+    <sql id="leaveSearchWhere">
+        <where>
+            <if test="keyword != null and keyword != ''">
+            AND (COALESCE(ue.employee_nm, u.user_nm) LIKE CONCAT('%', #{keyword}, '%')
+                 OR u.login_id LIKE CONCAT('%', #{keyword}, '%'))    /* 사원명 또는 로그인 ID 부분 일치 */
+            </if>
+            <if test="leaveTypeCode != null and leaveTypeCode != ''">
+            AND l.leave_type_code = #{leaveTypeCode}                 /* 신청 구분 */
+            </if>
+            <if test="statusCode != null and statusCode != ''">
+            AND l.status_code = #{statusCode}                        /* 처리 상태 */
+            </if>
+        </where>
+    </sql>
+
+    <!--
+    .쿼리 Id : selectLeaveList
+    .목적 : 휴직·퇴사 신청 목록
+    .사용처 : UserLeaveService.getLeaves
+    .기능 : 신청 최신순 페이징 조회
+    .Request : keyword, leaveTypeCode, statusCode, page, size
+    .Response : CamelHashMap 목록
+    -->
+    <select id="selectLeaveList" parameterType="com.ruda.wcp.module.system.userleave.dto.request.LeaveSearchRequest"
+            resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectLeaveList: 휴직·퇴사 신청 목록 - 조건: keyword, leaveTypeCode, statusCode, page, size */
+        SELECT <include refid="leaveJoinColumns"/>
+        <include refid="leaveJoinFrom"/>
+        <include refid="leaveSearchWhere"/>
+         ORDER BY l.created_at DESC, l.leave_id DESC                 /* 신청 최신순 고정 */
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countLeaveList" parameterType="com.ruda.wcp.module.system.userleave.dto.request.LeaveSearchRequest"
+            resultType="long">
+        /* countLeaveList: 휴직·퇴사 신청 건수 - 조건: keyword, leaveTypeCode, statusCode */
+        SELECT COUNT(*)
+        <include refid="leaveJoinFrom"/>
+        <include refid="leaveSearchWhere"/>
+    </select>
+
+    <select id="selectLeave" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectLeave: 신청 단건(사원 정보 포함) - 조건: leaveId */
+        SELECT <include refid="leaveJoinColumns"/>
+        <include refid="leaveJoinFrom"/>
+         WHERE l.leave_id = #{leaveId}                               /* PK 조건 */
+    </select>
+
+    <select id="selectLeaveModel" resultType="com.ruda.wcp.module.system.userleave.model.UserLeave">
+        /* selectLeaveModel: 신청 단건 모델 - 조건: leaveId */
+        SELECT leave_id                                              /* 신청 ID */
+             , user_id                                               /* 대상 사원 ID */
+             , leave_type_code                                       /* 신청 구분 */
+             , reason_code                                           /* 사유 코드 */
+             , reason_dtl AS reason_detail                           /* 사유 상세 */
+             , start_date                                            /* 시작일 */
+             , end_date                                              /* 종료 예정일 */
+             , status_code                                           /* 처리 상태 */
+             , decided_at                                            /* 처리 일시 */
+             , decided_by                                            /* 처리자 */
+             , created_at                                            /* 등록 일시 */
+             , created_by                                            /* 등록자 */
+             , updated_at                                            /* 수정 일시 */
+             , updated_by                                            /* 수정자 */
+          FROM tb_user_leave                                         /* [휴직·퇴사 신청] */
+         WHERE leave_id = #{leaveId}                                 /* PK 조건 */
+    </select>
+
+    <select id="selectUserByLoginId" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserByLoginId: 로그인 ID 로 사원 조회 - 조건: loginId */
+        SELECT u.user_id                                             /* 사원 ID */
+             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm        /* 사원명 */
+             , u.status_code                                         /* 재직 상태(ACTIVE·ON_LEAVE·RETIRED) */
+             , u.use_yn                                              /* 계정 사용 여부 */
+          FROM tb_user u                                             /* [사용자] */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id /* [직원] */
+         WHERE u.login_id = #{loginId}                               /* 로그인 계정 ID */
+    </select>
+
+    <select id="selectUserState" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserState: 사원 현재 상태 조회 - 조건: userId */
+        SELECT u.user_id                                             /* 사원 ID */
+             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm        /* 사원명 */
+             , u.status_code                                         /* 재직 상태(ACTIVE·ON_LEAVE·RETIRED) */
+             , u.use_yn                                              /* 계정 사용 여부 */
+          FROM tb_user u                                             /* [사용자] */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id /* [직원] */
+         WHERE u.user_id = #{userId}                                 /* PK 조건 */
+    </select>
+
+    <select id="countPendingByUser" resultType="long">
+        /* countPendingByUser: 사원의 처리 대기(신청) 건수 - 조건: userId */
+        SELECT COUNT(*)
+          FROM tb_user_leave                                         /* [휴직·퇴사 신청] */
+         WHERE user_id = #{userId}                                   /* 대상 사원 */
+           AND status_code = 'REQUESTED'                             /* 신청 상태 */
+    </select>
+
+    <insert id="insertLeave" parameterType="com.ruda.wcp.module.system.userleave.model.UserLeave"
+            useGeneratedKeys="true" keyProperty="leaveId" keyColumn="leave_id">
+        /* insertLeave: 휴직·복직·퇴사 신청 등록 - 값: userId, leaveTypeCode, reasonCode, reasonDetail, startDate, endDate, statusCode */
+        INSERT INTO tb_user_leave (                                  /* [휴직·퇴사 신청] */
+               user_id                                               /* 대상 사원 ID */
+             , leave_type_code                                       /* 신청 구분 */
+             , reason_code                                           /* 사유 코드 */
+             , reason_dtl                                            /* 사유 상세 */
+             , start_date                                            /* 시작일 */
+             , end_date                                              /* 종료 예정일 */
+             , status_code                                           /* 처리 상태 */
+             , created_by                                            /* 등록자 */
+             , updated_by                                            /* 수정자 */
+        ) VALUES (
+               #{userId}                                             /* 대상 사원 ID */
+             , #{leaveTypeCode}                                      /* 신청 구분 */
+             , #{reasonCode}                                         /* 사유 코드 */
+             , #{reasonDetail}                                       /* 사유 상세 */
+             , #{startDate}                                          /* 시작일 */
+             , #{endDate}                                            /* 종료 예정일 */
+             , #{statusCode}                                         /* 처리 상태 */
+             , #{createdBy}                                          /* 등록자 */
+             , #{updatedBy}                                          /* 수정자 */
+        )
+    </insert>
+
+    <update id="updateLeaveDecision">
+        /* updateLeaveDecision: 신청 처리(승인·반려·취소) - 조건: leaveId, fromStatus */
+        UPDATE tb_user_leave                                         /* [휴직·퇴사 신청] */
+           SET status_code = #{toStatus}                             /* 처리 후 상태 */
+             , decided_at  = CURRENT_TIMESTAMP(3)                    /* 처리 일시 */
+             , decided_by  = #{loginId}                              /* 처리자 */
+             , updated_at  = CURRENT_TIMESTAMP(3)
+             , updated_by  = #{loginId}
+         WHERE leave_id = #{leaveId}                                 /* PK 조건 */
+           AND status_code = #{fromStatus}                           /* 현재 상태가 같을 때만(중복 처리 방지) */
+    </update>
+
+    <update id="updateUserEmploymentStatus">
+        /* updateUserEmploymentStatus: 승인 결과를 사원 상태에 반영 - 조건: userId */
+        UPDATE tb_user                                               /* [사용자] */
+           SET status_code = #{statusCode}                           /* 재직·휴직·퇴사 상태 */
+             , use_yn      = #{useYn}                                /* 퇴사 시 계정 사용 중지 */
+             , updated_at  = CURRENT_TIMESTAMP(3)
+             , updated_by  = #{loginId}
+         WHERE user_id = #{userId}                                   /* PK 조건 */
+    </update>
+
+    <update id="updateEmployeeEmploymentStatus">
+        /* updateEmployeeEmploymentStatus: 승인 결과를 연결된 직원의 재직 상태에 반영 - 조건: userId (직원 아닌 사용자는 대상 없음) */
+        UPDATE tb_employee                                           /* [직원] */
+           SET status_code = #{statusCode}                           /* 재직·휴직·퇴사 상태 */
+             , updated_at  = CURRENT_TIMESTAMP(3)
+             , updated_by  = #{loginId}
+         WHERE employee_id = (SELECT u.employee_id FROM tb_user u WHERE u.user_id = #{userId})
+    </update>
+
+</mapper>

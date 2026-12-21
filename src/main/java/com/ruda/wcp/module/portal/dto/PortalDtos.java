@@ -10,6 +10,7 @@ import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.module.portal.PortalConstants;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -37,15 +38,7 @@ public final class PortalDtos {
 
     // ----- 즐겨찾기 -----
     public record Favorite(Long menuId, String menuCode, String menuName, String menuUrl) {
-    /**
-     * 메소드명 : from
-     * 하는 일  : 조회 행·모델을 응답 DTO(PortalDtos)로 변환한다. 화면에 필요한 값만 담고 내부 컬럼은 노출하지 않는다.
-     * @param row 입력값
-     * @return 응답 DTO
-     * <pre>
-     *  [사용처] Service 의 조회 결과 변환
-     * </pre>
-     */
+        /** 메뉴 테이블의 menu_nm을 화면 응답의 menuName으로 옮긴다. */
         public static Favorite from(CamelHashMap row) {
             return new Favorite(row.getLong("menuId"), row.getString("menuCode"), row.getString("menuNm"), row.getString("menuUrl"));
         }
@@ -58,15 +51,7 @@ public final class PortalDtos {
     // ----- 알림함 · 알림 설정 -----
     public record Notification(Long id, String category, String subject, String content, String linkPath, boolean read,
             LocalDateTime createdAt) {
-    /**
-     * 메소드명 : from
-     * 하는 일  : 조회 행·모델을 응답 DTO(PortalDtos)로 변환한다. 화면에 필요한 값만 담고 내부 컬럼은 노출하지 않는다.
-     * @param row 입력값
-     * @return 응답 DTO
-     * <pre>
-     *  [사용처] Service 의 조회 결과 변환
-     * </pre>
-     */
+        /** 읽은 시각이 있으면 읽음으로 표시하고, 발송 당시 저장된 제목·본문을 반환한다. */
         public static Notification from(CamelHashMap row) {
             return new Notification(row.getLong("ntcnHisId"), row.getString("categoryCode"), row.getString("subjectSnapshot"),
                     row.getString("contentSnapshot"), row.getString("linkPath"), row.getLocalDateTime("readAt") != null,
@@ -97,15 +82,7 @@ public final class PortalDtos {
     // ----- 서비스 신청 -----
     public record ServiceRequest(Long id, String type, String title, String content, String status, String resultComment,
             String handledBy, LocalDateTime handledAt, LocalDateTime createdAt, String requesterName) {
-    /**
-     * 메소드명 : from
-     * 하는 일  : 조회 행·모델을 응답 DTO(PortalDtos)로 변환한다. 화면에 필요한 값만 담고 내부 컬럼은 노출하지 않는다.
-     * @param row 입력값
-     * @return 응답 DTO
-     * <pre>
-     *  [사용처] Service 의 조회 결과 변환
-     * </pre>
-     */
+        /** 신청 행과 신청자 이름을 서비스 신청 화면에 필요한 필드로 옮긴다. */
         public static ServiceRequest from(CamelHashMap row) {
             return new ServiceRequest(row.getLong("svcReqId"), row.getString("svcTypeCode"), row.getString("title"),
                     row.getString("content"), row.getString("statusCode"), row.getString("resultComment"),
@@ -114,10 +91,11 @@ public final class PortalDtos {
         }
     }
 
+    /** 저장 전에 trim 하므로 공백만 있는 제목·내용은 요청 단계에서 거절한다. */
     public record ServiceRequestSaveRequest(
             @NotNull @Pattern(regexp = "IT|GA|HR|ETC") String type,
-            @NotNull @Size(min = 1, max = 100) String title,
-            @NotNull @Size(min = 1, max = 2000) String content) {
+            @NotBlank @Size(max = 100) String title,
+            @NotBlank @Size(max = 2000) String content) {
     }
 
     /** 처리자(관리자)의 처리 요청. 반려는 comment 필수(Service 검사). */
@@ -128,15 +106,7 @@ public final class PortalDtos {
 
     // ----- 포털 홈 · 업무 대시보드 -----
     public record HomeNotice(Long id, String category, String title, boolean pinned, LocalDateTime createdAt) {
-    /**
-     * 메소드명 : from
-     * 하는 일  : 조회 행·모델을 응답 DTO(PortalDtos)로 변환한다. 화면에 필요한 값만 담고 내부 컬럼은 노출하지 않는다.
-     * @param row 입력값
-     * @return 응답 DTO
-     * <pre>
-     *  [사용처] Service 의 조회 결과 변환
-     * </pre>
-     */
+        /** pin_yn이 Y인 공지를 홈 화면의 상단 고정 항목으로 표시한다. */
         public static HomeNotice from(CamelHashMap row) {
             return new HomeNotice(row.getLong("noticeId"), row.getString("categoryNm"), row.getString("noticeTitle"),
                     YesNo.Y.equals(row.getString("pinYn")), row.getLocalDateTime("createdAt"));
@@ -144,15 +114,7 @@ public final class PortalDtos {
     }
 
     public record HomeApproval(Long id, String title, boolean urgent, String drafterName, LocalDateTime createdAt) {
-    /**
-     * 메소드명 : from
-     * 하는 일  : 조회 행·모델을 응답 DTO(PortalDtos)로 변환한다. 화면에 필요한 값만 담고 내부 컬럼은 노출하지 않는다.
-     * @param row 입력값
-     * @return 응답 DTO
-     * <pre>
-     *  [사용처] Service 의 조회 결과 변환
-     * </pre>
-     */
+        /** urgent_yn이 Y인 결재 문서를 홈 화면의 긴급 항목으로 표시한다. */
         public static HomeApproval from(CamelHashMap row) {
             return new HomeApproval(row.getLong("aprvDocId"), row.getString("title"), YesNo.Y.equals(row.getString("urgentYn")),
                     row.getString("drafterName"), row.getLocalDateTime("createdAt"));
@@ -160,15 +122,7 @@ public final class PortalDtos {
     }
 
     public record HomeSchedule(Long id, String kind, String title, String time, boolean done) {
-    /**
-     * 메소드명 : from
-     * 하는 일  : 조회 행·모델을 응답 DTO(PortalDtos)로 변환한다. 화면에 필요한 값만 담고 내부 컬럼은 노출하지 않는다.
-     * @param row 입력값
-     * @return 응답 DTO
-     * <pre>
-     *  [사용처] Service 의 조회 결과 변환
-     * </pre>
-     */
+        /** done_yn이 Y인 일정을 홈 화면에서 완료 상태로 표시한다. */
         public static HomeSchedule from(CamelHashMap row) {
             return new HomeSchedule(row.getLong("scheduleId"), row.getString("kind"), row.getString("title"),
                     row.getString("scheduleTime"), YesNo.Y.equals(row.getString("doneYn")));
@@ -195,15 +149,7 @@ public final class PortalDtos {
     }
 
     public record MyRequest(String kind, Long id, String title, String status, LocalDate refDate, LocalDateTime requestedAt) {
-    /**
-     * 메소드명 : from
-     * 하는 일  : 조회 행·모델을 응답 DTO(PortalDtos)로 변환한다. 화면에 필요한 값만 담고 내부 컬럼은 노출하지 않는다.
-     * @param row 입력값
-     * @return 응답 DTO
-     * <pre>
-     *  [사용처] Service 의 조회 결과 변환
-     * </pre>
-     */
+        /** 결재·휴가·서비스 신청을 같은 목록 모양으로 합친 조회 결과를 응답으로 옮긴다. */
         public static MyRequest from(CamelHashMap row) {
             return new MyRequest(row.getString("kind"), row.getLong("id"), row.getString("title"), row.getString("statusCode"),
                     row.getLocalDate("refDate"), row.getLocalDateTime("requestedAt"));
@@ -224,15 +170,7 @@ public final class PortalDtos {
     }
 
     public record SearchResult(String type, Long id, String title, String summary, String path, LocalDateTime createdAt) {
-    /**
-     * 메소드명 : from
-     * 하는 일  : 조회 행·모델을 응답 DTO(PortalDtos)로 변환한다. 화면에 필요한 값만 담고 내부 컬럼은 노출하지 않는다.
-     * @param row 입력값
-     * @return 응답 DTO
-     * <pre>
-     *  [사용처] Service 의 조회 결과 변환
-     * </pre>
-     */
+        /** 검색 결과 종류에 맞는 화면 경로를 서버의 허용 목록에서 선택한다. */
         public static SearchResult from(CamelHashMap row) {
             String kind = row.getString("kind");
             return new SearchResult(kind, row.getLong("id"), row.getString("title"), row.getString("summary"),

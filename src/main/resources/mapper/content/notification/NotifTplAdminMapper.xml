@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/content/notification/NotifTplAdminMapper.xml
+    프로그램 목적: 알림 템플릿 관리(CSM_MSG_TPL) SQL. tb_ntcn_tmpl 목록·상세·저장, 발송 이력 집계, 테스트 발송 기록, 채널 공통 설정(tb_sys_config NOTIF)
+    연결 Java   : com.ruda.wcp.module.content.notification.mapper.NotifTplAdminMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL
+    - 낙관적 잠금 version 은 updated_at 이다
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.content.notification.mapper.NotifTplAdminMapper">
+
+    <!-- tplWhere: 목록 공통 조건 (한국어 행만) -->
+    <sql id="tplWhere">
+        WHERE t.lang_code = 'ko'                                     /* 한국어 행만 */
+        <if test="c.notifTypeCode != null and c.notifTypeCode != '' and c.notifTypeCode != 'ALL'">
+            AND t.biz_cat_code = #{c.notifTypeCode}                  /* 알림유형 */
+        </if>
+        <if test="c.urgentYn != null and c.urgentYn != '' and c.urgentYn != 'ALL'">
+            AND t.urgent_yn = #{c.urgentYn}                          /* 긴급 여부 */
+        </if>
+        <if test="c.useYn != null and c.useYn != '' and c.useYn != 'ALL'">
+            AND t.use_yn = #{c.useYn}                                /* 사용 여부 */
+        </if>
+        <if test="c.keyword != null and c.keyword != ''">
+            AND (t.tmpl_code LIKE CONCAT(#{c.keyword}, '%') OR t.tmpl_nm LIKE CONCAT('%', #{c.keyword}, '%'))
+        </if>
+        <if test="channelLike != null">
+            AND (t.channel_body_json LIKE #{channelLike}             /* 저장 JSON 의 해당 채널 사용 Y */
+                 OR (t.channel_body_json IS NULL AND t.send_type_code = #{legacyType}))
+        </if>
+    </sql>
+
+    <select id="selectTplList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectTplList: 알림 템플릿 목록 - 조건: 유형, 채널, 긴급, 사용, 키워드 */
+        SELECT t.ntcn_tmpl_id AS tpl_id, t.tmpl_code AS tpl_code, t.tmpl_nm AS tpl_nm, t.biz_cat_code AS notif_type_code
+             , t.urgent_yn, t.use_yn, t.send_type_code, t.channel_body_json, t.updated_at
+             , COALESCE(u.user_nm, t.updated_by) AS updated_by_nm
+          FROM tb_ntcn_tmpl t                                        /* [알림 템플릿] */
+          LEFT JOIN tb_user u ON u.login_id = t.updated_by           /* [사용자] 수정자명 */
+        <include refid="tplWhere"/>
+         ORDER BY t.tmpl_code
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countTplList" resultType="long">
+        /* countTplList: 알림 템플릿 목록 건수 - 조건은 목록과 동일 */
+        SELECT COUNT(*)
+          FROM tb_ntcn_tmpl t                                        /* [알림 템플릿] */
+        <include refid="tplWhere"/>
+    </select>
+
+    <select id="selectTplCounts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectTplCounts: 사용/중지 전체 건수 */
+        SELECT COALESCE(SUM(CASE WHEN use_yn = 'Y' THEN 1 ELSE 0 END), 0) AS use_cnt
+             , COALESCE(SUM(CASE WHEN use_yn = 'N' THEN 1 ELSE 0 END), 0) AS stop_cnt
+          FROM tb_ntcn_tmpl                                          /* [알림 템플릿] */
+         WHERE lang_code = 'ko'
+    </select>
+
+    <sql id="detailColumns">
+        t.ntcn_tmpl_id AS tpl_id, t.tmpl_code AS tpl_code, t.tmpl_nm AS tpl_nm, t.biz_cat_code AS notif_type_code
+      , t.urgent_yn, t.use_yn, t.send_type_code, t.subject_tmpl, t.tmpl_cntnt, t.link_url_pat, t.channel_body_json, t.updated_at
+    </sql>
+
+    <select id="selectTplDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectTplDetail: 템플릿 1건 - 조건: tplId */
+        SELECT <include refid="detailColumns"/>
+             , COALESCE(u.user_nm, t.updated_by) AS updated_by_nm
+          FROM tb_ntcn_tmpl t                                        /* [알림 템플릿] */
+          LEFT JOIN tb_user u ON u.login_id = t.updated_by           /* [사용자] 수정자명 */
+         WHERE t.ntcn_tmpl_id = #{tplId} AND t.lang_code = 'ko'
+    </select>
+
+    <select id="selectTplForUpdate" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectTplForUpdate: 수정 직전 행 잠금 - 조건: tplId */
+        SELECT <include refid="detailColumns"/>
+          FROM tb_ntcn_tmpl t                                        /* [알림 템플릿] */
+         WHERE t.ntcn_tmpl_id = #{tplId} AND t.lang_code = 'ko'
+           FOR UPDATE
+    </select>
+
+    <select id="countByCode" resultType="long">
+        /* countByCode: 템플릿 코드 사용 건수 - 조건: tplCode (언어 무관) */
+        SELECT COUNT(*) FROM tb_ntcn_tmpl WHERE tmpl_code = #{tplCode}
+    </select>
+
+    <insert id="insertTpl" useGeneratedKeys="true" keyProperty="row.tplId" keyColumn="ntcn_tmpl_id">
+        /* insertTpl: 템플릿 등록 - 값: 코드, 이름, 유형, 긴급, 채널 JSON 과 대표 채널 값 */
+        INSERT INTO tb_ntcn_tmpl (                                   /* [알림 템플릿] */
+               tmpl_code, tmpl_nm, send_type_code, lang_code, subject_tmpl, tmpl_cntnt, use_yn, urgent_yn, biz_cat_code
+             , link_url_pat, channel_body_json, created_by, updated_by
+        ) VALUES (
+               #{row.tplCode}, #{row.tplNm}, #{row.sendTypeCode}, 'ko', #{row.subject}, #{row.content}, 'Y', #{row.urgentYn}
+             , #{row.notifTypeCode}, #{row.linkUrl}, #{row.channelBodyJson}, #{row.actor}, #{row.actor}
+        )
+    </insert>
+
+    <update id="updateTpl">
+        /* updateTpl: 템플릿 수정 - 조건: tplId, version(updated_at). 코드는 변경하지 않는다 */
+        UPDATE tb_ntcn_tmpl                                          /* [알림 템플릿] */
+           SET tmpl_nm = #{row.tplNm}                                /* 템플릿명 */
+             , biz_cat_code = #{row.notifTypeCode}                   /* 알림유형 */
+             , urgent_yn = #{row.urgentYn}                           /* 긴급 여부 */
+             , send_type_code = #{row.sendTypeCode}                  /* 대표 채널 */
+             , subject_tmpl = #{row.subject}                         /* 대표 채널 제목 */
+             , tmpl_cntnt = #{row.content}                           /* 대표 채널 본문 */
+             , link_url_pat = #{row.linkUrl}                         /* 웹 이동 URL */
+             , channel_body_json = #{row.channelBodyJson}            /* 채널별 문구 JSON */
+             , updated_at = CURRENT_TIMESTAMP(3)
+             , updated_by = #{row.actor}
+         WHERE ntcn_tmpl_id = #{tplId} AND lang_code = 'ko' AND updated_at = #{version}
+    </update>
+
+    <update id="updateTplUse">
+        /* updateTplUse: 사용 전환 - 조건: tplId, version(updated_at) */
+        UPDATE tb_ntcn_tmpl                                          /* [알림 템플릿] */
+           SET use_yn = #{useYn}
+             , updated_at = CURRENT_TIMESTAMP(3)
+             , updated_by = #{actor}
+         WHERE ntcn_tmpl_id = #{tplId} AND lang_code = 'ko' AND updated_at = #{version}
+    </update>
+
+    <select id="selectTplUsage" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectTplUsage: 최근 발송 집계 - 조건: tplId, since (테스트 발송 제외) */
+        SELECT COUNT(*) AS send_cnt
+             , COALESCE(SUM(CASE WHEN send_status_code = 'FAIL' THEN 1 ELSE 0 END), 0) AS fail_cnt
+             , COALESCE(SUM(CASE WHEN send_status_code = 'PENDING' THEN 1 ELSE 0 END), 0) AS pending_cnt
+          FROM tb_ntcn_his                                           /* [알림 발송 이력] */
+         WHERE ntcn_tmpl_id = #{tplId}
+           AND created_at >= #{since}
+           AND (category_code IS NULL OR category_code &lt;&gt; 'TEST')
+    </select>
+
+    <select id="selectMe" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMe: 로그인 사용자 본인 수신처 - 조건: loginId */
+        SELECT u.user_id, COALESCE(u.user_nm, u.login_id) AS user_nm
+             , COALESCE(ue.email, u.email) AS email, COALESCE(ue.mobile_no, u.mobile_no) AS mobile_no
+          FROM tb_user u                                             /* [사용자] */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+         WHERE u.login_id = #{loginId}
+    </select>
+
+    <select id="countTestSend" resultType="long">
+        /* countTestSend: 본인 테스트 발송 요청 수 - 조건: loginId, since */
+        SELECT COUNT(DISTINCT request_id)
+          FROM tb_ntcn_his                                           /* [알림 발송 이력] */
+         WHERE category_code = 'TEST' AND created_by = #{loginId} AND created_at >= #{since}
+    </select>
+
+    <insert id="insertHis">
+        /* insertHis: 테스트 발송 기록 - 값: 템플릿, 수신자, 채널, 상태, 스냅샷, requestId */
+        INSERT INTO tb_ntcn_his (                                    /* [알림 발송 이력] */
+               ntcn_tmpl_id, receiver_id, receiver_addr, send_type_code, send_status_code, subject_snapshot, content_snapshot
+             , request_id, category_code, link_path, created_by, updated_by
+        ) VALUES (
+               #{row.tplId}, #{row.receiverId}, #{row.addr}, #{row.sendTypeCode}, #{row.statusCode}, #{row.subject}, #{row.content}
+             , #{row.requestId}, 'TEST', #{row.linkPath}, #{row.actor}, #{row.actor}
+        )
+    </insert>
+
+    <sql id="histWhere">
+        WHERE h.target_code = 'NOTIF_TPL' AND h.ref_id = #{tplId}
+          AND h.created_at >= #{from} AND h.created_at &lt; #{toExcl}
+        <if test="c.changeType != null and c.changeType != ''">
+            AND h.action_code = #{c.changeType}                      /* 변경 유형 */
+        </if>
+    </sql>
+
+    <select id="selectHistories" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectHistories: 템플릿 변경 이력 - 조건: tplId, 기간, 변경유형 */
+        SELECT h.change_his_id AS history_id, h.created_at AS changed_at, h.action_code AS change_type
+             , h.before_val, h.after_val, h.change_reason, COALESCE(u.user_nm, h.created_by) AS changed_by_nm
+          FROM tb_master_change_his h                                /* [기준정보 변경 이력] */
+          LEFT JOIN tb_user u ON u.login_id = h.created_by           /* [사용자] 작업자명 */
+        <include refid="histWhere"/>
+         ORDER BY h.created_at DESC, h.change_his_id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countHistories" resultType="long">
+        /* countHistories: 변경 이력 건수 - 조건은 목록과 동일 */
+        SELECT COUNT(*)
+          FROM tb_master_change_his h                                /* [기준정보 변경 이력] */
+        <include refid="histWhere"/>
+    </select>
+
+    <select id="selectConfigs" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectConfigs: 채널 공통 설정 전체 - 조건: 이 플랫폼, 분류 NOTIF */
+        SELECT config_key, config_val, updated_at
+          FROM tb_sys_config                                         /* [시스템 운영 설정] */
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND conf_cat_code = 'NOTIF'
+    </select>
+
+    <select id="selectConfigsForUpdate" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectConfigsForUpdate: 설정 저장 직전 행 잠금 */
+        SELECT config_key, config_val, updated_at
+          FROM tb_sys_config                                         /* [시스템 운영 설정] */
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND conf_cat_code = 'NOTIF'
+           FOR UPDATE
+    </select>
+
+    <update id="updateConfig">
+        /* updateConfig: 설정 값 변경 - 조건: config_key */
+        UPDATE tb_sys_config                                         /* [시스템 운영 설정] */
+           SET config_val = #{val}, updated_at = CURRENT_TIMESTAMP(3), updated_by = #{actor}
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND config_key = #{key}
+    </update>
+
+    <insert id="insertConfig">
+        /* insertConfig: 설정 신규 등록 - 값: key, val, type, desc */
+        INSERT INTO tb_sys_config (                                  /* [시스템 운영 설정] */
+               sys_id, config_key, config_val, value_type_code, secret_yn, config_desc, use_yn, conf_cat_code, created_by, updated_by
+        ) VALUES (
+               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+             , #{key}, #{val}, #{type}, 'N', #{desc}, 'Y', 'NOTIF', #{actor}, #{actor}
+        )
+    </insert>
+</mapper>

@@ -12,6 +12,7 @@ import com.ruda.wcp.module.content.notice.dto.request.NoticeSaveRequest;
 import com.ruda.wcp.module.content.notice.dto.request.NoticeSearchRequest;
 import com.ruda.wcp.module.content.notice.dto.request.NoticeStatusRequest;
 import com.ruda.wcp.module.content.notice.dto.response.NoticeResponse;
+import com.ruda.wcp.module.content.notice.mapper.NoticeAdminMapper;
 import com.ruda.wcp.module.content.notice.mapper.NoticeMapper;
 import com.ruda.wcp.module.content.notice.model.Notice;
 import com.ruda.wcp.shared.auth.AdministratorChecker;
@@ -30,6 +31,7 @@ import lombok.extern.slf4j.Slf4j;
  * -----------------------------------------------------------------------
  * 2026.11.15  WCPS    최초작성
  * 2026.11.18  WCPS    사용자용 게시 공지 목록·상세 조회 추가(로그인 사용자, 게시 중인 공지만, 상세 조회 시 조회수 증가)
+ * 2026.12.15  WCPS    상세 조회 시 열람 기록(tb_notice_read) 저장, 예약·종료 공지는 사용자 조회에서 제외
  * ============================================================================
  */
 @Service
@@ -39,6 +41,7 @@ import lombok.extern.slf4j.Slf4j;
 public class NoticeService {
 
     private final NoticeMapper noticeMapper;
+    private final NoticeAdminMapper noticeAdminMapper;
     private static final String PUBLISHED = "PUBLISHED";
 
     private final AdministratorChecker administratorChecker;
@@ -147,8 +150,18 @@ public class NoticeService {
      */
     public PageResponse<NoticeResponse> getPublishedNotices(NoticeSearchRequest condition) {
         currentUserProvider.getLoginId();
-        condition.setStatusCode(PUBLISHED); // 숨김 공지를 요청 파라미터로 조회하지 못하게 서버에서 고정
-        return getNoticePage(condition);
+        return getNoticePage(publishedSearchCondition(condition));
+    }
+
+    /** 요청 객체는 그대로 두고 사용자 조회에만 게시 상태를 강제한다. */
+    private NoticeSearchRequest publishedSearchCondition(NoticeSearchRequest condition) {
+        NoticeSearchRequest published = new NoticeSearchRequest();
+        published.setPage(condition.getPage());
+        published.setSize(condition.getSize());
+        published.setTitle(condition.getTitle());
+        published.setCategory(condition.getCategory());
+        published.setStatusCode(PUBLISHED);
+        return published;
     }
 
     /**
@@ -160,10 +173,11 @@ public class NoticeService {
      */
     @Transactional
     public NoticeResponse getPublishedNotice(Long noticeId) {
-        currentUserProvider.getLoginId();
+        String loginId = currentUserProvider.getLoginId();
         if (noticeMapper.increaseNoticeViewCount(noticeId) == 0) {
-            throw new BusinessException(NoticeErrorCode.NOTICE_NOT_FOUND); // 숨김 공지의 존재 여부를 알리지 않는다
+            throw new BusinessException(NoticeErrorCode.NOTICE_NOT_FOUND); // 숨김·예약·종료 공지의 존재 여부를 알리지 않는다
         }
+        noticeAdminMapper.upsertNoticeRead(noticeId, loginId); // [변경 2026.12.15] 열람 기록(첫 열람 유지, 횟수 증가) - 관리자 열람 현황용
         return NoticeResponse.from(findNotice(noticeId));
     }
 

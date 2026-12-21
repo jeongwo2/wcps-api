@@ -15,15 +15,19 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ruda.wcp.global.response.CommonResponse;
 import com.ruda.wcp.global.response.PageResponse;
 import com.ruda.wcp.module.adminportal.content.dto.ContentDtos;
+import com.ruda.wcp.module.adminportal.content.ContentPatterns;
 import com.ruda.wcp.module.adminportal.content.service.BannerService;
 import com.ruda.wcp.module.adminportal.content.service.FaqService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import com.ruda.wcp.module.adminportal.content.ContentPatterns;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
 /* ============================================================================
@@ -61,7 +65,31 @@ public class PortalContentController {
     @GetMapping("/faqs")
     public CommonResponse<PageResponse<ContentDtos.Faq>> getFaqs(@Valid @ModelAttribute ContentDtos.FaqSearch condition) {
         log.info("[Controller] PortalContentController.getFaqs request");
+        if (condition.getSort() == null) {
+            condition.setSort("popular");
+        }
         return CommonResponse.ok(faqService.getFaqs(condition));
+    }
+
+    @Operation(summary = "FAQ 분류별 건수")
+    @GetMapping("/faqs/categories")
+    public CommonResponse<ContentDtos.FaqCategories> getFaqCategories(
+            @RequestParam(required = false) @Size(max = 50) String keyword) {
+        return CommonResponse.ok(faqService.getCategories(keyword));
+    }
+
+    @Operation(summary = "자주 찾는 FAQ")
+    @GetMapping("/faqs/top")
+    public CommonResponse<List<ContentDtos.FaqTop>> getTopFaqs(
+            @RequestParam(defaultValue = "5") @Min(1) @Max(10) int size) {
+        return CommonResponse.ok(faqService.getTop(size));
+    }
+
+    @Operation(summary = "FAQ 질문 자동완성")
+    @GetMapping("/faqs/suggest")
+    public CommonResponse<ContentDtos.FaqSuggestions> suggestFaqs(
+            @RequestParam @NotBlank @Size(min = 1, max = 50) String keyword) {
+        return CommonResponse.ok(faqService.getSuggestions(keyword));
     }
 
     /**

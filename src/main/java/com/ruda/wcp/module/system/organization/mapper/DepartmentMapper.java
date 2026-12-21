@@ -35,6 +35,7 @@ public interface DepartmentMapper {
 
     /** 부서 평면 목록 (includeInactive = false 면 사용 중만). 트리·선택 목록·순환 검사·경로 계산 공통. */
     List<CamelHashMap> selectDepartmentList(@Param("includeInactive") boolean includeInactive);
+    List<Long> selectManagerDepartmentIds(@Param("keyword") String keyword);
 
     /**
      * 메소드명 : selectDepartment

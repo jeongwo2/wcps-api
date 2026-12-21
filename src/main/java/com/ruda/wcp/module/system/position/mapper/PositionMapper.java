@@ -47,6 +47,7 @@ public interface PositionMapper {
      * </pre>
      */
     long countPositionPage(PositionSearchRequest condition);
+    CamelHashMap selectTypeSummary();
     /**
      * 메소드명 : selectPosition
      * 하는 일  : Position 조회 쿼리. 같은 id 의 XML SQL(#{} 바인딩)과 연결된다.

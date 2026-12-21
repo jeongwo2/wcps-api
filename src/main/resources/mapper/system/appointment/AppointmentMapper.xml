@@ -1,0 +1,358 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/system/appointment/AppointmentMapper.xml
+    프로그램 목적: 인사발령 관리(UOM_APPT_MGT) 발령 조회·저장과 사용자·직원·겸직·권한 반영 SQL
+    연결 Java   : com.ruda.wcp.module.system.appointment.mapper.AppointmentMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 고정 SQL, 검색어는 CONCAT 으로 % 를 붙여 바인딩한다
+    - 조인 조회 결과는 CamelHashMap (키 camelCase), 발령 INSERT·UPDATE 파라미터는 Appointment 모델
+    - 발령 상태는 DB 저장값(PLANNED/DONE/CANCELED/FAILED)을 쓴다 (API 값 변환은 ApptStatus 가 담당)
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.system.appointment.mapper.AppointmentMapper">
+
+    <!-- 발령 + 대상자 + 이전·이동 부서 조인 (목록·건수·요약·엑셀 공통) -->
+    <sql id="apptFromJoin">
+          FROM tb_user_transfer t                            /* [발령 이력] */
+          JOIN tb_user u ON u.user_id = t.user_id            /* [사용자] */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id   /* [직원] 연결된 직원 */
+          LEFT JOIN tb_dept fd ON fd.dept_id = t.from_dept_id          /* [부서] 변경 전 */
+          LEFT JOIN tb_dept td ON td.dept_id = t.to_dept_id            /* [부서] 변경 후 */
+    </sql>
+
+    <!-- 조회 조건 (적용일 기간은 필수, 나머지는 있을 때만) -->
+    <sql id="apptSearchWhere">
+        <where>
+            t.effective_date BETWEEN #{c.applyFrom} AND #{c.applyTo}   /* 적용일 기간 */
+            <if test="c.apptTypeNames != null">
+                AND t.transfer_type_code IN <foreach collection="c.apptTypeNames" item="type" open="(" separator="," close=")">#{type}</foreach>
+            </if>
+            <if test="c.statusDbCode != null">AND t.transfer_status_code = #{c.statusDbCode}</if>
+            <if test="c.srcTypeCode != null">AND t.src_type_code = #{c.srcTypeCode}</if>
+            <if test="c.deptId != null and !c.includeChild">AND (t.from_dept_id = #{c.deptId} OR t.to_dept_id = #{c.deptId})</if>
+            <if test="c.deptId != null and c.includeChild">
+                AND (fd.dept_id = #{c.deptId} OR td.dept_id = #{c.deptId}
+                     OR fd.dept_path LIKE CONCAT((SELECT x.dept_path FROM tb_dept x WHERE x.dept_id = #{c.deptId}), '%')
+                     OR td.dept_path LIKE CONCAT((SELECT x.dept_path FROM tb_dept x WHERE x.dept_id = #{c.deptId}), '%'))
+            </if>
+            <if test="c.keyword != null and c.keyword != ''">
+                AND (COALESCE(ue.employee_nm, u.user_nm) LIKE CONCAT('%', #{c.keyword}, '%')
+                     OR ue.employee_no LIKE CONCAT('%', #{c.keyword}, '%')
+                     OR t.appt_no LIKE CONCAT('%', #{c.keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <!-- 목록·엑셀 공통 컬럼 (개인정보는 사번·성명만) -->
+    <sql id="apptListColumns">
+        t.transfer_id AS appt_id, t.appt_no, t.effective_date AS apply_date, t.transfer_type_code AS appt_type,
+        t.user_id, COALESCE(ue.employee_nm, u.user_nm) AS user_nm, COALESCE(ue.employee_no, u.external_no) AS emp_no,
+        fd.dept_nm AS before_dept_nm, td.dept_nm AS after_dept_nm,
+        t.from_position_code AS before_position_code, t.to_position_code AS after_position_code,
+        t.from_duty_code AS before_duty_code, t.to_duty_code AS after_duty_code,
+        t.after_user_status, t.src_type_code, t.transfer_status_code AS status_db_code, t.version
+    </sql>
+
+    <select id="selectSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectSummary: 상태별 발령 건수 - 조건: 적용일 기간·부서·유형·원천·검색어 (상태 조건은 쓰지 않는다) */
+        SELECT COALESCE(SUM(CASE WHEN t.transfer_status_code = 'PLANNED' THEN 1 ELSE 0 END), 0) AS reserved_cnt
+             , COALESCE(SUM(CASE WHEN t.transfer_status_code = 'PLANNED' AND t.effective_date &lt;= CURRENT_DATE THEN 1 ELSE 0 END), 0) AS today_cnt
+             , COALESCE(SUM(CASE WHEN t.transfer_status_code = 'DONE' THEN 1 ELSE 0 END), 0) AS applied_cnt
+             , COALESCE(SUM(CASE WHEN t.transfer_status_code = 'CANCELED' THEN 1 ELSE 0 END), 0) AS canceled_cnt
+             , COALESCE(SUM(CASE WHEN t.transfer_status_code = 'FAILED' THEN 1 ELSE 0 END), 0) AS failed_cnt
+        <include refid="apptFromJoin"/>
+        <include refid="apptSearchWhere"/>
+    </select>
+
+    <select id="countList" resultType="long">
+        /* countList: 발령 목록 전체 건수 */
+        SELECT COUNT(*)
+        <include refid="apptFromJoin"/>
+        <include refid="apptSearchWhere"/>
+    </select>
+
+    <select id="selectList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectList: 발령 목록 페이징 - 최신 적용일 순 */
+        SELECT <include refid="apptListColumns"/>
+        <include refid="apptFromJoin"/>
+        <include refid="apptSearchWhere"/>
+        ORDER BY t.effective_date DESC, t.transfer_id DESC
+        LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="selectExportList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectExportList: 엑셀용 발령 목록 - 최대 maxRows 건 */
+        SELECT <include refid="apptListColumns"/>
+        <include refid="apptFromJoin"/>
+        <include refid="apptSearchWhere"/>
+        ORDER BY t.effective_date DESC, t.transfer_id DESC
+        LIMIT #{maxRows}
+    </select>
+
+    <select id="selectDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDetail: 발령 상세 - 조건: apptId */
+        SELECT <include refid="apptListColumns"/>
+             , t.from_dept_id AS before_dept_id, t.to_dept_id AS after_dept_id, t.main_yn, t.conc_end_date, t.fail_reason
+             , t.doc_no, t.reason, t.cancel_reason, t.conc_id, t.applied_at, t.applied_by
+        <include refid="apptFromJoin"/>
+        WHERE t.transfer_id = #{apptId}
+    </select>
+
+    <select id="selectUserSnapshot" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserSnapshot: 대상자 현재 소속·직급·직책·재직 상태 - 조건: userId */
+        SELECT u.user_id, u.login_id, u.use_yn AS account_use_yn, u.employee_id, ue.status_code AS employee_status
+             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm, COALESCE(ue.employee_no, u.external_no) AS emp_no
+             , COALESCE(ue.dept_id, u.dept_id) AS dept_id, d.dept_nm
+             , COALESCE(ue.position_code, u.position_code) AS position_code
+             , COALESCE(ue.duty_code, u.duty_code) AS duty_code
+             , <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameColumns"/>
+          FROM tb_user u                                     /* [사용자] */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+          LEFT JOIN tb_dept d ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)   /* [부서] 현재 원소속 */
+        <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameJoins"/>
+         WHERE u.user_id = #{userId}
+    </select>
+
+    <select id="selectCodeNames" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectCodeNames: 공통코드 그룹의 코드값과 이름 - 조건: 그룹 코드 */
+        SELECT c.code_val, c.code_nm
+          FROM tb_cmmn_code c                                /* [공통코드] */
+          JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id   /* [코드그룹] */
+         WHERE g.code_grp_code = #{grpCode}
+           AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </select>
+
+    <!-- 겸직 현황 공통 FROM/WHERE (기준일에 유효한 겸직) -->
+    <sql id="concFromWhere">
+          FROM tb_user_concurrent_post c                     /* [사용자 겸직] */
+          JOIN tb_user u ON u.user_id = c.user_id            /* [사용자] */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id   /* [직원] */
+          LEFT JOIN tb_dept md ON md.dept_id = COALESCE(ue.dept_id, u.dept_id)   /* [부서] 원소속 */
+          JOIN tb_dept cd ON cd.dept_id = c.dept_id          /* [부서] 겸직 부서 */
+         WHERE c.use_yn = 'Y'
+           AND c.start_date &lt;= #{baseDate}
+           AND (c.end_date IS NULL OR c.end_date &gt;= #{baseDate})
+        <if test="c.deptId != null">AND (c.dept_id = #{c.deptId} OR COALESCE(ue.dept_id, u.dept_id) = #{c.deptId})</if>
+        <if test="c.keyword != null and c.keyword != ''">
+            AND (COALESCE(ue.employee_nm, u.user_nm) LIKE CONCAT('%', #{c.keyword}, '%') OR ue.employee_no LIKE CONCAT('%', #{c.keyword}, '%'))
+        </if>
+    </sql>
+
+    <select id="countConcList" resultType="long">
+        /* countConcList: 겸직 현황 건수 */
+        SELECT COUNT(*)
+        <include refid="concFromWhere"/>
+    </select>
+
+    <select id="selectConcList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectConcList: 겸직 현황 페이징 - 종료 임박 순 */
+        SELECT c.conc_id, c.user_id, COALESCE(ue.employee_nm, u.user_nm) AS user_nm, COALESCE(ue.employee_no, u.external_no) AS emp_no
+             , md.dept_nm AS main_dept_nm, c.dept_id, cd.dept_nm, c.duty_code, c.start_date, c.end_date
+        <include refid="concFromWhere"/>
+        ORDER BY CASE WHEN c.end_date IS NULL THEN 1 ELSE 0 END, c.end_date, c.conc_id
+        LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="selectUserConcurrents" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserConcurrents: 대상자의 기준일 유효 겸직 목록 - 조건: userId, baseDate */
+        SELECT c.conc_id, c.user_id, c.dept_id, cd.dept_nm, c.duty_code, c.start_date, c.end_date
+          FROM tb_user_concurrent_post c                     /* [사용자 겸직] */
+          JOIN tb_dept cd ON cd.dept_id = c.dept_id          /* [부서] 겸직 부서 */
+         WHERE c.user_id = #{userId} AND c.use_yn = 'Y'
+           AND c.start_date &lt;= #{baseDate} AND (c.end_date IS NULL OR c.end_date &gt;= #{baseDate})
+         ORDER BY c.conc_id
+    </select>
+
+    <select id="countActiveDept" resultType="int">
+        /* countActiveDept: 기준일에 사용 중인 부서 여부 - 조건: deptId, baseDate */
+        SELECT COUNT(*) FROM tb_dept
+         WHERE dept_id = #{deptId} AND use_yn = 'Y' AND valid_from &lt;= #{baseDate} AND valid_to &gt;= #{baseDate}
+    </select>
+
+    <select id="countCode" resultType="int">
+        /* countCode: 사용 중인 공통코드 존재 여부 - 조건: 그룹 코드, 코드값 */
+        SELECT COUNT(*)
+          FROM tb_cmmn_code c
+          JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
+         WHERE g.code_grp_code = #{grpCode}
+           AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND c.code_val = #{codeVal} AND c.use_yn = 'Y'
+    </select>
+
+    <select id="countReservedSameDay" resultType="int">
+        /* countReservedSameDay: 같은 대상자·같은 적용일의 적용대기 발령 건수 (수정 시 자기 자신 제외) */
+        SELECT COUNT(*) FROM tb_user_transfer
+         WHERE user_id = #{userId} AND effective_date = #{applyDate} AND transfer_status_code = 'PLANNED'
+        <if test="excludeApptId != null">AND transfer_id &lt;&gt; #{excludeApptId}</if>
+    </select>
+
+    <select id="countConcOverlap" resultType="int">
+        /* countConcOverlap: 같은 사용자·같은 부서 겸직 기간 겹침 건수 - 양끝 포함, 종료일 없음은 무기한 */
+        SELECT COUNT(*) FROM tb_user_concurrent_post
+         WHERE user_id = #{userId} AND dept_id = #{deptId} AND use_yn = 'Y'
+           AND start_date &lt;= COALESCE(#{validTo, jdbcType=DATE}, DATE '9999-12-31')
+           AND #{validFrom} &lt;= COALESCE(end_date, DATE '9999-12-31')
+    </select>
+
+    <select id="selectActiveConc" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectActiveConc: 겸직해제 대상 겸직 1건 - 조건: userId, deptId, 기준일에 유효 */
+        SELECT conc_id, start_date, end_date FROM tb_user_concurrent_post
+         WHERE user_id = #{userId} AND dept_id = #{deptId} AND use_yn = 'Y'
+           AND (end_date IS NULL OR end_date &gt;= #{baseDate})
+         ORDER BY conc_id LIMIT 1
+    </select>
+
+    <select id="countHeadManager" resultType="int">
+        /* countHeadManager: 대상자가 해당 부서의 부서장인 지정 건수 (공석 경고용) */
+        SELECT COUNT(*) FROM tb_dept_manager
+         WHERE user_id = #{userId} AND dept_id = #{deptId} AND manager_type_code = 'HEAD' AND use_yn = 'Y'
+           AND start_date &lt;= #{baseDate} AND (end_date IS NULL OR end_date &gt;= #{baseDate})
+    </select>
+
+    <select id="selectLatestApptNo" resultType="string">
+        /* selectLatestApptNo: 월별 마지막 발령번호를 잠그고 조회(채번) - 조건: prefix (A+yyMM) */
+        SELECT appt_no FROM tb_user_transfer
+         WHERE appt_no LIKE CONCAT(#{prefix}, '-%')
+         ORDER BY appt_no DESC LIMIT 1 FOR UPDATE
+    </select>
+
+    <insert id="insertAppt" useGeneratedKeys="true" keyProperty="a.transferId" keyColumn="transfer_id">
+        /* insertAppt: 발령 등록 - 변경 전 값은 적용 시점에 채운다 */
+        INSERT INTO tb_user_transfer (appt_no, user_id, transfer_type_code, effective_date, to_dept_id, to_position_code, to_duty_code,
+                                      main_yn, conc_end_date, after_user_status, transfer_status_code, src_type_code, doc_no, reason,
+                                      created_by, updated_by)   /* [발령 이력] */
+        VALUES (#{a.apptNo}, #{a.userId}, #{a.transferTypeCode}, #{a.effectiveDate}, #{a.toDeptId}, #{a.toPositionCode}, #{a.toDutyCode},
+                #{a.mainYn}, #{a.concEndDate}, #{a.afterUserStatus}, #{a.transferStatusCode}, #{a.srcTypeCode}, #{a.docNo}, #{a.reason},
+                #{a.createdBy}, #{a.updatedBy})
+    </insert>
+
+    <update id="updateAppt">
+        /* updateAppt: 적용대기·수기 발령 수정 - 조건: apptId, version (0건이면 동시 수정 또는 상태 변경) */
+        UPDATE tb_user_transfer
+           SET transfer_type_code = #{a.transferTypeCode}, effective_date = #{a.effectiveDate}, to_dept_id = #{a.toDeptId}
+             , to_position_code = #{a.toPositionCode}, to_duty_code = #{a.toDutyCode}, main_yn = #{a.mainYn}
+             , conc_end_date = #{a.concEndDate}, after_user_status = #{a.afterUserStatus}, doc_no = #{a.docNo}, reason = #{a.reason}
+             , version = version + 1, updated_by = #{actor}
+         WHERE transfer_id = #{apptId} AND version = #{version}
+           AND transfer_status_code = 'PLANNED' AND src_type_code = 'LOCAL'
+    </update>
+
+    <select id="selectApptForUpdate" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectApptForUpdate: 취소·적용 대상 발령을 잠그고 조회 - 조건: apptId */
+        SELECT transfer_id AS appt_id, appt_no, user_id, transfer_type_code AS appt_type, effective_date AS apply_date
+             , to_dept_id AS after_dept_id, to_position_code AS after_position_code, to_duty_code AS after_duty_code
+             , main_yn, conc_end_date, after_user_status, transfer_status_code AS status_db_code, src_type_code, reason, version
+          FROM tb_user_transfer
+         WHERE transfer_id = #{apptId}
+         FOR UPDATE
+    </select>
+
+    <select id="lockUser" resultType="long">
+        /* lockUser: 대상 사용자 행을 잠근다(동시 적용 방지) - 조건: userId */
+        SELECT user_id FROM tb_user WHERE user_id = #{userId} FOR UPDATE
+    </select>
+
+    <select id="selectDeptNm" resultType="string">
+        /* selectDeptNm: 부서명 조회 (미리보기용) - 조건: deptId */
+        SELECT dept_nm FROM tb_dept WHERE dept_id = #{deptId}
+    </select>
+
+    <update id="updateCancel">
+        /* updateCancel: 적용대기 발령 취소 - 조건: apptId, 상태 PLANNED */
+        UPDATE tb_user_transfer
+           SET transfer_status_code = 'CANCELED', cancel_reason = #{reason}, version = version + 1, updated_by = #{actor}
+         WHERE transfer_id = #{apptId} AND transfer_status_code = 'PLANNED' AND src_type_code = 'LOCAL'
+    </update>
+
+    <update id="updateEffectiveDate">
+        /* updateEffectiveDate: 즉시적용을 위해 적용일을 오늘로 당긴다 - 조건: apptId, 상태 PLANNED 또는 FAILED */
+        UPDATE tb_user_transfer
+           SET effective_date = #{applyDate}, version = version + 1, updated_by = #{actor}
+         WHERE transfer_id = #{apptId} AND transfer_status_code IN ('PLANNED', 'FAILED')
+    </update>
+
+    <update id="updateApplied">
+        /* updateApplied: 적용완료 처리 - 변경 전 값과 반영 겸직 ID 기록 */
+        UPDATE tb_user_transfer
+           SET transfer_status_code = 'DONE', from_dept_id = #{fromDeptId}, from_position_code = #{fromPositionCode}
+             , from_duty_code = #{fromDutyCode}, from_pos_nm = #{fromPosNm}, to_pos_nm = #{toPosNm}, conc_id = #{concId}
+             , fail_reason = NULL, applied_at = CURRENT_TIMESTAMP(3), applied_by = #{actor}, version = version + 1, updated_by = #{actor}
+         WHERE transfer_id = #{apptId} AND transfer_status_code IN ('PLANNED', 'FAILED')
+    </update>
+
+    <update id="updateFailed">
+        /* updateFailed: 적용실패 처리 - 실패 사유 기록 */
+        UPDATE tb_user_transfer
+           SET transfer_status_code = 'FAILED', fail_reason = #{failReason}, version = version + 1, updated_by = #{actor}
+         WHERE transfer_id = #{apptId} AND transfer_status_code IN ('PLANNED', 'FAILED')
+    </update>
+
+    <select id="selectDueIds" resultType="long">
+        /* selectDueIds: 적용일이 도래한 적용대기 발령 - 같은 사용자의 퇴사 발령은 마지막에 적용 */
+        SELECT transfer_id FROM tb_user_transfer
+         WHERE transfer_status_code = 'PLANNED' AND effective_date &lt;= #{baseDate}
+         ORDER BY effective_date, CASE WHEN transfer_type_code = 'RESIGN' THEN 1 ELSE 0 END, transfer_id
+    </select>
+
+    <update id="updateEmployeeAssignment">
+        /* updateEmployeeAssignment: 직원 연결 사용자의 부서·직급·직책 반영 (값이 없으면 기존 값 유지) */
+        UPDATE tb_employee
+           SET dept_id = COALESCE(#{deptId}, dept_id), position_code = COALESCE(#{positionCode}, position_code)
+             , duty_code = COALESCE(#{dutyCode}, duty_code), updated_by = #{actor}
+         WHERE employee_id = #{employeeId}
+    </update>
+
+    <update id="updateUserAssignment">
+        /* updateUserAssignment: 직원이 아닌 사용자의 부서·직급·직책 반영 (값이 없으면 기존 값 유지) */
+        UPDATE tb_user
+           SET dept_id = COALESCE(#{deptId}, dept_id), position_code = COALESCE(#{positionCode}, position_code)
+             , duty_code = COALESCE(#{dutyCode}, duty_code), updated_by = #{actor}
+         WHERE user_id = #{userId}
+    </update>
+
+    <update id="updateEmployeeStatus">
+        /* updateEmployeeStatus: 직원 재직 상태 변경 (ACTIVE/ON_LEAVE/RETIRED) */
+        UPDATE tb_employee SET status_code = #{statusCode}, updated_by = #{actor} WHERE employee_id = #{employeeId}
+    </update>
+
+    <update id="disableUser">
+        /* disableUser: 퇴사 처리 - 계정 사용 중지와 세션 무효화(auth_version 증가) */
+        UPDATE tb_user SET use_yn = 'N', auth_version = auth_version + 1, updated_by = #{actor} WHERE user_id = #{userId}
+    </update>
+
+    <insert id="insertConc" useGeneratedKeys="true" keyProperty="conc.concId" keyColumn="conc_id">
+        /* insertConc: 겸직 등록 (겸직 발령 적용) */
+        INSERT INTO tb_user_concurrent_post (user_id, dept_id, duty_code, start_date, end_date, remark, use_yn, created_by, updated_by)   /* [사용자 겸직] */
+        VALUES (#{conc.userId}, #{conc.deptId}, #{conc.dutyCode}, #{conc.startDate}, #{conc.endDate}, #{conc.remark}, 'Y', #{conc.actor}, #{conc.actor})
+    </insert>
+
+    <update id="closeConc">
+        /* closeConc: 겸직해제 - 시작일이 종료일 이후면 사용 안 함 처리, 아니면 종료일을 적용일 전날로 닫는다 */
+        UPDATE tb_user_concurrent_post
+           SET use_yn = CASE WHEN start_date &gt; #{endDate} THEN 'N' ELSE use_yn END
+             , end_date = CASE WHEN start_date &lt;= #{endDate} THEN #{endDate} ELSE end_date END
+             , updated_by = #{actor}
+         WHERE conc_id = #{concId}
+    </update>
+
+    <select id="selectUserAuthorities" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectUserAuthorities: 사용자에게 부여된 권한 매핑 전체 (퇴사 회수용) */
+        SELECT user_author_id, sys_id, author_grp_id, valid_from, valid_to FROM tb_user_author WHERE user_id = #{userId}
+    </select>
+
+    <delete id="deleteUserAuthorities">
+        /* deleteUserAuthorities: 사용자 권한 매핑 전체 회수 (퇴사) */
+        DELETE FROM tb_user_author WHERE user_id = #{userId}
+    </delete>
+
+    <insert id="insertAuthorRevokeHistory">
+        /* insertAuthorRevokeHistory: 권한 회수 이력 기록 */
+        INSERT INTO tb_user_author_his (user_id, sys_id, author_grp_id, user_author_id, action_code, prev_valid_from, prev_valid_to, change_reason, created_by)   /* [권한 변경 이력] */
+        VALUES (#{his.userId}, #{his.sysId}, #{his.authorGrpId}, #{his.userAuthorId}, 'REVOKE', #{his.validFrom}, #{his.validTo}, #{his.reason}, #{his.actor})
+    </insert>
+
+</mapper>

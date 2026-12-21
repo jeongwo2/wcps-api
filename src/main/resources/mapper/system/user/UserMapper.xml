@@ -396,11 +396,13 @@
 
 
     <select id="summary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* summary: 부서·계정유형·검색어 범위의 상태별 건수 - 상태 필터는 제외 */
         SELECT COUNT(*) AS total_count,
           COALESCE(SUM(CASE WHEN (<include refid="usableAccount"/>) AND NOT (u.lock_yn='Y' OR u.status_code='LOCKED') THEN 1 ELSE 0 END),0) AS normal_count,
           COALESCE(SUM(CASE WHEN (<include refid="usableAccount"/>) AND (u.lock_yn='Y' OR u.status_code='LOCKED') THEN 1 ELSE 0 END),0) AS locked_count,
           COALESCE(SUM(CASE WHEN (<include refid="usableAccount"/>) THEN 0 ELSE 1 END),0) AS inactive_count
         <include refid="userFromJoin"/>
+        <include refid="userSearchWhere"/>
     </select>
     <select id="countExternalNo" resultType="int">SELECT COUNT(*) FROM tb_user WHERE external_no=#{number} <if test="exclude != null">AND user_id != #{exclude}</if></select>
     <update id="resetPassword">UPDATE tb_user SET password_hash=#{hash}, auth_version=auth_version+1, updated_at=CURRENT_TIMESTAMP(3), updated_by=#{actor} WHERE user_id=#{id} AND updated_at=#{version} AND auth_type_code='LOCAL' AND use_yn='Y'</update>

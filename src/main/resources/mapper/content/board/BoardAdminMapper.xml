@@ -1,0 +1,442 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/content/board/BoardAdminMapper.xml
+    프로그램 목적: 게시판 관리(CSM_BRD_MGT) SQL. 게시판 설정(tb_board), 역할별 권한(tb_board_author), 게시물·댓글 관리 조치, 변경 이력 조회
+    연결 Java   : com.ruda.wcp.module.content.board.mapper.BoardAdminMapper
+    ============================================================================
+    [작성 규칙]
+    - 파라미터는 #{} 바인딩만 사용 (${} 금지). 정렬은 choose 고정 SQL
+    - 낙관적 잠금: 행의 updated_at 이 화면이 읽은 version 과 같을 때만 UPDATE (0건이면 충돌)
+    - 관리 대상 유형은 GENERAL, WORK, GALLERY 만 (공지 FAQ 자료실 설문 글은 전용 화면 소관)
+    - SQL 주석은 DB 로 전송되므로 물음표, 세미콜론, 샵 중괄호 표기를 넣지 않는다
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.content.board.mapper.BoardAdminMapper">
+
+    <!-- ===================================================================== 게시판 설정 -->
+
+    <sql id="boardWhere">
+        <where>
+            AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 게시판 */
+            <if test="c.type != null">
+            AND b.board_type_code = #{c.type}                        /* 유형 */
+            </if>
+            <if test="c.scope != null">
+            AND b.scope_type_code = #{c.scope}                       /* 공개 범위 */
+            </if>
+            <if test="c.useYn != null">
+            AND b.use_yn = #{c.useYn}                                /* 사용 여부 */
+            </if>
+            <if test="c.keyword != null">
+            AND (b.board_code LIKE CONCAT(#{c.keyword}, '%') OR b.board_nm LIKE CONCAT('%', #{c.keyword}, '%'))   /* 코드 앞부분 또는 이름 부분 일치 */
+            </if>
+        </where>
+    </sql>
+
+    <!--
+    .쿼리 Id : selectBoardList / countBoardList
+    .목적    : 게시판 목록(정렬순서, 게시판ID 순)과 건수. 글 수는 삭제 제외
+    .사용처  : BoardAdminService.getBoards
+    -->
+    <select id="selectBoardList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectBoardList: 게시판 목록 - 조건: type, scope, useYn, keyword, page, size */
+        SELECT b.board_id                                            /* 게시판 PK */
+             , b.board_code                                          /* 게시판 코드 */
+             , b.board_nm                                            /* 게시판명 */
+             , b.board_type_code                                     /* 유형 */
+             , b.scope_type_code                                     /* 공개 범위 */
+             , b.use_yn                                              /* 사용 여부 */
+             , b.sort_ordr                                           /* 정렬 순서 */
+             , (SELECT COUNT(*) FROM tb_board_post p WHERE p.board_id = b.board_id AND p.post_status_code &lt;&gt; 'DELETED') AS post_cnt   /* 글 수(삭제 제외) */
+             , b.updated_at AS version                               /* 낙관적 잠금 값 */
+          FROM tb_board b                                            /* [게시판] */
+        <include refid="boardWhere"/>
+         ORDER BY b.sort_ordr, b.board_id                            /* 정렬순서 고정 */
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countBoardList" resultType="int">
+        /* countBoardList: 게시판 건수 - 조건: selectBoardList 와 같음 */
+        SELECT COUNT(*) FROM tb_board b
+        <include refid="boardWhere"/>
+    </select>
+
+    <sql id="boardDetailColumns">
+          b.board_id, b.board_code, b.board_nm, b.board_type_code, b.scope_type_code, b.owner_dept_id
+        , b.board_desc AS description, b.use_yn, b.cmt_use_yn AS comment_yn, b.approval_yn, b.atch_use_yn AS attach_yn
+        , b.file_biz_type, b.anon_yn, b.secret_allow_yn, b.top_pin_yn AS pin_allow_yn, b.pin_max, b.new_days
+        , b.category_grp_code, b.category_req_yn, b.tpl_title, b.tpl_body, b.updated_by, b.updated_at AS version
+    </sql>
+
+    <!--
+    .쿼리 Id : selectBoardDetail
+    .목적    : 게시판 설정 전체 + 운영부서명 + 글 수(삭제 제외) + 고정된 글 수
+    .사용처  : BoardAdminService.getBoard
+    -->
+    <select id="selectBoardDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectBoardDetail: 게시판 상세 - 조건: boardId */
+        SELECT <include refid="boardDetailColumns"/>
+             , d.dept_nm AS owner_dept_nm                            /* 운영부서명 */
+             , (SELECT COUNT(*) FROM tb_board_post p WHERE p.board_id = b.board_id AND p.post_status_code &lt;&gt; 'DELETED') AS post_cnt   /* 글 수 */
+             , (SELECT COUNT(*) FROM tb_board_post p WHERE p.board_id = b.board_id AND p.post_status_code = 'NORMAL' AND p.top_yn = 'Y') AS pin_cnt   /* 고정 수 */
+          FROM tb_board b                                            /* [게시판] */
+          LEFT JOIN tb_dept d ON d.dept_id = b.owner_dept_id         /* [부서] 운영부서 */
+         WHERE b.board_id = #{boardId}
+           AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </select>
+
+    <select id="selectBoardForUpdate" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectBoardForUpdate: 저장 직전 행 잠금 - 조건: boardId */
+        SELECT <include refid="boardDetailColumns"/>
+          FROM tb_board b
+         WHERE b.board_id = #{boardId}
+           AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           FOR UPDATE
+    </select>
+
+    <select id="existsBoardCode" resultType="int">
+        /* existsBoardCode: 코드 중복 사전 확인 - 조건: boardCode (최종 판정은 유니크 제약) */
+        SELECT COUNT(*) FROM tb_board
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/> AND board_code = #{boardCode}
+    </select>
+
+    <select id="selectBoardIdByCode" resultType="long">
+        /* selectBoardIdByCode: 등록 직후 PK 조회 - 조건: boardCode */
+        SELECT board_id FROM tb_board
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/> AND board_code = #{boardCode}
+    </select>
+
+    <select id="selectNextSortOrdr" resultType="int">
+        /* selectNextSortOrdr: 새 게시판 정렬순서(맨 뒤) */
+        SELECT COALESCE(MAX(sort_ordr), 0) + 1 FROM tb_board
+         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </select>
+
+    <insert id="insertBoard">
+        /* insertBoard: 게시판 등록 */
+        INSERT INTO tb_board (sys_id, board_code, board_nm, board_desc, use_yn, board_type_code, top_pin_yn, cmt_use_yn, atch_use_yn
+                            , sort_ordr, scope_type_code, owner_dept_id, approval_yn, file_biz_type, anon_yn, secret_allow_yn
+                            , pin_max, new_days, category_grp_code, category_req_yn, tpl_title, tpl_body, created_by, updated_by)
+        SELECT s.sys_id, #{p.boardCode}, #{p.boardNm}, #{p.description}, #{p.useYn}, #{p.boardTypeCode}, #{p.pinAllowYn}, #{p.commentYn}, #{p.attachYn}
+             , #{sortOrdr}, #{p.scopeTypeCode}, #{p.ownerDeptId}, #{p.approvalYn}, #{p.fileBizType}, #{p.anonYn}, #{p.secretAllowYn}
+             , #{p.pinMax}, #{p.newDays}, #{p.categoryGrpCode}, #{p.categoryReqYn}, #{p.tplTitle}, #{p.tplBody}, #{actor}, #{actor}
+          FROM tb_sys s WHERE s.sys_code = 'WCP'                     /* 이 플랫폼(WCP) 고정 */
+    </insert>
+
+    <update id="updateBoard">
+        /* updateBoard: 게시판 수정 - 조건: boardId, version(updated_at). 코드는 바꾸지 않는다 */
+        UPDATE tb_board
+           SET board_nm = #{p.boardNm}, board_desc = #{p.description}, use_yn = #{p.useYn}, board_type_code = #{p.boardTypeCode}
+             , top_pin_yn = #{p.pinAllowYn}, cmt_use_yn = #{p.commentYn}, atch_use_yn = #{p.attachYn}
+             , scope_type_code = #{p.scopeTypeCode}, owner_dept_id = #{p.ownerDeptId}, approval_yn = #{p.approvalYn}
+             , file_biz_type = #{p.fileBizType}, anon_yn = #{p.anonYn}, secret_allow_yn = #{p.secretAllowYn}
+             , pin_max = #{p.pinMax}, new_days = #{p.newDays}, category_grp_code = #{p.categoryGrpCode}
+             , category_req_yn = #{p.categoryReqYn}, tpl_title = #{p.tplTitle}, tpl_body = #{p.tplBody}
+             , updated_by = #{actor}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE board_id = #{boardId} AND updated_at = #{version}
+    </update>
+
+    <update id="touchBoard">
+        /* touchBoard: 권한만 바뀔 때 낙관적 잠금 값 갱신 - 조건: boardId, version */
+        UPDATE tb_board SET updated_by = #{actor}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE board_id = #{boardId} AND updated_at = #{version}
+    </update>
+
+    <update id="updateBoardSort">
+        /* updateBoardSort: 정렬순서 변경 - 조건: boardId, version */
+        UPDATE tb_board SET sort_ordr = #{sortOrdr}, updated_by = #{actor}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE board_id = #{boardId} AND updated_at = #{version}
+           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+    </update>
+
+    <!-- ===================================================================== 역할별 권한 -->
+
+    <select id="selectBoardAuthors" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectBoardAuthors: 게시판 권한 목록 - 조건: boardId */
+        SELECT ba.author_grp_id, g.author_grp_code, g.author_grp_nm, g.use_yn
+             , ba.read_yn, ba.write_yn, ba.comment_yn, ba.manage_yn
+          FROM tb_board_author ba                                    /* [게시판 권한] */
+          JOIN tb_author_grp g ON g.author_grp_id = ba.author_grp_id /* [권한그룹] */
+         WHERE ba.board_id = #{boardId}
+         ORDER BY g.prio_ord, g.author_grp_id
+    </select>
+
+    <delete id="deleteBoardAuthors">
+        /* deleteBoardAuthors: 권한 일괄 교체 1단계 - 조건: boardId */
+        DELETE FROM tb_board_author WHERE board_id = #{boardId}
+    </delete>
+
+    <insert id="insertBoardAuthor">
+        /* insertBoardAuthor: 권한 일괄 교체 2단계 - 한 줄 등록 */
+        INSERT INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by)
+        VALUES (#{boardId}, #{a.authorGrpId}, COALESCE(#{a.readYn}, 'Y'), COALESCE(#{a.writeYn}, 'N')
+              , COALESCE(#{a.commentYn}, 'N'), COALESCE(#{a.manageYn}, 'N'), #{actor}, #{actor})
+    </insert>
+
+    <select id="countUsableRoles" resultType="int">
+        /* countUsableRoles: 사용 중인 이 플랫폼 권한그룹 수 - 조건: ids */
+        SELECT COUNT(*) FROM tb_author_grp
+         WHERE use_yn = 'Y' AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND author_grp_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="countBoardPosts" resultType="int">
+        /* countBoardPosts: 게시판 글 수(삭제 제외) - 유형 잠금 판정 */
+        SELECT COUNT(*) FROM tb_board_post WHERE board_id = #{boardId} AND post_status_code &lt;&gt; 'DELETED'
+    </select>
+
+    <select id="countPinned" resultType="int">
+        /* countPinned: 고정된 게시 글 수 - 고정 상한 판정 */
+        SELECT COUNT(*) FROM tb_board_post WHERE board_id = #{boardId} AND post_status_code = 'NORMAL' AND top_yn = 'Y'
+    </select>
+
+    <!-- ===================================================================== 변경 이력 -->
+
+    <select id="selectHistories" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectHistories: 설정·조치 이력(최신순) - 조건: targetCode, refId */
+        SELECT h.change_his_id, h.created_at, h.created_by, h.action_code, h.before_val, h.after_val, h.change_reason
+          FROM tb_master_change_his h                                /* [마스터 변경 이력] */
+         WHERE h.target_code = #{targetCode} AND h.ref_id = #{refId}
+         ORDER BY h.created_at DESC, h.change_his_id DESC
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countHistories" resultType="int">
+        /* countHistories: 이력 건수 - 조건: targetCode, refId */
+        SELECT COUNT(*) FROM tb_master_change_his h WHERE h.target_code = #{targetCode} AND h.ref_id = #{refId}
+    </select>
+
+    <!-- ===================================================================== 게시물 -->
+
+    <sql id="postFrom">
+          FROM tb_board_post p                                       /* [게시물] */
+          JOIN tb_board b ON b.board_id = p.board_id                 /* [게시판] */
+          JOIN tb_user u ON u.user_id = p.author_id                  /* [사용자] 작성자 */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id /* [직원] 작성자 */
+          LEFT JOIN tb_dept ad ON ad.dept_id = COALESCE(ue.dept_id, u.dept_id)   /* [부서] 작성자 소속 */
+          LEFT JOIN tb_dept pd ON pd.dept_id = p.target_dept_id      /* [부서] 게시부서 */
+    </sql>
+
+    <sql id="postBaseWhere">
+            AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+            <include refid="adminManagedBoardTypes"/>
+            AND p.created_at &gt;= #{fromUtc} AND p.created_at &lt; #{toUtc}   /* 작성기간(KST 날짜 경계) */
+            <if test="c.boardId != null">
+            AND p.board_id = #{c.boardId}
+            </if>
+            <if test="c.postDeptId != null">
+            AND p.target_dept_id = #{c.postDeptId}
+            </if>
+            <if test="c.categoryName != null">
+            AND p.cat_nm = #{c.categoryName}
+            </if>
+            <if test="c.hasFile">
+            AND EXISTS (SELECT 1 FROM tb_file f WHERE f.file_grp_id = p.file_grp_id AND f.del_yn = 'N' AND f.file_status_code = 'ACTIVE')
+            </if>
+            <if test="c.keyword != null">
+              <choose>
+                <when test="c.searchType == 'TITLE'">
+            AND p.post_title LIKE CONCAT('%', #{c.keyword}, '%')
+                </when>
+                <when test="c.searchType == 'AUTHOR'">
+            AND p.anon_yn = 'N' AND COALESCE(ue.employee_nm, u.user_nm) LIKE CONCAT(#{c.keyword}, '%')   /* 익명 글 제외, 앞부분 일치 */
+                </when>
+                <otherwise>
+            AND (p.post_title LIKE CONCAT('%', #{c.keyword}, '%') OR p.post_cntnt LIKE CONCAT('%', #{c.keyword}, '%'))
+                </otherwise>
+              </choose>
+            </if>
+    </sql>
+
+    <sql id="adminManagedBoardTypes">
+            AND b.board_type_code IN ('GENERAL', 'WORK', 'GALLERY')  /* 이 화면 소관 유형만 */
+    </sql>
+
+    <sql id="postStatusWhere">
+        <choose>
+            <when test="raw != null">
+            AND p.post_status_code = #{raw}
+            </when>
+            <when test="!c.includeDeleted">
+            AND p.post_status_code &lt;&gt; 'DELETED'
+            </when>
+        </choose>
+    </sql>
+
+    <sql id="postColumns">
+          p.post_id, p.board_id, b.board_nm, p.cat_nm AS category_name, p.post_title AS title
+        , COALESCE(ue.employee_nm, u.user_nm) AS author_name        /* 서비스에서 마스킹 */
+        , ad.dept_nm AS author_dept_nm, pd.dept_nm AS post_dept_nm, p.anon_yn, p.top_yn AS top_fixed_yn
+        , p.created_at, p.view_cnt, p.post_status_code
+        , (SELECT COUNT(*) FROM tb_board_comment c WHERE c.post_id = p.post_id AND c.use_yn = 'Y' AND c.hide_yn = 'N') AS cmt_cnt   /* 숨김 삭제 제외 */
+        , (SELECT COUNT(*) FROM tb_file f WHERE f.file_grp_id = p.file_grp_id AND f.del_yn = 'N' AND f.file_status_code = 'ACTIVE') AS file_cnt
+        , p.updated_at AS version
+    </sql>
+
+    <!--
+    .쿼리 Id : selectPostList / countPostList / selectPostExport
+    .목적    : 게시물 목록·건수·엑셀. 고정글 우선 정렬, 정렬 기준은 choose 고정
+    .사용처  : PostModerationService.getPosts / exportPosts
+    -->
+    <select id="selectPostList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPostList: 게시물 목록 - 조건: boardId, status, 기간, keyword, sort, page, size */
+        SELECT <include refid="postColumns"/>
+        <include refid="postFrom"/>
+        <where>
+            <include refid="postBaseWhere"/>
+            <include refid="postStatusWhere"/>
+        </where>
+        <include refid="postOrder"/>
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <sql id="postOrder">
+         ORDER BY p.top_yn DESC,
+        <choose>
+            <when test="c.sort == 'view_cnt'">p.view_cnt DESC</when>
+            <when test="c.sort == 'cmt_cnt'">cmt_cnt DESC</when>
+            <otherwise>p.created_at DESC</otherwise>
+        </choose>
+         , p.post_id DESC
+    </sql>
+
+    <select id="countPostList" resultType="int">
+        /* countPostList: 게시물 건수 - 조건: selectPostList 와 같음 */
+        SELECT COUNT(*)
+        <include refid="postFrom"/>
+        <where>
+            <include refid="postBaseWhere"/>
+            <include refid="postStatusWhere"/>
+        </where>
+    </select>
+
+    <select id="selectPostExport" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPostExport: 엑셀용 목록(본문 제외) - 조건: selectPostList 와 같음, 최대 limit 건 */
+        SELECT <include refid="postColumns"/>
+        <include refid="postFrom"/>
+        <where>
+            <include refid="postBaseWhere"/>
+            <include refid="postStatusWhere"/>
+        </where>
+        <include refid="postOrder"/>
+         LIMIT #{limit}
+    </select>
+
+    <!--
+    .쿼리 Id : selectPostSummary
+    .목적    : 상태 칩 건수. 상태 조건을 뺀 같은 조건에서 상태별로 한 번에 센다
+    .사용처  : PostModerationService.getSummary
+    -->
+    <select id="selectPostSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPostSummary: 상태별 건수 - 조건: 목록 조건에서 status 제외 */
+        SELECT COUNT(*) AS total
+             , COALESCE(SUM(CASE WHEN p.post_status_code = 'NORMAL' THEN 1 ELSE 0 END), 0) AS published
+             , COALESCE(SUM(CASE WHEN p.post_status_code = 'PENDING' THEN 1 ELSE 0 END), 0) AS pending
+             , COALESCE(SUM(CASE WHEN p.post_status_code = 'REJECTED' THEN 1 ELSE 0 END), 0) AS rejected
+             , COALESCE(SUM(CASE WHEN p.post_status_code = 'BLIND' THEN 1 ELSE 0 END), 0) AS hidden
+             , COALESCE(SUM(CASE WHEN p.post_status_code = 'DELETED' THEN 1 ELSE 0 END), 0) AS deleted
+        <include refid="postFrom"/>
+        <where>
+            <include refid="postBaseWhere"/>
+            <if test="!c.includeDeleted">
+            AND p.post_status_code &lt;&gt; 'DELETED'
+            </if>
+        </where>
+    </select>
+
+    <select id="selectPostDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPostDetail: 게시물 상세 - 조건: postId */
+        SELECT <include refid="postColumns"/>, p.post_cntnt AS body, p.mod_reason, p.mod_by, p.mod_at
+        <include refid="postFrom"/>
+         WHERE p.post_id = #{postId}
+           AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           <include refid="adminManagedBoardTypes"/>
+    </select>
+
+    <select id="selectPostForUpdate" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPostForUpdate: 조치 직전 행 잠금 - 조건: postId */
+        SELECT p.post_id, p.board_id, b.board_type_code, p.post_status_code, p.prev_status_code, p.top_yn
+             , p.author_id, p.post_title AS title, p.updated_at AS version
+          FROM tb_board_post p
+          JOIN tb_board b ON b.board_id = p.board_id
+         WHERE p.post_id = #{postId}
+           AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           FOR UPDATE
+    </select>
+
+    <update id="updatePostStatus">
+        /* updatePostStatus: 게시물 상태 전이 - 조건: postId, version */
+        UPDATE tb_board_post
+           SET post_status_code = #{status}, prev_status_code = #{prevStatus}, mod_reason = #{reason}
+             , mod_by = #{actor}, mod_at = CURRENT_TIMESTAMP(3), updated_by = #{actor}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE post_id = #{postId} AND updated_at = #{version}
+    </update>
+
+    <update id="updatePostPin">
+        /* updatePostPin: 상단 고정 변경 - 조건: postId, version */
+        UPDATE tb_board_post
+           SET top_yn = #{topYn}, mod_reason = #{reason}, mod_by = #{actor}, mod_at = CURRENT_TIMESTAMP(3)
+             , updated_by = #{actor}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE post_id = #{postId} AND updated_at = #{version}
+    </update>
+
+    <!-- ===================================================================== 댓글 -->
+
+    <select id="selectCommentList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectCommentList: 댓글 목록(등록순) - 조건: postId, includeDeleted */
+        SELECT c.comment_id, c.post_id, COALESCE(ue.employee_nm, u.user_nm) AS author_name, c.comment_cntnt AS content
+             , c.hide_yn, c.use_yn, c.created_at, c.updated_at AS version
+          FROM tb_board_comment c                                    /* [댓글] */
+          JOIN tb_user u ON u.user_id = c.author_id                  /* [사용자] */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id
+         WHERE c.post_id = #{postId}
+        <if test="!includeDeleted">
+           AND c.use_yn = 'Y'
+        </if>
+         ORDER BY c.created_at, c.comment_id
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countCommentList" resultType="int">
+        /* countCommentList: 댓글 건수 - 조건: postId, includeDeleted */
+        SELECT COUNT(*) FROM tb_board_comment c WHERE c.post_id = #{postId}
+        <if test="!includeDeleted">
+           AND c.use_yn = 'Y'
+        </if>
+    </select>
+
+    <select id="selectCommentForUpdate" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectCommentForUpdate: 댓글 조치 직전 행 잠금 - 조건: commentId */
+        SELECT c.comment_id, c.post_id, c.hide_yn, c.use_yn, b.board_type_code, c.updated_at AS version
+          FROM tb_board_comment c
+          JOIN tb_board_post p ON p.post_id = c.post_id
+          JOIN tb_board b ON b.board_id = p.board_id
+         WHERE c.comment_id = #{commentId}
+           AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           FOR UPDATE
+    </select>
+
+    <update id="updateCommentState">
+        /* updateCommentState: 댓글 숨김·삭제 상태 변경 - 조건: commentId, version */
+        UPDATE tb_board_comment
+           SET hide_yn = #{hideYn}, use_yn = #{useYn}, mod_reason = #{reason}, mod_by = #{actor}, mod_at = CURRENT_TIMESTAMP(3)
+             , updated_by = #{actor}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE comment_id = #{commentId} AND updated_at = #{version}
+    </update>
+
+    <select id="selectAuthorForUnmask" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectAuthorForUnmask: 작성자 실명 확인 - 조건: postId (사유 로그 저장 후에만 호출) */
+        SELECT COALESCE(ue.employee_nm, u.user_nm) AS author_nm, ad.dept_nm, p.anon_yn
+          FROM tb_board_post p
+          JOIN tb_board b ON b.board_id = p.board_id
+          JOIN tb_user u ON u.user_id = p.author_id
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id
+          LEFT JOIN tb_dept ad ON ad.dept_id = COALESCE(ue.dept_id, u.dept_id)
+         WHERE p.post_id = #{postId}
+           AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           <include refid="adminManagedBoardTypes"/>
+    </select>
+</mapper>

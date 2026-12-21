@@ -2,6 +2,7 @@ package com.ruda.wcp.module.adminportal.content.dto;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -38,6 +39,9 @@ public final class ContentDtos {
         @Size(max = 50)
         private String keyword;
 
+        @Pattern(regexp = "popular|recent|accuracy")
+        private String sort;
+
         /** 분류가 비어 있으면 null(전체). */
         public String getCategory() {
             return StringUtils.trimToNull(category);
@@ -48,6 +52,16 @@ public final class ContentDtos {
             return com.ruda.wcp.global.util.StringUtils.toLikePattern(keyword);
         }
     }
+
+    public record FaqCategory(String category, String codeName, long count) { }
+
+    public record FaqCategories(List<FaqCategory> categories, long totalCount) { }
+
+    public record FaqTop(Long id, String title, String category, int viewCount) { }
+
+    public record FaqSuggestion(Long id, String title, String matchType) { }
+
+    public record FaqSuggestions(List<FaqSuggestion> items, List<String> popularKeywords) { }
 
     /** FAQ 등록·수정 입력. */
     public record FaqSave(

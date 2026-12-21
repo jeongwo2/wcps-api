@@ -56,6 +56,8 @@ public interface RoleMapper {
 
     int countRoleUsers(@Param("authorGrpId") Long authorGrpId);
 
+    int countRoleGroupLinks(@Param("authorGrpId") Long authorGrpId);
+
     /** 사용 중인 권한그룹 선택 목록 (사용자 관리 화면). */
     List<CamelHashMap> selectActiveRoleOptions();
 
