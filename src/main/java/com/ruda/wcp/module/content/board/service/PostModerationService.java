@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,6 +61,7 @@ import lombok.extern.slf4j.Slf4j;
 public class PostModerationService {
 
     private static final String NORMAL = "NORMAL";
+    private static final int HISTORY_TITLE_MAX = 200;
     private static final String BLIND = "BLIND";
     private static final String PENDING = "PENDING";
     private static final String REJECTED = "REJECTED";
@@ -266,7 +268,7 @@ public class PostModerationService {
         if (updated == 0) {
             throw new BusinessException(CommonErrorCode.CONFLICT);
         }
-        historyRecorder.recordMasterChange(HistoryRecorder.TARGET_BOARD_POST, String.valueOf(item.id()), cut(cur.getString("title")), item.id(),
+        historyRecorder.recordMasterChange(HistoryRecorder.TARGET_BOARD_POST, String.valueOf(item.id()), StringUtils.truncate(cur.getString("title"), HISTORY_TITLE_MAX), item.id(),
                 action.name(), status, after, reason);
         return boardAdminMapper.selectPostForUpdate(item.id()).map(r -> r.getLocalDateTime("version")).orElse(null);
     }
@@ -398,10 +400,6 @@ public class PostModerationService {
 
     private static String maskAuthor(String anonYn, String name) {
         return YesNo.Y.equals(anonYn) ? ANONYMOUS_LABEL : MaskingUtils.maskName(name);
-    }
-
-    private static String cut(String value) {
-        return value == null || value.length() <= 200 ? value : value.substring(0, 200);
     }
 
     private static BoardAdminResponses.PostRow toPostRow(CamelHashMap r) {

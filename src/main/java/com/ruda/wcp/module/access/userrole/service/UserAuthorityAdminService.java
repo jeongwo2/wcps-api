@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -154,7 +155,7 @@ public class UserAuthorityAdminService {
         legacy.setStatusCode(request.statusCode());
         ExportFile file = userAuthorityService.exportAuthorities(legacy);
         logRecorder.recordPersonalDataAccess(loginId, LOG_TARGET_TYPE, LogRecorder.TARGET_LIST, AccessAction.EXPORT.code(),
-                cut("사용자 권한 엑셀 - " + request.reason()), clientIp);
+                StringUtils.truncate("사용자 권한 엑셀 - " + request.reason(), REASON_MAX), clientIp);
         return file;
     }
 
@@ -328,7 +329,7 @@ public class UserAuthorityAdminService {
                 throw new BusinessException(UserAuthorityErrorCode.PERIOD_OVERLAP);
             }
             Long reuseId = old.getLong("userAuthorId");
-            adminMapper.updateUserAuthorityReuse(reuseId, sysId, from, to, cut(grantReason.trim()), scope, actor);
+            adminMapper.updateUserAuthorityReuse(reuseId, sysId, from, to, StringUtils.truncate(grantReason.trim(), REASON_MAX), scope, actor);
             return UserAuthorityHistory.of(AuthorityAction.GRANT, userId, sysId, authorGrpId, reuseId, from, to, null, null,
                     requestReason, actor);
         }
@@ -338,7 +339,7 @@ public class UserAuthorityAdminService {
         mapping.setAuthorGrpId(authorGrpId);
         mapping.setValidFrom(from);
         mapping.setValidTo(to);
-        mapping.setGrantReason(cut(grantReason.trim()));
+        mapping.setGrantReason(StringUtils.truncate(grantReason.trim(), REASON_MAX));
         mapping.setDataScopeCode(scope);
         mapping.markCreatedBy(actor);
         userAuthorityMapper.insertUserAuthority(mapping);
@@ -377,7 +378,7 @@ public class UserAuthorityAdminService {
         }
         String reason = change.reason() == null || change.reason().isBlank() ? requestReason : requestReason + " / " + change.reason();
         return UserAuthorityHistory.of(AuthorityAction.UPDATE_PERIOD, user.getLong("userId"), sysId, grpId, change.userAuthorId(), from,
-                newTo, from, oldTo, cut(reason), actor);
+                newTo, from, oldTo, StringUtils.truncate(reason, REASON_MAX), actor);
     }
 
     /** REVOKE: 개인 예외 회수. userAuthorId 없이 그룹 보유 역할을 지정하면 상속 역할 회수 시도로 보고 거부한다. */
@@ -408,7 +409,7 @@ public class UserAuthorityAdminService {
             throw new BusinessException(CommonErrorCode.CONFLICT);
         }
         return UserAuthorityHistory.of(AuthorityAction.REVOKE, row.getLong("userId"), row.getLong("sysId"), row.getLong("authorGrpId"),
-                id, null, planned ? null : today.minusDays(1), from, to, cut(reason), actor);
+                id, null, planned ? null : today.minusDays(1), from, to, StringUtils.truncate(reason, REASON_MAX), actor);
     }
 
     /** 변경 대상 매핑이 요청 사용자 소유이고 version 이 있는지 확인(IDOR 방지). 반환 행에 userId 가 포함된다. */
@@ -486,10 +487,6 @@ public class UserAuthorityAdminService {
 
     private static int scopeRank(String scope) {
         return SCOPE_RANK.getOrDefault(scope, 1);
-    }
-
-    private static String cut(String value) {
-        return value == null || value.length() <= REASON_MAX ? value : value.substring(0, REASON_MAX);
     }
 
     private static UserAuthAdminResponses.UserItem toUserItem(CamelHashMap row, LocalDate today) {

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -220,7 +221,7 @@ public class UserGroupAdminService {
         applyRoleChanges(groupId, request.roleChanges(), today, actor);
         applyMemberChanges(groupId, request.grpTypeCode(), request.validFrom(), request.validTo(), request.memberChanges(), today, actor);
         historyRecorder.recordMasterChange(TARGET_CODE, request.grpCode(), groupId, ACTION_CREATE, null,
-                cut("[" + request.changeReason() + "] " + request.grpNm()));
+                StringUtils.truncate("[" + request.changeReason() + "] " + request.grpNm(), HISTORY_VALUE_MAX));
         return new GroupAdminResponses.Created(groupId, 0);
     }
 
@@ -253,7 +254,7 @@ public class UserGroupAdminService {
         int roleChanged = applyRoleChanges(groupId, request.roleChanges(), today, actor);
         applyMemberChanges(groupId, saveType, request.validFrom(), request.validTo(), request.memberChanges(), today, actor);
         historyRecorder.recordMasterChange(TARGET_CODE, current.getString("groupCode"), groupId, ACTION_UPDATE,
-                cut(current.getString("groupNm")), cut("[" + request.changeReason() + "] " + request.grpNm()));
+                StringUtils.truncate(current.getString("groupNm"), HISTORY_VALUE_MAX), StringUtils.truncate("[" + request.changeReason() + "] " + request.grpNm(), HISTORY_VALUE_MAX));
         int affected = roleChanged > 0 ? adminMapper.countActiveMembers(groupId, today) : 0;
         return new GroupAdminResponses.Saved(groupId, request.version() + 1, affected, clamped);
     }
@@ -287,7 +288,7 @@ public class UserGroupAdminService {
             }
         }
         historyRecorder.recordMasterChange(TARGET_CODE, request.grpCode(), newId, ACTION_COPY, null,
-                cut("원본 " + source.getString("groupCode") + (copyMembers ? " (구성원 포함)" : "")));
+                StringUtils.truncate("원본 " + source.getString("groupCode") + (copyMembers ? " (구성원 포함)" : ""), HISTORY_VALUE_MAX));
         return new GroupAdminResponses.Created(newId, 0);
     }
 
@@ -311,7 +312,7 @@ public class UserGroupAdminService {
             throw new BusinessException(UserGroupErrorCode.VERSION_CONFLICT);
         }
         historyRecorder.recordMasterChange(TARGET_CODE, group.getString("groupCode"), groupId, ACTION_EXCLUDE, null,
-                cut("[" + request.reason() + "] " + count + "명 제외"));
+                StringUtils.truncate("[" + request.reason() + "] " + count + "명 제외", HISTORY_VALUE_MAX));
         return new GroupAdminResponses.ExcludeResult(count, request.version() + 1);
     }
 
@@ -330,7 +331,7 @@ public class UserGroupAdminService {
             throw new BusinessException(UserGroupErrorCode.VERSION_CONFLICT);
         }
         historyRecorder.recordMasterChange(TARGET_CODE, group.getString("groupCode"), groupId, ACTION_DELETE,
-                cut(group.getString("groupNm")), cut("[" + reason + "]"));
+                StringUtils.truncate(group.getString("groupNm"), HISTORY_VALUE_MAX), StringUtils.truncate("[" + reason + "]", HISTORY_VALUE_MAX));
         return new GroupAdminResponses.Deleted(groupId);
     }
 
@@ -345,7 +346,7 @@ public class UserGroupAdminService {
         }
         List<CamelHashMap> rows = adminMapper.selectExportList(condition, condition.getEffectiveBaseDate(), EXPORT_MAX_ROWS);
         logRecorder.recordPersonalDataAccess(loginId, LOG_TARGET_TYPE, LogRecorder.TARGET_LIST, AccessAction.EXPORT.code(),
-                cut("사용자그룹 엑셀 " + rows.size() + "건 - " + condition.getReason()), clientIp);
+                StringUtils.truncate("사용자그룹 엑셀 " + rows.size() + "건 - " + condition.getReason(), HISTORY_VALUE_MAX), clientIp);
         return ExcelUtils.toTimestampedExportFile("사용자그룹", "사용자그룹", exportColumns(), rows);
     }
 
@@ -558,11 +559,6 @@ public class UserGroupAdminService {
 
     private static boolean isEmpty(List<?> list) {
         return list == null || list.isEmpty();
-    }
-
-    /** 이력 값 컬럼(500자) 길이에 맞게 자른다. */
-    private static String cut(String value) {
-        return value == null || value.length() <= HISTORY_VALUE_MAX ? value : value.substring(0, HISTORY_VALUE_MAX);
     }
 
     /** 메뉴 1개의 역할별 권한 누적기. */

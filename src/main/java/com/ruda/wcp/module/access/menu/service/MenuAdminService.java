@@ -329,7 +329,7 @@ public class MenuAdminService {
         for (MenuAdminRequests.SortGroup group : request.groups()) {
             String key = group.parentMenuId() == null ? "ROOT_" + sysId : byId.get(group.parentMenuId()).getString("menuCode");
             Long refId = group.parentMenuId() == null ? sysId : group.parentMenuId();
-            historyRecorder.recordMasterChange(TARGET_CODE, key, refId, ACTION_SORT, null, cut("형제 " + group.items().size() + "건 순서 저장"));
+            historyRecorder.recordMasterChange(TARGET_CODE, key, refId, ACTION_SORT, null, StringUtils.truncate("형제 " + group.items().size() + "건 순서 저장", HISTORY_VALUE_MAX));
         }
         return new MenuAdminResponses.SortResult(updated);
     }
@@ -360,7 +360,7 @@ public class MenuAdminService {
         if (menuMapper.deleteMenu(sysId, menuId) == 0) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND);
         }
-        record(before.getString("menuCode"), menuId, ACTION_DELETE, cut(snapshot), null, reason);
+        record(before.getString("menuCode"), menuId, ACTION_DELETE, StringUtils.truncate(snapshot, HISTORY_VALUE_MAX), null, reason);
         log.info("[메뉴] 삭제 완료: sysId={}, menuId={}", sysId, menuId);
         return new MenuAdminResponses.Deleted(menuId);
     }
@@ -514,15 +514,11 @@ public class MenuAdminService {
 
     private void record(String menuCode, long menuId, String action, String before, String after, String reason) {
         String afterWithReason = StringUtils.isBlank(reason) ? after : "[" + reason.trim() + "] " + StringUtils.defaultString(after);
-        historyRecorder.recordMasterChange(TARGET_CODE, menuCode, menuId, action, cut(before), cut(afterWithReason));
+        historyRecorder.recordMasterChange(TARGET_CODE, menuCode, menuId, action, StringUtils.truncate(before, HISTORY_VALUE_MAX), StringUtils.truncate(afterWithReason, HISTORY_VALUE_MAX));
     }
 
     private static String summary(String name, String dbType, String useYn) {
         return name + " / " + dbType + " / 사용 " + useYn;
-    }
-
-    private static String cut(String value) {
-        return value == null || value.length() <= HISTORY_VALUE_MAX ? value : value.substring(0, HISTORY_VALUE_MAX);
     }
 
     /** 9자리 규칙을 따르지 않는 기존(레거시) ID 는 레벨 0 으로 표시한다. */

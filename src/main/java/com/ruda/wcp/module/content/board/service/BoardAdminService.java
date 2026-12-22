@@ -156,7 +156,7 @@ public class BoardAdminService {
         Long boardId = boardAdminMapper.selectBoardIdByCode(normalized.boardCode());
         replaceAuthors(boardId, authors, actor);
         historyRecorder.recordMasterChange(HistoryRecorder.TARGET_BOARD, normalized.boardCode(), normalized.boardNm(), boardId, ACTION_CREATE, null,
-                cut("유형=" + normalized.boardTypeCode() + ", 공개=" + normalized.scopeTypeCode() + ", 권한 " + authors.size() + "건"), null);
+                org.apache.commons.lang3.StringUtils.truncate("유형=" + normalized.boardTypeCode() + ", 공개=" + normalized.scopeTypeCode() + ", 권한 " + authors.size() + "건", HISTORY_VALUE_MAX), null);
         log.info("[게시판] 등록: boardId={}", boardId);
         return new BoardAdminResponses.SaveResult(boardId, findDetail(boardId).getLocalDateTime("version"));
     }
@@ -193,7 +193,7 @@ public class BoardAdminService {
             replaceAuthors(boardId, authors, actor);
         }
         historyRecorder.recordMasterChange(HistoryRecorder.TARGET_BOARD, normalized.boardCode(), normalized.boardNm(), boardId, ACTION_UPDATE,
-                cut(describe(current)), cut(describe(normalized)), null);
+                org.apache.commons.lang3.StringUtils.truncate(describe(current), HISTORY_VALUE_MAX), org.apache.commons.lang3.StringUtils.truncate(describe(normalized), HISTORY_VALUE_MAX), null);
         log.info("[게시판] 수정: boardId={}", boardId);
         return new BoardAdminResponses.SaveResult(boardId, findDetail(boardId).getLocalDateTime("version"));
     }
@@ -219,7 +219,7 @@ public class BoardAdminService {
             throw new BusinessException(CommonErrorCode.CONFLICT);
         }
         historyRecorder.recordMasterChange(HistoryRecorder.TARGET_BOARD, current.getString("boardCode"), current.getString("boardNm"), boardId,
-                ACTION_AUTHOR, cut(before), cut(authorSummary(boardAdminMapper.selectBoardAuthors(boardId))), null);
+                ACTION_AUTHOR, org.apache.commons.lang3.StringUtils.truncate(before, HISTORY_VALUE_MAX), org.apache.commons.lang3.StringUtils.truncate(authorSummary(boardAdminMapper.selectBoardAuthors(boardId)), HISTORY_VALUE_MAX), null);
         return new BoardAdminResponses.AuthorsResult(authors.size(), findDetail(boardId).getLocalDateTime("version"));
     }
 
@@ -350,10 +350,6 @@ public class BoardAdminService {
         return rows.stream().map(r -> r.getString("authorGrpCode") + ":" + (YesNo.Y.equals(r.getString("readYn")) ? "R" : "")
                 + (YesNo.Y.equals(r.getString("writeYn")) ? "W" : "") + (YesNo.Y.equals(r.getString("commentYn")) ? "C" : "")
                 + (YesNo.Y.equals(r.getString("manageYn")) ? "M" : "")).collect(Collectors.joining(";"));
-    }
-
-    private static String cut(String value) {
-        return value == null || value.length() <= HISTORY_VALUE_MAX ? value : value.substring(0, HISTORY_VALUE_MAX);
     }
 
     private static BoardAdminResponses.BoardRow toRow(CamelHashMap r) {

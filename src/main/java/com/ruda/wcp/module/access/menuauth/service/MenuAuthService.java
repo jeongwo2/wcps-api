@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -167,7 +168,7 @@ public class MenuAuthService {
         touchRole(roleId, request.version(), actor);
         historyRecorder.recordMasterChange(HistoryRecorder.TARGET_ROLE_MATRIX, role.getString("roleCode"), role.getString("roleNm"), roleId,
                 sysRole ? ACTION_UNLOCK_SAVE : ACTION_SAVE, describe(request.items(), current), describe(request.items(), target),
-                cut(sysRole ? request.unlockReason() + " / " + nvl(request.changeReason()) : request.changeReason(), MenuAuthRequests.REASON_MAX * 2));
+                StringUtils.truncate(sysRole ? request.unlockReason() + " / " + nvl(request.changeReason()) : request.changeReason(), MenuAuthRequests.REASON_MAX * 2));
         log.info("[메뉴권한] 매트릭스 저장: roleId={}, changed={}", roleId, changed);
         return new MenuAuthResponses.SaveResult(changed, findRole(roleId).getLocalDateTime("version"), affected);
     }
@@ -189,7 +190,7 @@ public class MenuAuthService {
         int apiCnt = YesNo.Y.equals(request.includeApi()) ? menuAuthMapper.deleteAuthorProgs(roleId, sysId) : 0;
         touchRole(roleId, request.version(), actor);
         historyRecorder.recordMasterChange(HistoryRecorder.TARGET_ROLE_MATRIX, role.getString("roleCode"), role.getString("roleNm"), roleId,
-                ACTION_RESET, "메뉴 " + menuCnt + "건, API " + apiCnt + "건", "0건", cut(request.resetReason(), MenuAuthRequests.REASON_MAX));
+                ACTION_RESET, "메뉴 " + menuCnt + "건, API " + apiCnt + "건", "0건", StringUtils.truncate(request.resetReason(), MenuAuthRequests.REASON_MAX));
         log.info("[메뉴권한] 전체초기화: roleId={}, menu={}, api={}", roleId, menuCnt, apiCnt);
         return new MenuAuthResponses.ResetResult(menuCnt, apiCnt, findRole(roleId).getLocalDateTime("version"), affected);
     }
@@ -505,7 +506,7 @@ public class MenuAuthService {
         String text = items.stream().map(i -> i.menuId() + ":" + ordered(state.getOrDefault(i.menuId(), Set.of())).stream()
                 .map(Enum::name).collect(Collectors.joining(",")))
                 .collect(Collectors.joining(";"));
-        return cut(text, HISTORY_VALUE_MAX);
+        return StringUtils.truncate(text, HISTORY_VALUE_MAX);
     }
 
     /** 로그인 ID 마스킹: 앞 2자만 보이고 나머지는 *. (이메일 형식이 아니므로 MaskingUtils 의 이메일 규칙을 쓰지 않는다) */
@@ -514,13 +515,6 @@ public class MenuAuthService {
             return loginId;
         }
         return loginId.substring(0, 2) + "*".repeat(loginId.length() - 2);
-    }
-
-    private static String cut(String value, int max) {
-        if (value == null) {
-            return null;
-        }
-        return value.length() <= max ? value : value.substring(0, max);
     }
 
     private static String nvl(String value) {

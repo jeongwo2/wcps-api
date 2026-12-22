@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +38,7 @@ import lombok.RequiredArgsConstructor;
 public class NotifChannelConfigService {
 
     private static final String YES = "Y";
+    private static final int HISTORY_VALUE_MAX = 400;
     private static final String NO = "N";
     private static final String CHNL_PREFIX = "NOTIF.CHNL.";
     private static final String K_MAIL_SENDER = "NOTIF.MAIL.SENDER";
@@ -155,7 +157,7 @@ public class NotifChannelConfigService {
         }
         if (!changed.isEmpty()) { // 값은 이력에 남기지 않고 바뀐 키 이름만 남긴다(발신 정보 노출 최소화)
             historyRecorder.recordMasterChange("NOTIF_CFG", "CHANNEL", "알림 채널 공통 설정", null, HistoryRecorder.MASTER_UPDATE, null,
-                    cut(String.join(",", changed)), req.changeReason());
+                    StringUtils.truncate(String.join(",", changed), HISTORY_VALUE_MAX), req.changeReason());
         }
         return new NotifTplResponses.ConfigSaveResult(maxUpdated(mapper.selectConfigs()));
     }
@@ -237,10 +239,6 @@ public class NotifChannelConfigService {
 
     private static int num(Map<String, String> v, String key) {
         return Integer.parseInt(v.get(key));
-    }
-
-    private static String cut(String s) {
-        return s.length() > 400 ? s.substring(0, 400) : s;
     }
 
     private static BusinessException invalid() {

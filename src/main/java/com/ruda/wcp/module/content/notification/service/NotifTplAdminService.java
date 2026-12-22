@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -236,7 +237,7 @@ public class NotifTplAdminService {
             throw new BusinessException(CommonErrorCode.CONFLICT);
         }
         String code = tplId == null ? req.tplCode() : before.getString("tplCode");
-        historyRecorder.recordMasterChange(HistoryRecorder.TARGET_NOTIF_TPL, code, cut(req.tplNm()), id,
+        historyRecorder.recordMasterChange(HistoryRecorder.TARGET_NOTIF_TPL, code, StringUtils.truncate(req.tplNm(), CUT), id,
                 tplId == null ? HistoryRecorder.MASTER_CREATE : HistoryRecorder.MASTER_UPDATE,
                 before == null ? null : summary(before.getString("urgentYn"), readBody(before)),
                 summary(req.urgentYn(), body), req.changeReason());
@@ -272,7 +273,7 @@ public class NotifTplAdminService {
         if (mapper.updateTplUse(req.tplId(), req.useYn(), req.version(), actor) == 0) {
             throw new BusinessException(CommonErrorCode.CONFLICT);
         }
-        historyRecorder.recordMasterChange(HistoryRecorder.TARGET_NOTIF_TPL, cur.getString("tplCode"), cut(cur.getString("tplNm")), req.tplId(),
+        historyRecorder.recordMasterChange(HistoryRecorder.TARGET_NOTIF_TPL, cur.getString("tplCode"), StringUtils.truncate(cur.getString("tplNm"), CUT), req.tplId(),
                 ACTION_USE, "use=" + cur.getString("useYn"), "use=" + req.useYn(), req.changeReason());
         CamelHashMap saved = mapper.selectTplDetail(req.tplId()).orElseThrow(() -> new BusinessException(NotificationErrorCode.TEMPLATE_NOT_FOUND));
         return new NotifTplResponses.UseResult(req.tplId(), req.useYn(), saved.getLocalDateTime("updatedAt"));
@@ -477,10 +478,6 @@ public class NotifTplAdminService {
     private static long longOf(CamelHashMap m, String key) {
         Long v = m.getLong(key);
         return v == null ? 0L : v;
-    }
-
-    private static String cut(String s) {
-        return cutTo(s, CUT);
     }
 
     private static String cutTo(String s, int max) {
