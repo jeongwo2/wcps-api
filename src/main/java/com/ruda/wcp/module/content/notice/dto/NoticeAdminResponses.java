@@ -6,6 +6,9 @@ import java.util.List;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.util.CamelHashMap;
+
+import static com.ruda.wcp.module.content.notice.NoticeCodes.SCOPE_ALL;
 
 /* ============================================================================
  * 파일명: com.ruda.wcp.module.content.notice.dto.NoticeAdminResponses
@@ -24,6 +27,18 @@ public final class NoticeAdminResponses {
     public record NoticeRow(Long noticeId, String title, String categoryNm, String urgentYn, String pinYn, Integer pinOrdr, String scope,
             String targetLabel, LocalDateTime publishFrom, LocalDateTime publishTo, String statusCode, String dispStatus, long fileCnt,
             long readCnt, String postDeptNm, String createdBy, LocalDateTime updatedAt, LocalDateTime version) {
+
+        /** 목록·엑셀 조회 결과(CamelHashMap)를 행으로 변환한다. 공개대상 라벨: 전사 / 첫 부서명(+나머지 수) / 부서. */
+        public static NoticeRow from(CamelHashMap r) {
+            String scope = r.getString("scope");
+            int targetCnt = r.getInt("targetCnt", 0);
+            String first = r.getString("firstTargetNm");
+            String label = SCOPE_ALL.equals(scope) ? "전사" : (first == null ? "부서" : first + (targetCnt > 1 ? "+" + (targetCnt - 1) : ""));
+            return new NoticeRow(r.getLong("noticeId"), r.getString("title"), r.getString("categoryNm"), r.getString("urgentYn"),
+                    r.getString("pinYn"), r.getInteger("pinOrdr"), scope, label, r.getLocalDateTime("publishFrom"), r.getLocalDateTime("publishTo"),
+                    r.getString("statusCode"), r.getString("dispStatus"), r.getLong("fileCnt", 0), r.getLong("readCnt", 0), r.getString("postDeptNm"),
+                    r.getString("createdBy"), r.getLocalDateTime("updatedAt"), r.getLocalDateTime("version"));
+        }
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
