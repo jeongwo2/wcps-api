@@ -41,6 +41,7 @@ import static com.ruda.wcp.module.content.notice.NoticeCodes.ST_PUBLISHED;
  * 변경이력 (최근 중요 3건)
  * 2026.12.15  WCPS    최초작성 (설계서 SDS-CSM_NOTI_MGT)
  * 2026.12.22  WCPS    NoticeAdminService(626줄)를 책임별로 분리 — 동작·API 변경 없음
+ * 2026.12.29  WCPS    saveNotice 를 단계별 메서드로 분리 — 동작·API 변경 없음
  * ============================================================================
  */
 
@@ -73,55 +74,117 @@ public class NoticeAdminSaveService {
         String actor = administratorChecker.requireAdministrator();
         boolean publish = "PUBLISH".equals(req.action());
         LocalDateTime now = DateTimeUtils.now();
-        CamelHashMap before = null;
-        if (noticeId != null) { // 수정: 행 잠금 후 현재 상태 확인
-            before = mapper.selectNoticeForUpdate(noticeId).orElseThrow(() -> new BusinessException(NoticeErrorCode.NOTICE_NOT_FOUND));
-            if (req.version() == null) {
-                throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-            }
-            String cur = before.getString("statusCode");
-            if (ST_DELETED.equals(cur) || (!publish && ST_PUBLISHED.equals(cur))) { // 삭제 공지 수정 불가, 게시중 공지는 임시저장 불가
-                throw new BusinessException(NoticeErrorCode.STATE_INVALID);
-            }
-        }
+
+        // 1) 수정이면 먼저 행을 잠그고, 지금 상태에서 저장할 수 있는지 확인한다(등록이면 null)
+        CamelHashMap before = lockForUpdate(noticeId, req.version(), publish);
+
+        // 2) 입력 정리: 본문 태그 제거, 게시 시작일 기본값, 중복 부서 합치기
         String body = cleanBody(req.body());
         LocalDateTime from = req.publishFrom() == null && publish ? now : req.publishFrom();
         List<NoticeAdminRequests.Target> targets = distinctTargets(req.targets());
+
+        // 3) 검증: 게시 조건 → 대상 부서 → 상단 고정 (순서를 바꾸면 사용자가 받는 오류 메시지가 달라진다)
         if (publish) {
             validatePublish(req, body, from, targets);
         }
         if (SCOPE_DEPT.equals(req.scope()) && !targets.isEmpty()) {
             validateDepts(targets);
         }
-        boolean pin = YesNo.Y.equals(req.pinYn());
-        if (pin && (req.pinOrdr() == null || (req.pinTo() != null && from != null && req.pinTo().isBefore(from)))) {
-            throw new BusinessException(NoticeErrorCode.PIN_INVALID);
-        }
-        if (publish && pin) {
-            pinService.checkPinLimit(noticeId, from, req.publishTo() != null ? req.publishTo() : req.pinTo());
-        }
-        CamelHashMap row = new CamelHashMap().set("title", req.title().trim()).set("categoryNm", req.categoryNm().trim()).set("body", body)
-                .set("pinYn", req.pinYn()).set("pinOrdr", pin ? req.pinOrdr() : null).set("pinTo", pin ? req.pinTo() : null)
-                .set("status", publish ? ST_PUBLISHED : ST_DRAFT).set("scope", req.scope())
-                .set("targetDeptId", SCOPE_DEPT.equals(req.scope()) && !targets.isEmpty() ? targets.get(0).deptId() : null)
-                .set("urgentYn", req.urgentYn()).set("postStartDate", from == null ? null : from.toLocalDate())
-                .set("postEndDate", req.publishTo() == null ? null : req.publishTo().toLocalDate()).set("fileGrpId", req.fileGrpId())
-                .set("publishFrom", from).set("publishTo", req.publishTo()).set("notifyYn", req.notifyYn())
-                .set("postDeptId", req.postDeptId()).set("actor", actor);
-        Long id = noticeId;
-        if (noticeId == null) {
-            mapper.insertNotice(row);
-            id = row.getLong("noticeId");
-        } else if (mapper.updateNotice(noticeId, row, req.version()) == 0) { // version(updated_at) 불일치 → 다른 사용자가 먼저 수정
-            throw new BusinessException(CommonErrorCode.CONFLICT);
-        }
+        validatePin(noticeId, req, publish, from);
+
+        // 4) 저장 → 대상 부서 교체 → 변경 이력
+        CamelHashMap row = toRow(req, body, from, targets, actor);
+        Long id = insertOrUpdate(noticeId, row, req.version());
         replaceTargets(id, SCOPE_DEPT.equals(req.scope()) ? targets : List.of(), actor);
-        historyRecorder.recordMasterChange(HistoryRecorder.TARGET_NOTICE, String.valueOf(id), org.apache.commons.lang3.StringUtils.truncate(req.title(), HISTORY_TITLE_MAX), id,
-                noticeId == null ? HistoryRecorder.MASTER_CREATE : HistoryRecorder.MASTER_UPDATE,
-                before == null ? null : "status=" + before.getString("statusCode"),
-                "status=" + row.getString("status") + ", scope=" + req.scope() + ", bodyLen=" + body.length(), null);
+        recordHistory(noticeId, id, req, before, row, body.length());
+
+        // 5) 화면에 보여 줄 상태와 새 version 을 다시 읽는다
         CamelHashMap saved = mapper.selectNoticeDetail(id, now).orElseThrow(() -> new BusinessException(NoticeErrorCode.NOTICE_NOT_FOUND));
         return new NoticeAdminResponses.SaveResult(id, saved.getString("dispStatus"), saved.getLocalDateTime("version"));
+    }
+
+    /**
+     * 수정 대상 행을 잠그고 저장 가능한 상태인지 확인한다. 등록(noticeId=null)이면 null 을 돌려준다.
+     * 삭제된 공지는 수정할 수 없고, 게시중인 공지는 임시저장으로 되돌릴 수 없다.
+     */
+    private CamelHashMap lockForUpdate(Long noticeId, LocalDateTime version, boolean publish) {
+        if (noticeId == null) {
+            return null;
+        }
+        CamelHashMap current = mapper.selectNoticeForUpdate(noticeId).orElseThrow(() -> new BusinessException(NoticeErrorCode.NOTICE_NOT_FOUND));
+        if (version == null) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        String status = current.getString("statusCode");
+        if (ST_DELETED.equals(status) || (!publish && ST_PUBLISHED.equals(status))) {
+            throw new BusinessException(NoticeErrorCode.STATE_INVALID);
+        }
+        return current;
+    }
+
+    /** 상단 고정을 선택했을 때만 고정 순서·종료일을 확인하고, 게시라면 고정 개수 한도도 확인한다. */
+    private void validatePin(Long noticeId, NoticeAdminRequests.NoticeSave req, boolean publish, LocalDateTime from) {
+        if (!YesNo.Y.equals(req.pinYn())) {
+            return;
+        }
+        boolean endsBeforeStart = req.pinTo() != null && from != null && req.pinTo().isBefore(from);
+        if (req.pinOrdr() == null || endsBeforeStart) {
+            throw new BusinessException(NoticeErrorCode.PIN_INVALID);
+        }
+        if (publish) {
+            pinService.checkPinLimit(noticeId, from, req.publishTo() != null ? req.publishTo() : req.pinTo());
+        }
+    }
+
+    /** 요청 값을 INSERT·UPDATE 에 함께 쓰는 저장 값으로 바꾼다. */
+    private static CamelHashMap toRow(NoticeAdminRequests.NoticeSave req, String body, LocalDateTime from,
+            List<NoticeAdminRequests.Target> targets, String actor) {
+        boolean pin = YesNo.Y.equals(req.pinYn());
+        boolean publish = "PUBLISH".equals(req.action());
+        // 부서 공지의 첫 번째 대상 부서를 공지 테이블에도 저장한다
+        Long mainDeptId = SCOPE_DEPT.equals(req.scope()) && !targets.isEmpty() ? targets.get(0).deptId() : null;
+        return new CamelHashMap()
+                .set("title", req.title().trim())
+                .set("categoryNm", req.categoryNm().trim())
+                .set("body", body)
+                .set("pinYn", req.pinYn())
+                .set("pinOrdr", pin ? req.pinOrdr() : null)
+                .set("pinTo", pin ? req.pinTo() : null)
+                .set("status", publish ? ST_PUBLISHED : ST_DRAFT)
+                .set("scope", req.scope())
+                .set("targetDeptId", mainDeptId)
+                .set("urgentYn", req.urgentYn())
+                .set("postStartDate", from == null ? null : from.toLocalDate())
+                .set("postEndDate", req.publishTo() == null ? null : req.publishTo().toLocalDate())
+                .set("fileGrpId", req.fileGrpId())
+                .set("publishFrom", from)
+                .set("publishTo", req.publishTo())
+                .set("notifyYn", req.notifyYn())
+                .set("postDeptId", req.postDeptId())
+                .set("actor", actor);
+    }
+
+    /** 등록이면 INSERT, 수정이면 version 이 같을 때만 UPDATE 하고 공지 ID 를 돌려준다. */
+    private Long insertOrUpdate(Long noticeId, CamelHashMap row, LocalDateTime version) {
+        if (noticeId == null) {
+            mapper.insertNotice(row);
+            return row.getLong("noticeId");
+        }
+        if (mapper.updateNotice(noticeId, row, version) == 0) { // version(updated_at) 불일치 → 다른 사용자가 먼저 수정
+            throw new BusinessException(CommonErrorCode.CONFLICT);
+        }
+        return noticeId;
+    }
+
+    /** 누가 무엇을 바꿨는지 남긴다. 본문은 길고 민감할 수 있어 길이만 기록한다. */
+    private void recordHistory(Long noticeId, Long savedId, NoticeAdminRequests.NoticeSave req, CamelHashMap before,
+            CamelHashMap row, int bodyLength) {
+        String title = org.apache.commons.lang3.StringUtils.truncate(req.title(), HISTORY_TITLE_MAX);
+        String action = noticeId == null ? HistoryRecorder.MASTER_CREATE : HistoryRecorder.MASTER_UPDATE;
+        String beforeValue = before == null ? null : "status=" + before.getString("statusCode");
+        String afterValue = "status=" + row.getString("status") + ", scope=" + req.scope() + ", bodyLen=" + bodyLength;
+        historyRecorder.recordMasterChange(HistoryRecorder.TARGET_NOTICE, String.valueOf(savedId), title, savedId, action,
+                beforeValue, afterValue, null);
     }
 
     public String previewBody(String body) {

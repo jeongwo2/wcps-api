@@ -298,10 +298,14 @@ public class UserAuthorityAdminService {
 
     // ------------------------------------------------------------------ 내부 처리
 
-    /** GRANT 1건 검증·반영(복사에서도 재사용). 이력 모델을 돌려준다. */
+    /**
+     * GRANT 1건 검증·반영(복사에서도 재사용). 이력 모델을 돌려준다.
+     * [변경 2026.12.29] 검증·재사용·신규 등록을 메서드로 분리 — 동작 변경 없음
+     */
     private UserAuthorityHistory grant(CamelHashMap user, Long sysId, Long authorGrpId, String scope, LocalDate from, LocalDate to,
             String grantReason, String requestReason, String actor, LocalDate today) {
         Long userId = user.getLong("userId");
+        // 1) 검증 (순서를 바꾸면 사용자가 받는 오류 메시지가 달라진다)
         requireReason(requestReason);
         if (sysId == null || authorGrpId == null || grantReason == null || grantReason.isBlank()) {
             throw new BusinessException(UserAuthorityErrorCode.INVALID_CHANGE_REQUEST);
@@ -309,42 +313,67 @@ public class UserAuthorityAdminService {
         requireActiveNotSelf(user, actor);
         validateNewPeriod(from, to, today);
         requireWithinAccount(user, to);
+        requireAvailableRole(sysId, authorGrpId);
+        requireNotHeld(userId, sysId, authorGrpId, from, to);
+
+        // 2) 저장: 같은 역할의 행이 있으면 다시 쓰고, 없으면 새로 만든다
+        String storedReason = StringUtils.truncate(grantReason.trim(), REASON_MAX);
+        List<CamelHashMap> existing = adminMapper.selectMappingByRole(userId, authorGrpId);
+        Long userAuthorId = existing.isEmpty()
+                ? insertMapping(userId, sysId, authorGrpId, scope, from, to, storedReason, actor)
+                : reuseEndedMapping(existing.get(0), sysId, scope, from, to, storedReason, actor, today);
+        return UserAuthorityHistory.of(AuthorityAction.GRANT, userId, sysId, authorGrpId, userAuthorId, from, to, null, null,
+                requestReason, actor);
+    }
+
+    /** 사용 중인 시스템의, 그 시스템에 속한 사용 중 역할만 줄 수 있다. */
+    private void requireAvailableRole(Long sysId, Long authorGrpId) {
         if (userAuthorityMapper.countActiveSystem(sysId) == 0) {
             throw new BusinessException(UserAuthorityErrorCode.SYSTEM_NOT_AVAILABLE);
         }
         if (userAuthorityMapper.countActiveRoleGroupInSystem(sysId, authorGrpId) == 0) {
             throw new BusinessException(UserAuthorityErrorCode.ROLE_GROUP_NOT_AVAILABLE);
         }
+    }
+
+    /** 같은 기간에 그룹이나 개인 예외로 이미 받은 역할은 다시 줄 수 없다. */
+    private void requireNotHeld(Long userId, Long sysId, Long authorGrpId, LocalDate from, LocalDate to) {
         if (adminMapper.countGroupHeld(userId, sysId, authorGrpId, from, to) > 0) {
             throw new BusinessException(UserAuthorityErrorCode.INHERITED_ROLE);
         }
         if (adminMapper.countPersonalOverlap(userId, sysId, authorGrpId, from, to, null) > 0) {
             throw new BusinessException(UserAuthorityErrorCode.PERIOD_OVERLAP);
         }
-        List<CamelHashMap> existing = adminMapper.selectMappingByRole(userId, authorGrpId);
-        if (!existing.isEmpty()) { // uk_tb_user_author(user_id, author_grp_id): 종료된 행만 새 기간으로 재사용, 미래 예정 행이 있으면 연장 사용
-            CamelHashMap old = existing.get(0);
-            LocalDate oldTo = old.getLocalDate("validTo");
-            if (oldTo == null || !oldTo.isBefore(today)) {
-                throw new BusinessException(UserAuthorityErrorCode.PERIOD_OVERLAP);
-            }
-            Long reuseId = old.getLong("userAuthorId");
-            adminMapper.updateUserAuthorityReuse(reuseId, sysId, from, to, StringUtils.truncate(grantReason.trim(), REASON_MAX), scope, actor);
-            return UserAuthorityHistory.of(AuthorityAction.GRANT, userId, sysId, authorGrpId, reuseId, from, to, null, null,
-                    requestReason, actor);
+    }
+
+    /**
+     * [주의] uk_tb_user_author(user_id, author_grp_id) 때문에 사용자·역할당 한 행뿐이다.
+     * 끝난 행만 새 기간으로 다시 쓰고, 아직 끝나지 않았거나 예정된 행이 있으면 연장을 쓰도록 거부한다.
+     */
+    private Long reuseEndedMapping(CamelHashMap old, Long sysId, String scope, LocalDate from, LocalDate to, String reason,
+            String actor, LocalDate today) {
+        LocalDate oldTo = old.getLocalDate("validTo");
+        if (oldTo == null || !oldTo.isBefore(today)) {
+            throw new BusinessException(UserAuthorityErrorCode.PERIOD_OVERLAP);
         }
+        Long userAuthorId = old.getLong("userAuthorId");
+        adminMapper.updateUserAuthorityReuse(userAuthorId, sysId, from, to, reason, scope, actor);
+        return userAuthorId;
+    }
+
+    private Long insertMapping(Long userId, Long sysId, Long authorGrpId, String scope, LocalDate from, LocalDate to,
+            String reason, String actor) {
         UserAuthority mapping = new UserAuthority();
         mapping.setUserId(userId);
         mapping.setSysId(sysId);
         mapping.setAuthorGrpId(authorGrpId);
         mapping.setValidFrom(from);
         mapping.setValidTo(to);
-        mapping.setGrantReason(StringUtils.truncate(grantReason.trim(), REASON_MAX));
+        mapping.setGrantReason(reason);
         mapping.setDataScopeCode(scope);
         mapping.markCreatedBy(actor);
         userAuthorityMapper.insertUserAuthority(mapping);
-        return UserAuthorityHistory.of(AuthorityAction.GRANT, userId, sysId, authorGrpId, mapping.getUserAuthorId(), from, to, null,
-                null, requestReason, actor);
+        return mapping.getUserAuthorId();
     }
 
     /** UPDATE_PERIOD: 아직 끝나지 않은 개인 예외의 종료일을 뒤로 연장한다(시작일부터 최대 1년, 비직원은 계정 만료일 이내). */

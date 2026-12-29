@@ -47,6 +47,7 @@ import lombok.extern.slf4j.Slf4j;
  * 변경이력
  * -----------------------------------------------------------------------
  * 2026.11.15  WCPS    최초작성
+ * 2026.12.29  WCPS    saveBatch 를 단계별 메서드로 분리 — 동작·API 변경 없음
  * ============================================================================
  */
 @Service
@@ -117,46 +118,71 @@ public class MessageService {
     public List<Translation> saveBatch(MessageBatchRequest request) {
         String actor = administratorChecker.requireAdministrator();
         String reason = request.changeReason().strip();
-        if (!request.sysId().equals(messageMapper.selectPlatformSystemId()) || reason.length() < 5
-                || request.items().stream().map(MessageBatchRequest.Item::locale).distinct().count() != request.items().size()) {
-            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-        }
+        requireValidBatch(request, reason);
+
+        // 1) 같은 코드의 행을 잠근다. 모두 신규(ID 없음)인데 코드가 이미 있으면 중복 등록이다
         String code = request.messageCode();
         List<Message> rows = messageMapper.lockMessageRows(code);
         if (!rows.isEmpty() && request.items().stream().allMatch(item -> item.messageId() == null)) {
             throw new BusinessException(MessageErrorCode.MESSAGE_DUPLICATED);
         }
+
+        // 2) 저장 후 모습(기존 + 요청)을 기준으로 언어 간 자리 번호를 검증한다
+        requireConsistentTexts(rows, request.items());
+
+        // 3) 언어별 저장 → 이력
         Map<String, Message> byLocale = rows.stream().collect(Collectors.toMap(Message::getLangCode, row -> row));
-        Map<String, String> texts = new LinkedHashMap<>();
-        rows.forEach(row -> texts.put(row.getLangCode(), row.getMsgCntnt()));
-        request.items().forEach(item -> texts.put(item.locale(), item.messageText()));
-        String korean = texts.remove(LANG_KO);
-        if (StringUtils.isBlank(korean)) {
-            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-        }
-        validateTranslations(korean, texts.values().toArray(String[]::new));
-        var input = new MessageSaveRequest();
-        input.setMsgTypeCode(request.messageType());
         for (var item : request.items()) {
-            var existing = byLocale.get(item.locale());
-            if (existing == null) {
-                if (item.messageId() != null || item.version() != null) {
-                    throw new BusinessException(CommonErrorCode.CONFLICT);
-                }
-                input.setUseYn("Y");
-                insertLanguage(code, item.locale(), item.messageText(), input, actor);
-            } else {
-                if (!existing.getCmmnMsgId().equals(item.messageId()) || !Objects.equals(existing.getUpdatedAt(), item.version())) {
-                    throw new BusinessException(CommonErrorCode.CONFLICT);
-                }
-                input.setUseYn(existing.getUseYn());
-                saveLanguage(code, item.locale(), item.messageText(), input, rows, actor);
-            }
+            saveItem(code, request.messageType(), item, byLocale.get(item.locale()), rows, actor);
         }
         historyRecorder.recordMasterChange(HISTORY_TARGET, code, null, null,
                 rows.isEmpty() ? HistoryRecorder.MASTER_CREATE : HistoryRecorder.MASTER_UPDATE, null,
                 "언어 " + request.items().stream().map(MessageBatchRequest.Item::locale).toList(), reason);
         return getTranslations(code);
+    }
+
+    /** 공통 시스템의 메시지만 저장할 수 있고, 사유는 5자 이상, 언어는 중복될 수 없다. */
+    private void requireValidBatch(MessageBatchRequest request, String reason) {
+        boolean otherSystem = !request.sysId().equals(messageMapper.selectPlatformSystemId());
+        if (otherSystem || reason.length() < 5
+                || request.items().stream().map(MessageBatchRequest.Item::locale).distinct().count() != request.items().size()) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+    }
+
+    /** 한국어는 반드시 있어야 하고, 다른 언어의 자리 번호({0} 등)는 한국어와 같아야 한다. */
+    private void requireConsistentTexts(List<Message> rows, List<MessageBatchRequest.Item> items) {
+        Map<String, String> texts = new LinkedHashMap<>();
+        rows.forEach(row -> texts.put(row.getLangCode(), row.getMsgCntnt()));
+        items.forEach(item -> texts.put(item.locale(), item.messageText()));
+        String korean = texts.remove(LANG_KO);
+        if (StringUtils.isBlank(korean)) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        validateTranslations(korean, texts.values().toArray(String[]::new));
+    }
+
+    /**
+     * 언어 1건 저장. 없던 언어는 ID·version 없이 보내야 하고, 있던 언어는 화면이 읽은 ID·version 이 같아야 한다.
+     * 다르면 그 사이 다른 사용자가 바꾼 것이므로 충돌(CONFLICT)로 알린다.
+     */
+    private void saveItem(String code, String messageType, MessageBatchRequest.Item item, Message existing,
+            List<Message> rows, String actor) {
+        var input = new MessageSaveRequest();
+        input.setMsgTypeCode(messageType);
+        if (existing == null) {
+            if (item.messageId() != null || item.version() != null) {
+                throw new BusinessException(CommonErrorCode.CONFLICT);
+            }
+            input.setUseYn("Y");
+            insertLanguage(code, item.locale(), item.messageText(), input, actor);
+            return;
+        }
+        if (!existing.getCmmnMsgId().equals(item.messageId()) || !Objects.equals(existing.getUpdatedAt(), item.version())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT);
+        }
+        input.setUseYn(existing.getUseYn());
+        saveLanguage(code, item.locale(), item.messageText(), input, rows, actor);
     }
 
     public record Translation(Long id, String locale, String messageText, String useYn, LocalDateTime version) {}

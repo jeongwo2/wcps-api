@@ -28,6 +28,7 @@ import com.ruda.wcp.module.content.notification.dto.NotifTplResponses.Rendered;
  *  - 업무 설명: 저장 검증, 미리보기, 테스트 발송이 같은 렌더러를 써서 화면에서 본 문구와 받은 문구가 같게 한다. DB·HTTP 의존이 없다.
  * 주요 기능 : 1) normalize(채널 4개 정리)  2) validate(길이·형식·변수·필수 변수)  3) render(치환·채널별 정리)
  * 변경이력: 2026.12.15  WCPS    최초작성 (설계서 SDS-CSM_MSG_TPL v0.1)
+ *           2026.12.29  WCPS    검증을 항목별 메서드로 분리 — 동작 변경 없음
  * ============================================================================
  */
 @Component
@@ -91,10 +92,7 @@ public class NotifRenderService {
      * </pre>
      */
     public void validate(String type, Map<String, ChannelItem> body) {
-        long enabled = body.values().stream().filter(i -> YES.equals(i.useYn())).count();
-        if (enabled == 0 || YES.equals(body.get(NotifTplCatalog.PUSH).useYn())) { // PUSH 는 토큰 저장소가 없어 켤 수 없다
-            throw new BusinessException(NotificationErrorCode.CHANNEL_INVALID);
-        }
+        requireUsableChannel(body);
         for (Map.Entry<String, ChannelItem> e : body.entrySet()) {
             validateChannel(type, e.getKey(), e.getValue());
         }
@@ -104,16 +102,47 @@ public class NotifRenderService {
         }
     }
 
-    private void validateChannel(String type, String ch, ChannelItem item) {
-        boolean on = YES.equals(item.useYn());
-        String title = item.title();
-        String text = item.body();
-        if (on && (isBlank(text) || (!NotifTplCatalog.SMS.equals(ch) && isBlank(title)))) {
+    /** 채널을 하나 이상 사용해야 한다. PUSH 는 토큰 저장소가 없어 켤 수 없다. */
+    private static void requireUsableChannel(Map<String, ChannelItem> body) {
+        boolean none = body.values().stream().noneMatch(i -> YES.equals(i.useYn()));
+        if (none || YES.equals(body.get(NotifTplCatalog.PUSH).useYn())) {
             throw new BusinessException(NotificationErrorCode.CHANNEL_INVALID);
         }
-        checkLength(title, NotifTplCatalog.WEB.equals(ch) ? WEB_TITLE_MAX : MAIL_TITLE_MAX);
-        checkLength(text, NotifTplCatalog.WEB.equals(ch) ? WEB_BODY_MAX : MAIL_BODY_MAX);
-        if (NotifTplCatalog.MAIL.equals(ch) && item.bodyFmt() != null && !"TEXT".equals(item.bodyFmt())) { // 메일 HTML 은 정화기(OWASP) 도입 전까지 막는다
+    }
+
+    /** 채널 1개 검증: 필수 문구 → 길이 → 채널 전용 항목 → 문구 속 태그·변수 → 필수 변수. */
+    private void validateChannel(String type, String ch, ChannelItem item) {
+        boolean on = YES.equals(item.useYn());
+        boolean web = NotifTplCatalog.WEB.equals(ch);
+        String title = item.title();
+        String text = item.body();
+        if (on) {
+            requireText(ch, title, text);
+        }
+        checkLength(title, web ? WEB_TITLE_MAX : MAIL_TITLE_MAX);
+        checkLength(text, web ? WEB_BODY_MAX : MAIL_BODY_MAX);
+        checkChannelOnlyFields(ch, item, on);
+        for (String s : new String[] {title, text, item.linkUrl()}) {
+            checkTextAndVariables(type, s);
+        }
+        if (on) {
+            requireVariables(type, title, text);
+        }
+    }
+
+    /** 사용하는 채널은 본문이 필수이고, 문자(SMS)를 뺀 채널은 제목도 필수다. */
+    private static void requireText(String ch, String title, String text) {
+        boolean titleMissing = !NotifTplCatalog.SMS.equals(ch) && isBlank(title);
+        if (isBlank(text) || titleMissing) {
+            throw new BusinessException(NotificationErrorCode.CHANNEL_INVALID);
+        }
+    }
+
+    /** 채널마다 다른 항목: 메일 형식, 웹 이동 URL, 문자 발송 방식. */
+    private void checkChannelOnlyFields(String ch, ChannelItem item, boolean on) {
+        // [주의] 메일 HTML 은 정화기(OWASP) 도입 전까지 막는다
+        boolean htmlMail = NotifTplCatalog.MAIL.equals(ch) && item.bodyFmt() != null && !"TEXT".equals(item.bodyFmt());
+        if (htmlMail) {
             throw new BusinessException(NotificationErrorCode.CHANNEL_INVALID);
         }
         if (NotifTplCatalog.WEB.equals(ch) && item.linkUrl() != null) {
@@ -122,15 +151,14 @@ public class NotifRenderService {
         if (NotifTplCatalog.SMS.equals(ch)) {
             checkSms(item, on);
         }
-        for (String s : new String[] {title, text, item.linkUrl()}) {
-            checkTextAndVariables(type, s);
-        }
-        if (on) { // 필수 변수는 사용 중인 채널 본문(제목 포함)에 있어야 한다
-            String all = (title == null ? "" : title) + " " + (text == null ? "" : text);
-            for (NotifTplCatalog.Var v : NotifTplCatalog.variablesOf(type)) {
-                if (v.requiredFor(type) && !all.contains("#{" + v.key() + "}")) {
-                    throw new BusinessException(NotificationErrorCode.VAR_REQUIRED);
-                }
+    }
+
+    /** 알림유형의 필수 변수(#{...})가 제목이나 본문에 들어 있어야 한다. */
+    private static void requireVariables(String type, String title, String text) {
+        String all = (title == null ? "" : title) + " " + (text == null ? "" : text);
+        for (NotifTplCatalog.Var v : NotifTplCatalog.variablesOf(type)) {
+            if (v.requiredFor(type) && !all.contains("#{" + v.key() + "}")) {
+                throw new BusinessException(NotificationErrorCode.VAR_REQUIRED);
             }
         }
     }

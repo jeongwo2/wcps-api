@@ -34,7 +34,10 @@ import com.ruda.wcp.global.audit.LogRecorder;
 
 import lombok.RequiredArgsConstructor;
 
-/** 포털 기안 화면 계약을 기존 결재 엔진의 권한·상태 전이에 연결한다. */
+/**
+ * 포털 기안 화면 계약을 기존 결재 엔진의 권한·상태 전이에 연결한다.
+ * [변경 2026.12.29] 내보내기·목록·요청 변환을 작은 메서드로 분리 — 동작 변경 없음
+ */
 @Service
 @RequiredArgsConstructor
 public class DraftSubmissionService {
@@ -52,50 +55,59 @@ public class DraftSubmissionService {
     /** 현재 화면의 문서 ID를 다시 검증해 본인 기안 문서만 내보낸다. */
     @Transactional
     public ExportFile exportMyDocuments(String box, List<Long> ids, String sort, String clientIp) {
-        if (!Set.of("MY_ING", "MY_DONE", "MY_RETURNED").contains(box)
-                || ids == null || ids.isEmpty() || ids.stream().anyMatch(id -> id == null || id <= 0)
-                || ids.size() != new HashSet<>(ids).size()) {
-            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-        }
-        if (ids.size() > 1000) throw new BusinessException(ApprovalErrorCode.EXPORT_LIMIT_EXCEEDED);
+        requireValidExportRequest(box, ids);
         Long userId = currentUserId();
         if (approvalMapper.countApprovalExportPermission(userId) == 0) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
         List<CamelHashMap> rows = approvalMapper.selectMyExportDocuments(userId, box, ids,
                 "oldest".equals(sort) ? "oldest" : "newest");
+        // 요청한 ID 중 하나라도 본인 문서가 아니면 건수가 줄어든다 → 전체를 거부한다
         if (rows.size() != ids.size()) throw new BusinessException(CommonErrorCode.FORBIDDEN);
-        List<ExcelColumn<CamelHashMap>> columns = List.of(
+        logRecorder.recordPersonalDataAccess(currentUserProvider.getLoginId(), "APPROVAL",
+                LogRecorder.TARGET_LIST, AccessAction.EXPORT.code(),
+                "결재 현황 엑셀 " + box + " " + rows.size() + "건", clientIp);
+        return ExcelUtils.toTimestampedExportFile("my-approvals-", "내 기안 문서", exportColumns(), rows);
+    }
+
+    /** 내보낼 수 있는 문서함인지, ID 목록이 비어 있지 않고 중복이 없으며 1,000건 이하인지 확인한다. */
+    private static void requireValidExportRequest(String box, List<Long> ids) {
+        boolean badBox = !Set.of("MY_ING", "MY_DONE", "MY_RETURNED").contains(box);
+        boolean badIds = ids == null || ids.isEmpty() || ids.stream().anyMatch(id -> id == null || id <= 0)
+                || ids.size() != new HashSet<>(ids).size();
+        if (badBox || badIds) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        if (ids.size() > 1000) throw new BusinessException(ApprovalErrorCode.EXPORT_LIMIT_EXCEEDED);
+    }
+
+    private static List<ExcelColumn<CamelHashMap>> exportColumns() {
+        return List.of(
                 new ExcelColumn<>("문서번호", row -> row.getString("docNo") == null
                         ? "문서 ID " + row.getLong("aprvDocId") : row.getString("docNo")),
                 new ExcelColumn<>("양식", row -> row.getString("formNm")),
                 new ExcelColumn<>("제목", row -> row.getString("title")),
-                new ExcelColumn<>("상태", row -> switch (row.getString("statusCode")) {
-                    case "DRAFT" -> "임시저장";
-                    case "PROGRESS" -> "진행 중";
-                    case "APPROVED" -> "완료";
-                    case "REJECTED" -> "반려";
-                    case "WITHDRAWN", "CANCEL" -> "회수";
-                    default -> row.getString("statusCode");
-                }),
+                new ExcelColumn<>("상태", row -> statusName(row.getString("statusCode"))),
                 new ExcelColumn<>("상신일", row -> row.get("submittedAt")),
                 new ExcelColumn<>("완료일", row -> row.get("completedAt")),
                 new ExcelColumn<>("현재 결재자", row -> row.getString("currentApprover")));
-        logRecorder.recordPersonalDataAccess(currentUserProvider.getLoginId(), "APPROVAL",
-                LogRecorder.TARGET_LIST, AccessAction.EXPORT.code(),
-                "결재 현황 엑셀 " + box + " " + rows.size() + "건", clientIp);
-        return ExcelUtils.toTimestampedExportFile("my-approvals-", "내 기안 문서", columns, rows);
+    }
+
+    private static String statusName(String statusCode) {
+        return switch (statusCode) {
+            case "DRAFT" -> "임시저장";
+            case "PROGRESS" -> "진행 중";
+            case "APPROVED" -> "완료";
+            case "REJECTED" -> "반려";
+            case "WITHDRAWN", "CANCEL" -> "회수";
+            default -> statusCode;
+        };
     }
 
     public PortalDraftResponses.Page list(String box, String scope, LocalDate from, LocalDate to,
             String keyword, String urgent, String sort, int page, int size) {
-        if (!Set.of("DRAFT", "WAIT", "MY_ING", "MY_DONE", "MY_RETURNED", "CC").contains(box)
-                || (!"MINE".equals(scope) && !"ACTED".equals(scope))
-                || ("ACTED".equals(scope) && !"MY_DONE".equals(box))
-                || (urgent != null && !Set.of("Y", "N").contains(urgent))
-                || (from != null && to != null && (from.isAfter(to) || ChronoUnit.DAYS.between(from, to) > 366))) {
-            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-        }
+        requireValidBoxRequest(box, scope, from, to, urgent);
+        // 화면의 정렬 값은 고정된 3가지 키로만 바꿔 SQL 에 전달한다
         String safeSort = "submitted_at,asc".equals(sort) ? "oldest"
                 : "title,asc".equals(sort) ? "title" : "newest";
         PortalBoxQuery query = new PortalBoxQuery(currentUserId(), box, scope, from, to,
@@ -107,6 +119,18 @@ public class DraftSubmissionService {
                         approvalMapper.selectLines(document.getAprvDocId()))).toList();
         return new PortalDraftResponses.Page(rows, total, page, size,
                 (int) ((total + size - 1) / size));
+    }
+
+    /** ACTED(내가 처리한 문서) 범위는 완료함에서만 쓰고, 기간은 366일 이내여야 한다. */
+    private static void requireValidBoxRequest(String box, String scope, LocalDate from, LocalDate to, String urgent) {
+        boolean badBox = !Set.of("DRAFT", "WAIT", "MY_ING", "MY_DONE", "MY_RETURNED", "CC").contains(box);
+        boolean badScope = (!"MINE".equals(scope) && !"ACTED".equals(scope))
+                || ("ACTED".equals(scope) && !"MY_DONE".equals(box));
+        boolean badUrgent = urgent != null && !Set.of("Y", "N").contains(urgent);
+        boolean badPeriod = from != null && to != null && (from.isAfter(to) || ChronoUnit.DAYS.between(from, to) > 366);
+        if (badBox || badScope || badUrgent || badPeriod) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
     }
 
     public PortalDraftResponses.Summary summary() {
@@ -262,12 +286,12 @@ public class DraftSubmissionService {
                 lines.isEmpty() ? List.of("자동 결재선을 찾지 못했습니다. 결재자를 직접 선택해 주세요.") : List.of());
     }
 
+    /** 포털 화면의 요청을 결재 엔진이 받는 요청으로 바꾼다. */
     private ApprovalSubmitRequest mapRequest(PortalDraftRequest request, boolean draft) {
         CamelHashMap form = request.formId() == null ? null : approvalMapper.selectFormById(request.formId())
                 .orElseThrow(() -> new BusinessException(ApprovalErrorCode.FORM_NOT_FOUND));
         ApprovalSubmitRequest result = new ApprovalSubmitRequest();
-        String type = form == null ? "ETC" : form.getString("aprvTypeCode");
-        result.setType(type != null && Set.of("AUTH", "WORK", "ETC").contains(type) ? type : "ETC");
+        result.setType(approvalType(form));
         result.setFormCode(form == null ? null : form.getString("formCode"));
         result.setTitle(request.title() == null ? "" : request.title());
         // 포털 요청의 본문은 텍스트로 보관하여 표시 시 스크립트가 실행되지 않게 한다.
@@ -278,23 +302,34 @@ public class DraftSubmissionService {
         result.setFileGrpId(request.fileGrpId());
         result.setFileIds(request.fileIds() == null ? List.of() : request.fileIds());
         result.setFormData(request.formData());
+        result.setLines(toLines(request.lines(), request.cc()));
+        return result;
+    }
+
+    /** 양식이 없거나 알 수 없는 유형이면 기타(ETC)로 처리한다. */
+    private static String approvalType(CamelHashMap form) {
+        String type = form == null ? "ETC" : form.getString("aprvTypeCode");
+        return type != null && Set.of("AUTH", "WORK", "ETC").contains(type) ? type : "ETC";
+    }
+
+    /** 결재선 뒤에 참조자를 붙인다. 한 사람은 결재선·참조를 통틀어 한 번만 지정할 수 있다. */
+    private static List<ApprovalSubmitRequest.Item> toLines(List<PortalDraftRequest.Line> lines, List<Long> cc) {
         List<ApprovalSubmitRequest.Item> items = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
-        if (request.lines() != null) {
-            for (PortalDraftRequest.Line line : request.lines()) {
+        if (lines != null) {
+            for (PortalDraftRequest.Line line : lines) {
                 if (line == null || line.approverId() == null || line.apprTypeCode() == null
                         || !seen.add(line.approverId())) throw new BusinessException(CommonErrorCode.INVALID_INPUT);
                 items.add(new ApprovalSubmitRequest.Item(line.approverId(), line.apprTypeCode(), false));
             }
         }
-        if (request.cc() != null) {
-            for (Long userId : request.cc()) {
+        if (cc != null) {
+            for (Long userId : cc) {
                 if (userId == null || !seen.add(userId)) throw new BusinessException(CommonErrorCode.INVALID_INPUT);
                 items.add(new ApprovalSubmitRequest.Item(userId, "CC", false));
             }
         }
-        result.setLines(items);
-        return result;
+        return items;
     }
 
     private static PortalDraftResponses.Form form(CamelHashMap row) {

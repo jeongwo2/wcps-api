@@ -46,6 +46,7 @@ import lombok.extern.slf4j.Slf4j;
  *  - 메뉴 캐시: WCPS 는 메뉴를 매 요청 DB 에서 읽으므로 캐시 무효화·갱신 API 는 만들지 않는다 [확인 필요].
  * 주요 기능: 1) 조회(getTree/getDetail/getImpact/getHistories/getPrograms) 2) create 3) update 4) sort 5) delete
  * 변경이력: 2026.12.14  WCPS    최초작성
+ *           2026.12.29  WCPS    update·sort 를 단계별 메서드로 분리 — 동작·API 변경 없음
  * ============================================================================
  */
 @Slf4j
@@ -235,6 +236,36 @@ public class MenuAdminService {
         menuMapper.lockMenuNamespace();
         CamelHashMap before = findDetail(menuId);
         Long sysId = before.getLong("sysId");
+
+        // 1) 검증 (순서를 바꾸면 사용자가 받는 오류 메시지가 달라진다)
+        requireSameMenu(before, sysId, request);
+        checkParentAndType(sysId, menuId, request);
+        Change change = Change.of(before, request);
+        requireAllowedChange(before, change, request);
+        Target target = resolveTarget(request, before.getString("menuTypeCode"));
+
+        // 2) 이동이면 ID 를 다시 채번한다. 연결 프로그램은 ID 가 바뀌기 전에 읽어 둔다
+        Optional<CamelHashMap> oldProg = adminMapper.selectScreenProgram(menuId);
+        long currentId = change.moved() ? menuService.reparentMenuIds(sysId, menuId, request.parentMenuId()) : menuId;
+
+        // 3) 저장: version 이 같을 때만 갱신된다
+        int sortOrdr = request.sortOrdr() != null ? request.sortOrdr() : before.getInt("sortOrdr", 0);
+        CamelHashMap menu = menuParam(currentId, sysId, request, target.dbType(), target.menuUrl(), request.menuCode(), actor, sortOrdr);
+        menu.set("useYn", change.useAfter()).set("sysMenuYn", change.lockAfter());
+        if (adminMapper.updateMenu(menu, request.version()) == 0) {
+            throw new BusinessException(MenuErrorCode.VERSION_CONFLICT);
+        }
+
+        // 4) 프로그램 연결·버튼 권한 정리 → 변경 이력
+        List<MenuAdminResponses.Warning> warnings = new ArrayList<>();
+        int cleaned = syncProgram(currentId, oldProg.orElse(null), target.prog(), actor, warnings);
+        recordUpdate(before, request, target, change, menuId, currentId);
+        log.info("[메뉴] 수정 완료: sysId={}, menuId={}, moved={}", sysId, currentId, change.moved());
+        return new MenuAdminResponses.Saved(currentId, request.version() + 1, cleaned, warnings);
+    }
+
+    /** 다른 시스템의 메뉴가 아닌지, 그 사이 다른 사용자가 고치지 않았는지, 코드를 바꾸지 않았는지 확인한다. */
+    private void requireSameMenu(CamelHashMap before, Long sysId, MenuAdminRequests.Save request) {
         if (request.sysId() != null && !request.sysId().equals(sysId)) {
             throw new BusinessException(MenuErrorCode.SYSTEM_MISMATCH);
         }
@@ -244,42 +275,33 @@ public class MenuAdminService {
         if (!Objects.equals(before.getString("menuCode"), request.menuCode())) {
             throw new BusinessException(MenuErrorCode.MENU_CODE_IMMUTABLE);
         }
-        checkParentAndType(sysId, menuId, request);
-        boolean moved = !Objects.equals(before.getLong("parentMenuId"), request.parentMenuId());
-        String useBefore = before.getString("useYn");
-        String useAfter = request.useYn() == null ? useBefore : request.useYn();
-        boolean unused = YES.equals(useBefore) && NO.equals(useAfter);
-        boolean lockedBefore = YES.equals(before.getString("sysMenuYn"));
-        String lockAfter = request.sysMenuYn() == null ? before.getString("sysMenuYn") : request.sysMenuYn();
-        if (lockedBefore && YES.equals(lockAfter) && (moved || unused)) {
+    }
+
+    /**
+     * 시스템 메뉴는 잠금을 유지한 채 이동·미사용할 수 없다. 이동·미사용·잠금 변경은 사유가 필요하고,
+     * 하위가 있는 메뉴는 그룹이 아닌 유형으로 바꿀 수 없다.
+     */
+    private void requireAllowedChange(CamelHashMap before, Change change, MenuAdminRequests.Save request) {
+        String lockBefore = before.getString("sysMenuYn");
+        boolean movedOrUnused = change.moved() || change.unused();
+        if (YES.equals(lockBefore) && YES.equals(change.lockAfter()) && movedOrUnused) {
             throw new BusinessException(MenuErrorCode.SYS_LOCKED);
         }
-        if (moved || unused || !Objects.equals(lockAfter, before.getString("sysMenuYn"))) {
+        if (movedOrUnused || !Objects.equals(change.lockAfter(), lockBefore)) {
             requireReason(request.changeReason());
         }
         if (before.getInt("childCnt", 0) > 0 && !MenuAdminRequests.TYPE_GROUP.equals(request.menuTypeCode())) {
             throw new BusinessException(MenuErrorCode.TYPE_CHANGE_NOT_ALLOWED);
         }
-        Target target = resolveTarget(request, before.getString("menuTypeCode"));
-        Optional<CamelHashMap> oldProg = adminMapper.selectScreenProgram(menuId);
-        long currentId = menuId;
-        if (moved) {
-            currentId = menuService.reparentMenuIds(sysId, menuId, request.parentMenuId());
-        }
-        CamelHashMap menu = menuParam(currentId, sysId, request, target.dbType(), target.menuUrl(), request.menuCode(), actor,
-                request.sortOrdr() != null ? request.sortOrdr() : before.getInt("sortOrdr", 0));
-        menu.set("useYn", useAfter).set("sysMenuYn", lockAfter);
-        if (adminMapper.updateMenu(menu, request.version()) == 0) {
-            throw new BusinessException(MenuErrorCode.VERSION_CONFLICT);
-        }
-        List<MenuAdminResponses.Warning> warnings = new ArrayList<>();
-        int cleaned = syncProgram(currentId, oldProg.orElse(null), target.prog(), actor, warnings);
-        record(request.menuCode(), currentId, moved ? ACTION_MOVE : ACTION_UPDATE,
-                summary(before.getString("menuNm"), before.getString("menuTypeCode"), useBefore),
-                summary(request.menuNm(), target.dbType(), useAfter) + (moved ? " 이동 " + menuId + "->" + currentId : ""),
-                request.changeReason());
-        log.info("[메뉴] 수정 완료: sysId={}, menuId={}, moved={}", sysId, currentId, moved);
-        return new MenuAdminResponses.Saved(currentId, request.version() + 1, cleaned, warnings);
+    }
+
+    /** 수정 전·후 요약을 이력에 남긴다. 이동이면 옛 ID 와 새 ID 를 함께 적는다. */
+    private void recordUpdate(CamelHashMap before, MenuAdminRequests.Save request, Target target, Change change,
+            long oldId, long newId) {
+        String beforeText = summary(before.getString("menuNm"), before.getString("menuTypeCode"), before.getString("useYn"));
+        String afterText = summary(request.menuNm(), target.dbType(), change.useAfter())
+                + (change.moved() ? " 이동 " + oldId + "->" + newId : "");
+        record(request.menuCode(), newId, change.moved() ? ACTION_MOVE : ACTION_UPDATE, beforeText, afterText, request.changeReason());
     }
 
     /** 부모별 형제 순서 일괄 저장(10,20,30..). menu_id 오름차순으로 갱신해 교착을 막고, 하나라도 버전이 다르면 전체 롤백한다. */
@@ -291,57 +313,89 @@ public class MenuAdminService {
         menuMapper.lockMenuNamespace();
         List<CamelHashMap> tree = adminMapper.selectTree(sysId);
         Map<Long, CamelHashMap> byId = ListUtils.toMap(tree, row -> row.getLong("menuId"));
-        Set<Long> seenParents = new HashSet<>();
+
+        // 1) 요청 전체를 먼저 검증해 저장 계획을 만든다
+        Map<Long, SortPlan> plan = planSort(request.groups(), tree);
+
+        // 2) menu_id 오름차순으로 저장한다
         Set<Long> changedParents = new HashSet<>();
-        Map<Long, int[]> plan = new HashMap<>(); // menuId -> {정렬값, 요청 버전}
+        int updated = 0;
+        for (Long id : plan.keySet().stream().sorted().toList()) {
+            CamelHashMap current = byId.get(id);
+            if (applySort(id, current, plan.get(id), actor)) {
+                changedParents.add(current.getLong("parentMenuId"));
+                updated++;
+            }
+        }
+
+        // 3) 순서가 실제로 바뀐 묶음만 이력을 남긴다
         for (MenuAdminRequests.SortGroup group : request.groups()) {
+            if (changedParents.contains(group.parentMenuId())) {
+                recordSort(sysId, group, byId);
+            }
+        }
+        return new MenuAdminResponses.SortResult(updated);
+    }
+
+    /** 형제 묶음마다 '보낸 순서 = 새 순서(10, 20, 30..)' 로 정한다. */
+    private Map<Long, SortPlan> planSort(List<MenuAdminRequests.SortGroup> groups, List<CamelHashMap> tree) {
+        Set<Long> seenParents = new HashSet<>();
+        Map<Long, SortPlan> plan = new HashMap<>();
+        for (MenuAdminRequests.SortGroup group : groups) {
             // 같은 형제 묶음의 두 번째 요청이 앞선 순서·버전을 덮어쓰지 않도록 한다.
             if (!seenParents.add(group.parentMenuId())) {
                 throw new BusinessException(CommonErrorCode.INVALID_INPUT);
             }
-            Set<Long> siblings = new HashSet<>();
-            for (CamelHashMap row : tree) {
-                if (Objects.equals(row.getLong("parentMenuId"), group.parentMenuId())) {
-                    siblings.add(row.getLong("menuId"));
-                }
-            }
-            List<Long> ids = group.items().stream().map(MenuAdminRequests.SortItem::menuId).toList();
-            if (ListUtils.hasDuplicates(ids)) {
-                throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-            }
-            if (!siblings.equals(new HashSet<>(ids))) {
-                throw new BusinessException(MenuErrorCode.REORDER_MISMATCH);
-            }
+            requireAllSiblings(group, tree);
             for (int i = 0; i < group.items().size(); i++) {
                 MenuAdminRequests.SortItem item = group.items().get(i);
-                plan.put(item.menuId(), new int[] {(i + 1) * SORT_STEP, item.version()});
+                plan.put(item.menuId(), new SortPlan((i + 1) * SORT_STEP, item.version()));
             }
         }
-        int updated = 0;
-        for (Long id : plan.keySet().stream().sorted().toList()) {
-            int[] value = plan.get(id);
-            CamelHashMap current = byId.get(id);
-            if (current.getInt("sortOrdr", 0) == value[0]) {
-                if (current.getInt("version", 0) != value[1]) {
-                    throw new BusinessException(MenuErrorCode.VERSION_CONFLICT);
-                }
-                continue; // 순서가 같으면 건드리지 않는다
+        return plan;
+    }
+
+    /** 형제 일부만 보내면 순서가 겹치므로, 같은 부모의 메뉴를 빠짐없이 한 번씩 보내야 한다. */
+    private void requireAllSiblings(MenuAdminRequests.SortGroup group, List<CamelHashMap> tree) {
+        Set<Long> siblings = new HashSet<>();
+        for (CamelHashMap row : tree) {
+            if (Objects.equals(row.getLong("parentMenuId"), group.parentMenuId())) {
+                siblings.add(row.getLong("menuId"));
             }
-            if (adminMapper.updateSortVersioned(id, value[0], value[1], actor) == 0) {
+        }
+        List<Long> ids = group.items().stream().map(MenuAdminRequests.SortItem::menuId).toList();
+        if (ListUtils.hasDuplicates(ids)) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        if (!siblings.equals(new HashSet<>(ids))) {
+            throw new BusinessException(MenuErrorCode.REORDER_MISMATCH);
+        }
+    }
+
+    /**
+     * 메뉴 1건의 순서를 저장한다.
+     * @return 실제로 바꿨으면 true. 순서가 같으면 version 만 확인하고 false
+     */
+    private boolean applySort(Long id, CamelHashMap current, SortPlan plan, String actor) {
+        if (current.getInt("sortOrdr", 0) == plan.sortOrdr()) {
+            if (current.getInt("version", 0) != plan.version()) {
                 throw new BusinessException(MenuErrorCode.VERSION_CONFLICT);
             }
-            changedParents.add(current.getLong("parentMenuId"));
-            updated++;
+            return false;
         }
-        for (MenuAdminRequests.SortGroup group : request.groups()) {
-            if (!changedParents.contains(group.parentMenuId())) {
-                continue;
-            }
-            String key = group.parentMenuId() == null ? "ROOT_" + sysId : byId.get(group.parentMenuId()).getString("menuCode");
-            Long refId = group.parentMenuId() == null ? sysId : group.parentMenuId();
-            historyRecorder.recordMasterChange(TARGET_CODE, key, refId, ACTION_SORT, null, StringUtils.truncate("형제 " + group.items().size() + "건 순서 저장", HISTORY_VALUE_MAX));
+        if (adminMapper.updateSortVersioned(id, plan.sortOrdr(), plan.version(), actor) == 0) {
+            throw new BusinessException(MenuErrorCode.VERSION_CONFLICT);
         }
-        return new MenuAdminResponses.SortResult(updated);
+        return true;
+    }
+
+    /** 최상위 묶음은 시스템(ROOT_sysId), 그 외는 부모 메뉴를 이력의 대상으로 삼는다. */
+    private void recordSort(Long sysId, MenuAdminRequests.SortGroup group, Map<Long, CamelHashMap> byId) {
+        Long parentId = group.parentMenuId();
+        String key = parentId == null ? "ROOT_" + sysId : byId.get(parentId).getString("menuCode");
+        Long refId = parentId == null ? sysId : parentId;
+        String memo = StringUtils.truncate("형제 " + group.items().size() + "건 순서 저장", HISTORY_VALUE_MAX);
+        historyRecorder.recordMasterChange(TARGET_CODE, key, refId, ACTION_SORT, null, memo);
     }
 
     /** 삭제: 하위 0건·시스템 메뉴 아님일 때만. 권한·즐겨찾기·프로그램 연결을 함께 삭제하고 삭제 전 스냅샷을 이력에 남긴다. */
@@ -585,5 +639,22 @@ public class MenuAdminService {
     }
 
     private record Target(String dbType, String menuUrl, CamelHashMap prog) {
+    }
+
+    /** 순서 저장 계획 1건: 새 정렬값과 화면이 보낸 version. */
+    private record SortPlan(int sortOrdr, int version) {
+    }
+
+    /** 수정 요청이 기존 값에서 무엇을 바꾸는지. 요청에 없는(null) 값은 기존 값을 유지한다. */
+    private record Change(boolean moved, boolean unused, String useAfter, String lockAfter) {
+
+        static Change of(CamelHashMap before, MenuAdminRequests.Save request) {
+            String useBefore = before.getString("useYn");
+            String useAfter = request.useYn() == null ? useBefore : request.useYn();
+            String lockAfter = request.sysMenuYn() == null ? before.getString("sysMenuYn") : request.sysMenuYn();
+            boolean moved = !Objects.equals(before.getLong("parentMenuId"), request.parentMenuId());
+            boolean unused = YES.equals(useBefore) && NO.equals(useAfter); // 사용 → 미사용으로 바뀌는 경우
+            return new Change(moved, unused, useAfter, lockAfter);
+        }
     }
 }
