@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.util.DateTimeUtils;
 import jakarta.validation.constraints.*;
 import lombok.Getter;

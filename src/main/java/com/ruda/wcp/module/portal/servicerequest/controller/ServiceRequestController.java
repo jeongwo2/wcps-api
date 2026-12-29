@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.portal.dto.PortalDtos;
 import com.ruda.wcp.module.portal.servicerequest.service.ServiceRequestService;
 
@@ -81,6 +81,12 @@ public class ServiceRequestController {
             @RequestParam(required = false) @Pattern(regexp = STATUS_PATTERN) String status) {
         log.info("[Controller] ServiceRequestController.listMine request");
         return CommonResponse.ok(serviceRequestService.listMine(status));
+    }
+
+    /** 본인 서비스 신청 상세. */
+    @GetMapping("/{svcReqId}")
+    public CommonResponse<PortalDtos.ServiceRequest> detailMine(@PathVariable @Positive Long svcReqId) {
+        return CommonResponse.ok(serviceRequestService.detailMine(svcReqId));
     }
 
     /**

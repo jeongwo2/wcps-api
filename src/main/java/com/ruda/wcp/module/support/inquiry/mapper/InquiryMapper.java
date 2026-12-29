@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import com.ruda.wcp.module.support.inquiry.dto.request.InquirySearchRequest;
 import com.ruda.wcp.module.support.inquiry.model.Inquiry;
+import com.ruda.wcp.global.util.CamelHashMap;
 
 /* ============================================================================
  * 파일명: com.ruda.wcp.module.support.inquiry.mapper.InquiryMapper
@@ -17,6 +18,8 @@ import com.ruda.wcp.module.support.inquiry.model.Inquiry;
 @Mapper // XML 매핑 등록
 public interface InquiryMapper {
     enum Action { READ, CREATE, UPDATE }
+
+    CamelHashMap selectOwnedSummary(@Param("requesterId") Long requesterId);
 
     /**
      * 메소드명 : selectAuthorizedRequester
@@ -114,6 +117,11 @@ public interface InquiryMapper {
      */
     int cancelInquiry(@Param("requesterId") Long requesterId, @Param("inquiryId") Long inquiryId,
                       @Param("version") LocalDateTime version, @Param("updatedBy") String updatedBy);
+
+    int closeInquiry(@Param("requesterId") Long requesterId, @Param("inquiryId") Long inquiryId,
+                     @Param("version") LocalDateTime version, @Param("updatedBy") String updatedBy);
+
+    int closeAnsweredBefore(@Param("cutoff") LocalDateTime cutoff, @Param("updatedBy") String updatedBy);
 }
 
 /* [코드 리뷰] SQL의 소유자 조건은 관리자에게도 동일하다. 기능 권한 판정은 문의 도메인 전용으로 한정한다.

@@ -20,9 +20,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.AvailabilityResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.AvailabilityResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.global.validation.UpperSnakeCode;
 import com.ruda.wcp.module.system.position.dto.request.PositionCreateRequest;
@@ -35,7 +35,7 @@ import com.ruda.wcp.module.system.position.dto.request.PositionUseStatusRequest;
 import com.ruda.wcp.module.system.position.dto.request.PositionHistorySearchRequest;
 import com.ruda.wcp.module.system.position.dto.response.PositionHistoryResponse;
 import com.ruda.wcp.module.system.position.dto.response.PositionSystemResponse;
-import com.ruda.wcp.global.response.ExportFile;
+import com.ruda.wcp.global.api.ExportFile;
 import com.ruda.wcp.module.system.position.dto.response.PositionResponse;
 import com.ruda.wcp.module.system.position.service.PositionService;
 
@@ -67,7 +67,8 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "직급·직책 기준 관리")
 @Slf4j
 @RestController
-@RequestMapping("/api/hr/position")
+// 두 경로 모두 같은 검증과 저장 로직을 사용한다.
+@RequestMapping({ "/api/hr/position", "/api/admin/positions" })
 @Validated // @RequestParam/@PathVariable 제약 검증 활성화
 @RequiredArgsConstructor
 public class PositionController {
@@ -161,6 +162,15 @@ public class PositionController {
     @GetMapping("/export")
     public ResponseEntity<byte[]> exportPositions(@Valid @ModelAttribute PositionSearchRequest condition) {
         log.info("[Controller] PositionController.exportPositions request");
+        return positionExport(condition);
+    }
+
+    @PostMapping("/export")
+    public ResponseEntity<byte[]> exportPositionsFromBody(@Valid @RequestBody PositionSearchRequest condition) {
+        return positionExport(condition);
+    }
+
+    private ResponseEntity<byte[]> positionExport(PositionSearchRequest condition) {
         ExportFile file = positionService.exportPositions(condition);
         return ResponseEntity.ok()
                 .contentType(XLSX)
@@ -249,7 +259,7 @@ public class PositionController {
      * </pre>
      */
     @Operation(summary = "사용여부 일괄 변경")
-    @PatchMapping("/use-status")
+    @PatchMapping({ "/use-status", "/use" })
     public CommonResponse<Integer> changeUseStatus(@Valid @RequestBody PositionUseStatusRequest request) {
         log.info("[Controller] PositionController.changeUseStatus request");
         return CommonResponse.ok(positionService.changeUseStatus(request));
@@ -265,6 +275,11 @@ public class PositionController {
      * </pre>
      */
     @Operation(summary = "정렬순서 일괄 저장 (같은 구분, 각 건 version 확인)")
+    @PatchMapping("/order")
+    public CommonResponse<Integer> changeOrder(@Valid @RequestBody PositionSortOrderRequest request) {
+        return CommonResponse.ok(positionService.saveSortOrder(request));
+    }
+
     @PutMapping("/sort-order")
     public CommonResponse<Integer> saveSortOrder(@Valid @RequestBody PositionSortOrderRequest request) {
         log.info("[Controller] PositionController.saveSortOrder request");

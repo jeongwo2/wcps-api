@@ -30,6 +30,13 @@ public interface AttendanceMapper {
     /** 본인의 기간별 기록(근무일 순). */
     List<Attendance> list(@Param("userId") Long userId, @Param("start") LocalDate start, @Param("end") LocalDate end);
 
+    long countRecords(@Param("userId") Long userId, @Param("from") LocalDate from,
+            @Param("to") LocalDate to);
+
+    List<Attendance> listRecords(@Param("userId") Long userId, @Param("from") LocalDate from,
+            @Param("to") LocalDate to, @Param("sort") String sort,
+            @Param("size") int size, @Param("offset") long offset);
+
     /** 출근 등록. (user_id, work_date) 중복이면 DuplicateKeyException. */
     int insert(Attendance attendance);
 

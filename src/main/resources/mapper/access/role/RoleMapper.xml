@@ -23,7 +23,7 @@
 
     <!-- 권한그룹 정렬: 최고관리자 그룹 먼저 → 코드순 (목록·선택 목록 공통) -->
     <sql id="roleOrderBy">
-         ORDER BY CASE WHEN author_grp_code /* 권한그룹 코드 */ = <include refid="com.ruda.wcp.shared.code.PlatformSql.adminAuthorGrpCode"/> THEN 0 ELSE 1 END,
+         ORDER BY CASE WHEN author_grp_code /* 권한그룹 코드 */ = <include refid="com.ruda.wcp.global.code.PlatformSql.adminAuthorGrpCode"/> THEN 0 ELSE 1 END,
                   author_grp_code /* 권한그룹 코드 */,
                   author_grp_id /* 권한그룹 ID(PK) */
     </sql>
@@ -52,7 +52,7 @@
     <select id="countRoleCode" resultType="int">
         SELECT COUNT(*)
           FROM tb_author_grp /* [권한그룹 정보] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 코드는 시스템 내 중복 불가 */
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 코드는 시스템 내 중복 불가 */
            AND author_grp_code /* 권한그룹 코드 */ = #{authorGrpCode}
         <if test="excludeAuthorGrpId != null">
             AND author_grp_id /* 권한그룹 ID(PK) */ &lt;&gt; #{excludeAuthorGrpId}
@@ -82,7 +82,7 @@
             created_by /* 최초 생성자 ID */,
             updated_by /* 최종 수정자 ID */
         ) VALUES (
-            <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>,   /* 이 플랫폼(WCP) 소속 */
+            <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>,   /* 이 플랫폼(WCP) 소속 */
             #{authorGrpCode},                                  /* 권한그룹 코드 */
             #{authorGrpNm},                                    /* 권한그룹명 */
             #{authorDesc},                                     /* 권한그룹 설명 */
@@ -127,6 +127,12 @@
         SELECT COUNT(*)
           FROM tb_user_author /* [사용자별 권한 매핑] */
          WHERE author_grp_id /* 권한그룹 ID(PK) */ = #{authorGrpId}
+    </select>
+
+    <!-- API를 허용한 역할도 사용 중인 것으로 판단한다. -->
+    <select id="countRoleProgramLinks" resultType="int">
+        /* countRoleProgramLinks: 역할의 API 권한 건수 - 조건: authorGrpId */
+        SELECT COUNT(*) FROM tb_author_prog WHERE author_grp_id = #{authorGrpId}
     </select>
 
     <select id="countRoleGroupLinks" resultType="int">

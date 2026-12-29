@@ -22,6 +22,7 @@
 11. [폐쇄망(사내 Nexus) 환경 설정](#11-폐쇄망사내-nexus-환경-설정)
 12. [프로젝트 구조와 코딩 규칙](#12-프로젝트-구조와-코딩-규칙)
 13. [자주 발생하는 문제 (Troubleshooting)](#13-자주-발생하는-문제-troubleshooting)
+14. [global 패키지 점검 결과](#14-global-패키지-점검-결과-2026-12-29)
 
 ---
 
@@ -191,6 +192,7 @@ mysql -u wcp_app -p wcp -e "SELECT 1;"
 | `WCP_DB_URL` | 불필요 | ✅ | 예: `jdbc:mariadb://localhost:3306/wcp` |
 | `WCP_DB_USERNAME` | 불필요 | ✅ | 예: `wcp_app` |
 | `WCP_DB_PASSWORD` | 불필요 | ✅ | DB 비밀번호 (`ENC(...)` 가능) |
+| `WCP_JWT_SECRET` | 선택 (비우면 기동마다 무작위) | dev 선택 / **prod 필수** | JWT 서명 비밀키, 32바이트 이상 (`ENC(...)` 가능) → [5-3](#5-3-jwt-비밀키-wcp_jwt_secret) |
 | `SERVER_PORT` | 선택 | 선택 | 서버 포트 (기본 `8282`) |
 | `WCP_API_DOCS_ENABLED` | 기본 `true` | dev 기본 `true` / **prod 항상 꺼짐** | Swagger UI ([9장](#9-개발-편의-기능-swagger-sql-로그)) |
 | `WCP_SQL_LOG` | 기본 `false` | dev 기본 `false` / **prod 항상 꺼짐** | SQL 로그 ([9장](#9-개발-편의-기능-swagger-sql-로그)) |
@@ -238,6 +240,41 @@ run-dev.cmd
 > ⚠️ 비밀번호를 `application.yml`, README, 메신저, 커밋 메시지에 절대 적지 마세요.
 > 개인 설정이 필요하면 `src/main/resources/application-personal.yml`을 만들고 `SPRING_PROFILES_ACTIVE=local,personal`로 실행하세요.
 > 이 파일은 `.gitignore`에 등록되어 커밋되지 않습니다. (`application-local.yml`은 **팀 공용 파일**이므로 개인 값 금지)
+
+### 5-3. JWT 비밀키 (`WCP_JWT_SECRET`)
+
+기동 로그에 아래 경고가 보이면 비밀키가 설정되지 않은 상태입니다.
+
+```
+WARN  c.r.w.g.security.JwtTokenProvider : [JWT] 비밀키가 설정되지 않아 기동용 무작위 키를 사용합니다. 재기동하면 로그인이 해제됩니다.
+```
+
+| 구분 | 동작 |
+|---|---|
+| local / dev (키 없음) | 기동할 때마다 무작위 키를 만들어 사용합니다. **오류가 아니라 경고**이며, 재기동하면 발급된 토큰이 모두 무효가 되어 로그인이 풀립니다. |
+| prod (키 없음) | `JWT 비밀키(WCP_JWT_SECRET)가 설정되지 않았습니다.` 오류로 **기동이 중단**됩니다. |
+| 키 32바이트 미만 | `JWT 비밀키는 32바이트 이상이어야 합니다.` 오류로 기동이 중단됩니다. |
+
+**해결: 고정 키 설정** (로그인 유지, 경고 제거)
+
+1. 키를 생성합니다. (32바이트 이상)
+
+   ```bash
+   openssl rand -base64 48
+   ```
+
+   `openssl` 이 없으면 `python -c "import secrets; print(secrets.token_urlsafe(48))"` 를 사용합니다.
+
+2. 5-2 의 방법 중 하나로 `WCP_JWT_SECRET` 을 지정합니다.
+   - **dev 권장**: `.env.dev` 에 `WCP_JWT_SECRET=<생성한 키>` 한 줄 추가 후 `run-dev.cmd` 로 실행
+   - **IntelliJ**: 실행 설정 **Environment variables** 에 `WCP_JWT_SECRET=<생성한 키>`
+   - **임시 cmd**: `set WCP_JWT_SECRET=<생성한 키>`
+
+3. 서버를 재시작하고 위 경고가 사라졌는지 확인합니다. 이후 재기동해도 로그인이 유지됩니다.
+
+> ⚠️ 실제 키 값을 소스·README·커밋·메신저에 적지 마세요. `.env.dev` 는 git 에 올리지 않습니다.
+> 개발·운영 키는 서로 다르게 만들고, 운영은 환경변수 또는 `ENC(...)`(10장)로 주입합니다.
+> 키를 바꾸면 그 시점에 모든 사용자의 로그인이 풀립니다.
 
 ---
 
@@ -504,20 +541,17 @@ wcps-api
    ├─ main
    │  ├─ java/com/ruda/wcp
    │  │  ├─ WcpApplication.java       애플리케이션 시작점
-   │  │  ├─ global/                   기술 공통 (업무 지식 없음)
-   │  │  │  ├─ config/                DataSourcePropertiesValidator, OpenApiConfig(Swagger 그룹)
-   │  │  │  ├─ security/              SecurityConfig (인증·인가·CSRF·보안 헤더)
+   │  │  ├─ global/                   유일한 공통 패키지 (module 을 import 하지 않는다)
+   │  │  │  ├─ api/                   CommonResponse<T>, PageResponse<T>, PageCondition(page, size → LIMIT/OFFSET)
    │  │  │  ├─ exception/             ErrorCode, CommonErrorCode, BusinessException, GlobalExceptionHandler
-   │  │  │  ├─ response/              CommonResponse<T>(공통 응답), PageResponse<T>
-   │  │  │  ├─ request/               PageCondition (page, size → LIMIT/OFFSET)
-   │  │  │  ├─ model/                 BaseAuditModel (created_at·created_by·updated_at·updated_by)
-   │  │  │  ├─ logging/               TraceIdFilter(로그·응답헤더 X-Trace-Id)
+   │  │  │  ├─ security/              SecurityConfig, JWT, 로그인 사용자·관리자·소속 권한 확인
+   │  │  │  ├─ audit/                 BaseAuditModel, 변경 이력, 시스템·개인정보 접근 로그
+   │  │  │  ├─ code/                  공통코드 조회·검증
+   │  │  │  ├─ config/                DB 설정·스키마 점검, OpenApiConfig(Swagger 그룹)
+   │  │  │  ├─ logging/               TraceIdFilter(로그·응답헤더 X-Trace-Id), SQL 로그
+   │  │  │  ├─ excel/                 엑셀 생성
    │  │  │  ├─ util/                  MaskingUtils(이름·전화번호·이메일 마스킹) 등 범용 유틸
-   │  │  │  ├─ validation/            @YesNo 등 공통 검증 어노테이션
-   │  │  │  ├─ audit/                 (예정) 감사 AOP
-   │  │  ├─ shared/                   업무 간 공유 Helper
-   │  │  │  ├─ auth/                  CurrentUserProvider (로그인 사용자 ID)
-   │  │  │  └─ code/ message/ file/   (예정) 공통코드·메시지 조회, 파일 저장 엔진
+   │  │  │  └─ validation/            @YesNo 등 공통 검증 어노테이션
    │  │  └─ module/                   메뉴별 REST API (/api/<그룹>/<기능>)
    │  │     ├─ auth/                  로그인·내 정보·내 메뉴
    │  │     ├─ system/                user, organization, application, configuration, securitypolicy
@@ -532,7 +566,7 @@ wcps-api
    │     ├─ application-dev.yml       dev  : MariaDB (환경변수 주입)
    │     ├─ application-prod.yml      prod : MariaDB (Swagger/SQL로그 강제 비활성)
    │     ├─ db/local/                 local H2 보정 스키마와 샘플 데이터 (DDL 은 빌드 시 database/migration 에서 복사, 배포 jar 제외)
-   │     └─ mapper/<그룹>/<기능>/     MyBatis XML (Java 패키지와 1:1, 예: mapper/master/commoncode/CommonCodeMapper.xml)
+   │     └─ mapper/                   MyBatis XML (Java 패키지와 1:1: 공통 global/<하위>, 업무 <그룹>/<기능>)
    └─ test/java/com/ruda/wcp          테스트 (main 과 같은 패키지 구조)
 ```
 
@@ -618,6 +652,21 @@ public interface CommonCodeMapper {
   화면의 **결재 다시 조회** 또는 **새로고침**을 실행합니다. 문서가 없을 때는 건수 `0`이 정상입니다.
 - 알림·일정·공지의 **준비 중인 정보입니다**는 아직 운영 API가 연결되지 않은 별도 안내입니다.
   결재 오류를 숨기기 위해 빈 목록이나 미리보기 데이터로 대체하지 않습니다.
+
+### 결재 대기함 구분 칩(긴급·결재·합의·대결·지연) 건수가 모두 0으로 표시됨
+
+`/wcps/pages/apr/box-wait.html`에서 서버는 정상 응답하는데 칩 건수만 `0`으로 보이는 증상입니다.
+
+- **원인**: 칩 건수 계산(`renderFilterChips()`)이 화면을 처음 그릴 때 한 번만 실행되어, 목록이 비어 있던
+  시점의 `0`이 조회 완료 후에도 갱신되지 않았습니다. API·DB 문제가 아닙니다.
+- **확인**: `logs/wcps-api.log`에서 `ApprovalMapper.selectWaitingDocuments`·`selectWaitingLineMeta`가
+  `조회 N건`으로 기록되는지 봅니다. N이 0보다 크면 서버는 정상이므로 화면 갱신 문제입니다.
+- **조치**: `box-wait-screen.js`의 `renderList()`가 호출될 때마다 칩도 다시 그리도록 수정했습니다
+  (조회·필터 변경·결재 처리 후 갱신 시 건수 재계산). 프런트만 바뀌었으므로 서버 재시작은 필요 없고
+  브라우저 강제 새로고침(Ctrl+F5)으로 반영합니다.
+- **참고**: 합의·대결·지연 구분은 `GET /api/platform/approvals/waiting` 응답의 `lineRole`(APPROVAL/AGREE),
+  `proxy`, `delayed`(기안 후 4일 경과) 값으로 판정합니다. 이 값이 없으면 해당 칩은 계속 `0`입니다.
+- **미확인**: 칩을 누르면 버튼이 다시 그려져 키보드 포커스가 사라질 수 있습니다(개선 후보).
 
 | 증상 | 원인 | 해결 |
 |---|---|---|
@@ -740,3 +789,39 @@ H2에서 401/403·역할 유효기간·시스템 범위·계정 상태·중복 �
 - MariaDB 실환경 적용·실행과 SonarQube Community Build·OWASP Dependency-Check·OWASP ZAP는 별도 실행 대상입니다.
   검토 초점은 입력 상한·상태와 version 경합, SQL 바인딩·소유권·기능 권한 및 본문 로그 비노출입니다.
   의존성·인증 설정·파일 업로드·헤더 변경은 없습니다.
+
+---
+
+## 14. global 패키지 점검 결과 (2026-12-29)
+
+`com.ruda.wcp.global` 의 코드 본문과 관련 설정을 읽고, 의심 지점은 임시 테스트(확인 후 삭제)로 재현했습니다.
+`global` → `module` import 는 0건이며 관리자 확인·JWT·암호화·파일 경로 처리에서 큰 결함은 찾지 못했습니다.
+아래 항목은 **아직 수정하지 않았습니다.** 고치면 이 표에서 지웁니다.
+
+### 14-1. 먼저 고칠 것
+
+| 순위 | 문제 | 영향·조치 | 확인 |
+|---|---|---|---|
+| 1 | `application-dev.yml` 에 DB 비밀번호 기본값이 있고 파일이 Git 에 올라가 있음 | DB 비밀번호 변경 후 기본값 삭제(파일에서 지워도 Git 기록에는 남음) | 확인됨 |
+| 2 | `SchemaConsistencyChecker` 점검 목록에 게시판 새 컬럼·테이블이 없음 | SQL 미적용 DB 도 기동 때 경고가 없고 게시판에서 오류 | 확인됨 |
+| 3 | `GlobalExceptionHandler` 가 업로드 요청 오류를 처리하지 않음 | 파일 없는 `POST /api/com/files` 가 400 이 아니라 500. 10MB 초과도 같을 수 있음 | 파일 누락은 재현, 용량 초과는 추정 |
+| 4 | SQL 로그의 개인정보 제외가 "빼는 목록" 방식 | `EmployeeMapper`·`PartnerMapper` 등 local·dev 로그에 개인정보 가능, 새 Mapper 도 기본 기록 | 목록 누락 확인됨 |
+
+### 14-2. 보안 보완
+
+- CSP 에 `base-uri`·`form-action`·`object-src` 가 없고 `Permissions-Policy` 헤더가 없습니다(ZAP 점검 기준 미달).
+- `SysLogInterceptor` 가 오류 스택 전체를 DB 에 저장합니다. 예외 메시지에 개인정보가 섞이면 그대로 남습니다.
+
+### 14-3. 정리 대상
+
+- `application-prod.yml` 의 `swagger-ui` 설정이 `decorator` 아래로 잘못 들여쓰기됨(공통 설정이 꺼 두어 현재 영향 없음)
+- `AmountUtils`·`FormatUtils`·`UploadPathUtils` 는 사용처와 테스트가 없음
+- `global.api` 와 `global.exception` 이 서로 참조
+- `SqlLoggingInterceptor`·`HistoryRecorder` 에 업무 Mapper 이름·대상 코드가 있음(`global` 이 업무를 알고 있음)
+- `MaskingUtils.maskEmail` 은 `@` 앞이 2글자 이하면 가려지지 않음
+- `OpenApiConfig` 문서 그룹에 `portal`·`content`·`admin`·`dev`·`com` 경로 누락
+- 이 README 의 [7-3 보안 정책](#7-3-보안-정책-현재-기본값)이 현재 JWT 인증 구성과 맞지 않음
+
+### 14-4. 확인하지 않은 것
+
+`CodeKeys` 상수 목록과 주석 내용은 검토하지 않았습니다. SonarQube Community Build·OWASP Dependency-Check·OWASP ZAP 는 **미실행**입니다.

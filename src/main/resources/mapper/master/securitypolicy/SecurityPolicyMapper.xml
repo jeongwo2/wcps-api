@@ -14,8 +14,20 @@
 -->
 <mapper namespace="com.ruda.wcp.module.master.securitypolicy.mapper.SecurityPolicyMapper">
 
+    <select id="selectImpactCounts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectImpactCounts: 보안 정책 영향 미리보기 사용자 수 집계 - 조건: 사용 중 계정, 변경 실패 허용 횟수 */
+        SELECT COALESCE(SUM(CASE WHEN password_hash IS NOT NULL THEN 1 ELSE 0 END), 0) AS local_user_cnt   /* 비밀번호 로그인 계정 */
+             , COALESCE(SUM(CASE WHEN password_hash IS NULL THEN 1 ELSE 0 END), 0)     AS sso_only_cnt     /* SSO 전용 계정 */
+             , COALESCE(SUM(CASE WHEN password_hash IS NOT NULL AND lock_yn = 'N'
+                                  AND password_err_cnt = #{maxErrCnt} - 1 THEN 1 ELSE 0 END), 0) AS lock_next_fail_cnt /* 다음 실패에 잠김 */
+             , COALESCE(SUM(CASE WHEN password_hash IS NOT NULL AND lock_yn = 'N'
+                                  AND password_err_cnt >= #{maxErrCnt} THEN 1 ELSE 0 END), 0)    AS lock_now_cnt        /* 이미 한도 도달 */
+          FROM tb_user                                               /* [사용자] */
+         WHERE use_yn = 'Y'
+    </select>
+
     <select id="selectPolicy" resultType="com.ruda.wcp.module.master.securitypolicy.model.SecurityPolicy">
-        /* selectPolicy: 보안 정책 조회 - 조건: 시스템 WCP */
+        /* selectPolicy: 보안 정책 조회 - 조건: 대상 시스템 또는 기본 시스템 WCP */
         SELECT policy_id                                             /* 정책 PK */
              , password_change_cycle                                 /* 비밀번호 변경 주기(일) */
              , max_err_cnt                                           /* 로그인 실패 허용 횟수 */
@@ -25,13 +37,18 @@
              , use_yn                                                /* 사용 여부 */
              , created_at, created_by, updated_at, updated_by        /* 감사 컬럼 */
           FROM tb_sec_policy                                         /* [보안 정책] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE sys_id =
+        <choose>
+            <when test="sysId != null">#{sysId}</when>
+            <otherwise><include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/></otherwise>
+        </choose>
          ORDER BY policy_id
          LIMIT 1
+        <if test="lock">FOR UPDATE</if>
     </select>
 
     <update id="updatePolicy" parameterType="com.ruda.wcp.module.master.securitypolicy.model.SecurityPolicy">
-        /* updatePolicy: 보안 정책 수정 - 조건: 시스템 WCP (복잡도·사용여부는 변경하지 않음) */
+        /* updatePolicy: 보안 정책의 숫자 기준 수정 - 조건: 잠근 정책 PK */
         UPDATE tb_sec_policy                                         /* [보안 정책] */
            SET max_err_cnt           = #{maxErrCnt}                  /* 로그인 실패 허용 횟수 */
              , session_timeout_min   = #{sessionTimeoutMin}          /* 세션 만료(분) */
@@ -39,7 +56,7 @@
              , password_change_cycle = #{passwordChangeCycle}        /* 비밀번호 변경 주기(일) */
              , updated_at            = CURRENT_TIMESTAMP(3)          /* 변경 일시 */
              , updated_by            = #{updatedBy}                  /* 변경자 */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE policy_id = #{policyId}                              /* 잠근 정책 1건만 변경 */
     </update>
 
 </mapper>

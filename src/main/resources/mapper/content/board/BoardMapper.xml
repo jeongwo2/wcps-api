@@ -22,7 +22,7 @@
 
     <sql id="postSearchWhere">
         <where>
-            AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 게시판 */
+            AND b.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 게시판 */
             <if test="title != null and title != ''">
             AND p.post_title LIKE CONCAT('%', #{title}, '%')         /* 제목 부분 일치 */
             </if>

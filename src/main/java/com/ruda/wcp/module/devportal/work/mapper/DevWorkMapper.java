@@ -1,6 +1,8 @@
 package com.ruda.wcp.module.devportal.work.mapper;
 
 import java.time.LocalDate;
+
+import com.ruda.wcp.module.devportal.work.dto.DevWorkSearch;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
@@ -28,6 +30,21 @@ public interface DevWorkMapper {
 
     /** 내 할 일 목록. 미완료 먼저, 기한 빠른 순. status·type 은 없으면 null. */
     List<CamelHashMap> selectMyTasks(@Param("assigneeId") Long assigneeId, @Param("status") String status, @Param("type") String type);
+
+    List<CamelHashMap> selectTaskPage(@Param("assigneeId") Long assigneeId, @Param("f") DevWorkSearch.TaskFilter filter);
+
+    int countTaskPage(@Param("assigneeId") Long assigneeId, @Param("f") DevWorkSearch.TaskFilter filter);
+
+    List<CamelHashMap> selectBuildPage(@Param("c") DevWorkSearch.Builds condition);
+
+    long countBuilds(@Param("c") DevWorkSearch.Builds condition);
+
+    CamelHashMap selectHomeTaskCounts(@Param("assigneeId") Long assigneeId, @Param("today") LocalDate today,
+            @Param("weekEnd") LocalDate weekEnd);
+
+    CamelHashMap selectHomeStandardCounts(@Param("assigneeId") Long assigneeId);
+
+    CamelHashMap selectLatestSupplement(@Param("assigneeId") Long assigneeId);
 
     /** 내 할 일 1건. 없으면 null. */
     CamelHashMap findMyTask(@Param("assigneeId") Long assigneeId, @Param("taskId") Long taskId);

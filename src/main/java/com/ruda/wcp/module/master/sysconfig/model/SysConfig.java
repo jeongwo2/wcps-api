@@ -1,6 +1,6 @@
 package com.ruda.wcp.module.master.sysconfig.model;
 
-import com.ruda.wcp.global.model.BaseAuditModel;
+import com.ruda.wcp.global.audit.BaseAuditModel;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -19,6 +19,7 @@ import lombok.Setter;
 public class SysConfig extends BaseAuditModel {
 
     private Long configId;
+    private Long sysId;
     private String configKey;
     private String configVal;
     private String valueTypeCode;

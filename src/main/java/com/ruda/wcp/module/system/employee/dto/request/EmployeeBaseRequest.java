@@ -52,9 +52,6 @@ public abstract class EmployeeBaseRequest {
     @Size(max = 20)
     private String mobileNo;
 
-    @Size(max = 10)
-    @Pattern(regexp = "|[0-9]{2,10}", message = "내선번호는 숫자 2~10자리로 입력해 주세요.")
-    private String extensionNo;
 
     /**
      * 메소드명 : isEmailFormatValid
@@ -107,7 +104,6 @@ public abstract class EmployeeBaseRequest {
         employee.setStatusCode(statusCode);
         employee.setEmail(StringUtils.trimToNull(email));
         employee.setMobileNo(StringUtils.trimToNull(mobileNo));
-        employee.setExtensionNo(StringUtils.trimToNull(extensionNo));
         return employee;
     }
 }

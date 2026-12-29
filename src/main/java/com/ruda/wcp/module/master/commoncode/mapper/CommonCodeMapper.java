@@ -60,6 +60,8 @@ public interface CommonCodeMapper {
 
     Optional<Code> selectCode(@Param("codeGrpId") Long codeGrpId, @Param("cmmnCodeId") Long cmmnCodeId);
 
+    Optional<Code> lockCode(@Param("codeGrpId") Long codeGrpId, @Param("cmmnCodeId") Long cmmnCodeId);
+
     int countCodeByValue(@Param("codeGrpId") Long codeGrpId, @Param("codeVal") String codeVal,
             @Param("excludeCodeId") Long excludeCodeId); // excludeCodeId: 수정 시 자기 자신 제외(등록은 null)
 

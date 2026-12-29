@@ -41,6 +41,15 @@ public interface InboxMapper {
     List<CamelHashMap> selectInbox(@Param("userId") Long userId, @Param("unread") boolean unread,
             @Param("size") int size, @Param("offset") long offset);
 
+    long countCommonInbox(@Param("userId") Long userId, @Param("unread") boolean unread,
+            @Param("filter") CamelHashMap filter);
+
+    List<CamelHashMap> selectCommonInbox(@Param("userId") Long userId, @Param("unread") boolean unread,
+            @Param("filter") CamelHashMap filter);
+
+    CamelHashMap selectInboxItem(@Param("userId") Long userId, @Param("id") Long id,
+            @Param("unread") boolean unread);
+
     int markRead(@Param("userId") Long userId, @Param("ids") List<Long> ids);
 
     int markAllRead(@Param("userId") Long userId);

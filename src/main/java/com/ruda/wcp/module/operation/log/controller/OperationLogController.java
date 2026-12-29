@@ -11,8 +11,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.operation.log.dto.request.ErrorLogStatusRequest;
 import com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest;
 import com.ruda.wcp.module.operation.log.dto.response.AccessDenialResponse;
@@ -126,7 +126,7 @@ public class OperationLogController {
      * @param condition 검색 조건(쿼리 파라미터)
      * @return 공통 응답(CommonResponse) - PageResponse<AccessDenialResponse>
      * <pre>
-     *  [사용처] 화면(프런트)에서 GET /api/operation/access-denials 호출
+     *  [사용처] 접속 이력 조회의 접근 차단 탭에서 GET /api/operation/access-denials 호출
      * </pre>
      */
     @Operation(summary = "접근 통제(401·403) 이력 조회 (keyword: 로그인 ID)")

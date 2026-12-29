@@ -20,8 +20,8 @@ import com.ruda.wcp.module.access.usergroup.dto.admin.GroupAdminResponses;
 import com.ruda.wcp.module.access.usergroup.dto.admin.GroupAdminResponses.GroupTypes;
 import com.ruda.wcp.module.access.usergroup.mapper.UserGroupAdminMapper;
 import com.ruda.wcp.module.access.usergroup.mapper.UserGroupMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.history.HistoryRecorder;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.audit.HistoryRecorder;
 
 import lombok.RequiredArgsConstructor;
 
@@ -148,13 +148,13 @@ public class UserGroupAdminService {
         return new GroupAdminResponses.Created(newId, 0);
     }
 
-    /** 그룹 삭제: 유효 구성원·연결 역할이 없을 때만(종료된 이력 행은 함께 삭제). */
+    /** 그룹 삭제: 현재 및 시작 예정인 구성원과 역할을 먼저 정리해야 한다. */
     @Transactional
     public GroupAdminResponses.Deleted delete(Long groupId, Integer version, String reason) {
         administratorChecker.requireAdministrator();
         CamelHashMap group = guard.lockAndCheckVersion(groupId, version);
         LocalDate today = DateTimeUtils.today();
-        if (adminMapper.countActiveMembers(groupId, today) > 0 || adminMapper.countActiveRoles(groupId, today) > 0) {
+        if (adminMapper.countUnexpiredMembers(groupId, today) > 0 || adminMapper.countUnexpiredRoles(groupId, today) > 0) {
             throw new BusinessException(UserGroupErrorCode.IN_USE);
         }
         adminMapper.deleteGroupMembers(groupId);

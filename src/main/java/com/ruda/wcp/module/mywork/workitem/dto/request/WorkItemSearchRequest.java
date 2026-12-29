@@ -4,7 +4,7 @@ import java.time.LocalDate;
 
 import org.springframework.format.annotation.DateTimeFormat;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.util.DateTimeUtils;
 
 import jakarta.validation.constraints.Pattern;

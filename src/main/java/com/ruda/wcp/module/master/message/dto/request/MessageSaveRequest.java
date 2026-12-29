@@ -23,7 +23,7 @@ import lombok.Setter;
 @Setter
 public class MessageSaveRequest {
 
-    @Pattern(regexp = "^[A-Z][A-Z0-9_]{1,49}$") // 등록 시 필수, 수정 시 무시 (검증은 Service 에서)
+    @Pattern(regexp = MessagePatterns.CODE) // 등록 시 필수, 수정 시 무시 (검증은 Service 에서)
     private String msgCode;
 
     @NotBlank
@@ -36,6 +36,25 @@ public class MessageSaveRequest {
 
     @Size(max = 200)
     private String msgEn;
+
+    @Size(max = 200)
+    private String msgJa;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Setter(lombok.AccessLevel.NONE)
+    private boolean japaneseSubmitted;
+
+    public void setMsgJa(String msgJa) {
+        this.msgJa = msgJa;
+        this.japaneseSubmitted = true;
+    }
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isJapaneseSubmitted() {
+        return japaneseSubmitted;
+    }
+
+    private java.time.LocalDateTime version;
 
     @NotBlank
     @YesNo

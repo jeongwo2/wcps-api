@@ -5,11 +5,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.PageResponse;
-import com.ruda.wcp.global.response.SaveResponse;
+import com.ruda.wcp.global.api.PageResponse;
+import com.ruda.wcp.global.api.SaveResponse;
+import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.module.support.inquiry.InquiryErrorCode;
 import com.ruda.wcp.module.support.inquiry.dto.request.InquiryBaseRequest;
 import com.ruda.wcp.module.support.inquiry.dto.request.InquiryCancelRequest;
+import com.ruda.wcp.module.support.inquiry.dto.request.InquiryCloseRequest;
 import com.ruda.wcp.module.support.inquiry.dto.request.InquirySearchRequest;
 import com.ruda.wcp.module.support.inquiry.dto.request.InquiryUpdateRequest;
 import com.ruda.wcp.module.support.inquiry.dto.response.InquiryDetailResponse;
@@ -17,7 +19,7 @@ import com.ruda.wcp.module.support.inquiry.dto.response.InquiryListResponse;
 import com.ruda.wcp.module.support.inquiry.mapper.InquiryMapper;
 import com.ruda.wcp.module.support.inquiry.mapper.InquiryMapper.Action;
 import com.ruda.wcp.module.support.inquiry.model.Inquiry;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
+import com.ruda.wcp.global.security.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -34,8 +36,19 @@ import lombok.extern.slf4j.Slf4j;
 @Transactional(readOnly = true) // 조회 기본 트랜잭션
 public class InquiryService {
     private static final String RECEIVED = "RECEIVED";
+    private static final String ANSWERED = "ANSWERED";
     private final InquiryMapper mapper;
     private final CurrentUserProvider currentUserProvider;
+
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record Summary(long total, long received, long inProgress, long answered,
+            long canceled, Long closed, Long newReply) { }
+
+    public Summary getSummary() {
+        CamelHashMap row = mapper.selectOwnedSummary(requireRequester(Action.READ));
+        return new Summary(row.getLong("total"), row.getLong("received"),
+                row.getLong("inProgress"), row.getLong("answered"), row.getLong("canceled"), row.getLong("closed"), null);
+    }
 
     /**
      * 메소드명: getInquiries / 하는 일: [2 단계] 기능 권한 확인 후 본인 목록·건수만 조회한다.
@@ -123,6 +136,27 @@ public class InquiryService {
             throw new BusinessException(InquiryErrorCode.VERSION_CONFLICT);
         }
         log.info("[문의] 취소 완료: inquiryId={}", inquiryId);
+        return saved(findOwned(requesterId, inquiryId));
+    }
+
+    /**
+     * 메소드명: closeInquiry / 하는 일: [3 단계] 답변 완료 문의만 버전을 비교해 종료(해결 처리)한다. 답변 내용은 보존한다.
+     * @param inquiryId 문의 ID
+     * @param request 기존 버전
+     * @return 새 버전
+     * @throws BusinessException COM_404 소유 아님, INQ_003 답변 완료 아님, INQ_002 동시 수정
+     * [사용처] InquiryController
+     */
+    @Transactional // 물리 삭제하지 않음
+    public SaveResponse closeInquiry(Long inquiryId, InquiryCloseRequest request) {
+        Long requesterId = requireRequester(Action.UPDATE);
+        Inquiry value = findOwned(requesterId, inquiryId);
+        if (!ANSWERED.equals(value.getStatusCode())) throw new BusinessException(InquiryErrorCode.NOT_CLOSABLE);
+        if (!value.getUpdatedAt().equals(request.version())
+                || mapper.closeInquiry(requesterId, inquiryId, request.version(), currentUserProvider.getLoginId()) != 1) {
+            throw new BusinessException(InquiryErrorCode.VERSION_CONFLICT);
+        }
+        log.info("[문의] 종료 완료: inquiryId={}", inquiryId);
         return saved(findOwned(requesterId, inquiryId));
     }
 

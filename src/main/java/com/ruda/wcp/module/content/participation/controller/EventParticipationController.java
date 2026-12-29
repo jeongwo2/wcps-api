@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.content.participation.dto.EventDtos;
 import com.ruda.wcp.module.content.participation.service.EventPortalService;
 import io.swagger.v3.oas.annotations.Operation;

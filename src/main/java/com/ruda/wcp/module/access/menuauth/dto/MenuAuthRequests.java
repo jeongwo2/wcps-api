@@ -7,7 +7,7 @@ import java.util.Set;
 
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.validation.YesNo;
 
 import jakarta.validation.Valid;
@@ -104,7 +104,7 @@ public final class MenuAuthRequests {
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Save(
             @NotNull LocalDateTime version,
-            @NotEmpty @Valid List<Item> items,
+            @com.fasterxml.jackson.annotation.JsonAlias("entries") @NotEmpty @Size(max = MAX_ITEMS) @Valid List<Item> items,
             @Size(max = REASON_MAX) String changeReason,
             @Size(max = REASON_MAX) String unlockReason) {
     }

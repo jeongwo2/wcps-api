@@ -50,6 +50,9 @@ public interface LeaveMapper {
     /** 본인의 신청 목록(시작일이 기간 from~to 안, 최근 신청 순). */
     List<LeaveRequest> listMine(@Param("userId") Long userId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /** 본인 휴가 신청 1건. 다른 사용자의 ID는 조회되지 않는다. */
+    LeaveRequest findMine(@Param("userId") Long userId, @Param("leaveReqId") Long leaveReqId);
+
     /** 처리 대기(REQUESTED) 신청 목록 — 관리자용. 신청자 이름을 포함한다. */
     List<LeaveRequest> listPending();
 

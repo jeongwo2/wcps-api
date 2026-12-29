@@ -21,6 +21,9 @@ public interface AuthMapper {
     /** 로그인 ID로 한 계정을 조회한다. 없으면 Optional.empty를 반환한다. */
     Optional<CamelHashMap> findByLoginId(@Param("loginId") String loginId);
 
+    /** 해시 원문을 조회하지 않는 본인 비밀번호 상태. */
+    Optional<CamelHashMap> selectPasswordStatus(@Param("loginId") String loginId);
+
     /** 유효한 WCP 권한그룹 코드를 조회한다. */
     List<String> selectActiveRoleCodes(@Param("loginId") String loginId);
 

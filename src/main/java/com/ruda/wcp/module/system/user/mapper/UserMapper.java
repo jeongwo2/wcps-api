@@ -61,6 +61,9 @@ public interface UserMapper {
      */
     Optional<CamelHashMap> selectUserDetail(@Param("userId") Long userId);
 
+    /** 본인 프로필 화면에 필요한 확인된 필드만 조회한다. */
+    Optional<CamelHashMap> selectMyProfile(@Param("userId") Long userId);
+
     /**
      * 메소드명 : selectUserRoles
      * 하는 일  : User Roles 조회 쿼리. 같은 id 의 XML SQL(#{} 바인딩)과 연결된다.

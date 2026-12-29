@@ -20,11 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.ExportFile;
+import com.ruda.wcp.global.api.ExportFile;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.DateTimeUtils;
-import com.ruda.wcp.global.util.ExcelUtils;
-import com.ruda.wcp.global.util.ExcelUtils.ExcelColumn;
+import com.ruda.wcp.global.excel.ExcelUtils;
+import com.ruda.wcp.global.excel.ExcelUtils.ExcelColumn;
 import com.ruda.wcp.global.util.MaskingUtils;
 import com.ruda.wcp.global.validation.YesNo;
 import com.ruda.wcp.module.access.menuauth.MenuAuthErrorCode;
@@ -33,10 +33,11 @@ import com.ruda.wcp.module.access.menuauth.dto.MenuAuthRequests.MenuAction;
 import com.ruda.wcp.module.access.menuauth.dto.MenuAuthResponses;
 import com.ruda.wcp.module.access.menuauth.mapper.MenuAuthMapper;
 import com.ruda.wcp.module.access.userrole.mapper.UserAuthorityAdminMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.history.HistoryRecorder;
-import com.ruda.wcp.shared.log.AccessAction;
-import com.ruda.wcp.shared.log.LogRecorder;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.code.PlatformCodes;
+import com.ruda.wcp.global.audit.HistoryRecorder;
+import com.ruda.wcp.global.audit.AccessAction;
+import com.ruda.wcp.global.audit.LogRecorder;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -142,7 +143,7 @@ public class MenuAuthService {
             throw new BusinessException(MenuAuthErrorCode.SIZE_EXCEEDED);
         }
         CamelHashMap role = lockRole(roleId, request.version());
-        boolean sysRole = YesNo.Y.equals(role.getString("sysDfltYn"));
+        boolean sysRole = isProtectedRole(role);
         if (sysRole && !validReason(request.unlockReason(), MenuAuthRequests.UNLOCK_REASON_MIN)) {
             throw new BusinessException(MenuAuthErrorCode.SYS_ROLE_LOCKED);
         }
@@ -178,7 +179,7 @@ public class MenuAuthService {
     public MenuAuthResponses.ResetResult resetMatrix(Long roleId, MenuAuthRequests.Reset request) {
         String actor = administratorChecker.requireAdministrator();
         CamelHashMap role = lockRole(roleId, request.version());
-        if (YesNo.Y.equals(role.getString("sysDfltYn"))) {
+        if (isProtectedRole(role)) {
             throw new BusinessException(MenuAuthErrorCode.SYS_ROLE_RESET_FORBIDDEN);
         }
         if (!role.getString("roleCode").equals(request.confirmCode())) { // 대소문자까지 서버가 재검증
@@ -233,6 +234,18 @@ public class MenuAuthService {
     }
 
     /** 저장된 값 기준 메뉴 x 행위 표(엑셀). 허용/미허용/미지원을 구분한다. */
+    @Transactional
+    public ExportFile exportMatrix(Long roleId, String reason, String clientIp) {
+        String loginId = administratorChecker.requireAdministrator();
+        reason = reason.strip();
+        if (reason.length() < 5) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        ExportFile file = exportMatrix(roleId);
+        logRecorder.recordPersonalDataAccess(loginId, LOG_TARGET_TYPE, String.valueOf(roleId), "EXPORT", reason, clientIp);
+        return file;
+    }
+
     public ExportFile exportMatrix(Long roleId) {
         administratorChecker.requireAdministrator();
         CamelHashMap role = findRole(roleId);
@@ -287,6 +300,12 @@ public class MenuAuthService {
             }
         }
         return new MenuAuthResponses.Simulation(userId, request.roleId(), true, base, changes);
+    }
+
+    /** 기존 데이터에서 기본 역할 플래그가 빠졌더라도 최고관리자 역할은 보호한다. */
+    private boolean isProtectedRole(CamelHashMap role) {
+        return YesNo.Y.equals(role.getString("sysDfltYn"))
+                || PlatformCodes.ADMIN_AUTHOR_GRP_CODE.equals(role.getString("roleCode"));
     }
 
     // ------------------------------------------------------------------ 내부: 목표 상태·검증·반영

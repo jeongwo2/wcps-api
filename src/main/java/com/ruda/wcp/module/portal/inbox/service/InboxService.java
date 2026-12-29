@@ -3,15 +3,22 @@ package com.ruda.wcp.module.portal.inbox.service;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDateTime;
+
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
+import com.ruda.wcp.global.exception.BusinessException;
+import com.ruda.wcp.global.exception.CommonErrorCode;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.module.portal.PortalUserResolver;
 import com.ruda.wcp.module.portal.dto.PortalDtos;
 import com.ruda.wcp.module.portal.inbox.mapper.InboxMapper;
+import com.ruda.wcp.module.portal.inbox.controller.CommonNotificationSearch;
 
 import lombok.RequiredArgsConstructor;
 import com.ruda.wcp.global.validation.YesNo;
@@ -36,6 +43,11 @@ import com.ruda.wcp.global.validation.YesNo;
 @Transactional(readOnly = true) // 기본은 조회 전용, 변경 메서드만 @Transactional
 public class InboxService {
 
+    /** 헤더의 미확인 건수는 알림함과 같은 본인·채널·수신 설정 조건으로 센다. */
+    public long unreadCount() {
+        return mapper.countInbox(userResolver.requireUserId(), true);
+    }
+
     /** 알림 분류 전체(설정 화면에 항상 이 순서로 보여 준다). */
     private static final List<String> CATEGORIES = List.of("APPROVAL", "LEAVE", "SERVICE", "NOTICE", "BOARD");
     private static final String USE = YesNo.Y;
@@ -59,6 +71,72 @@ public class InboxService {
         List<PortalDtos.Notification> rows = mapper.selectInbox(userId, condition.isUnread(), condition.getSize(), condition.getOffset())
                 .stream().map(PortalDtos.Notification::from).toList();
         return PageResponse.of(rows, total, condition);
+    }
+
+    /** 설계의 공통 경로에 쓰는 본인 알림 목록. */
+    public CommonList listCommon(CommonNotificationSearch condition) {
+        if (condition.getFrom() != null && condition.getTo() != null
+                && condition.getFrom().isAfter(condition.getTo())) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        List<String> categories = switch (condition.getGroup()) {
+            case "ALL" -> null;
+            case "APPR_LEAVE" -> List.of("APPROVAL", "APPR", "LEAVE");
+            case "ATT_CAL" -> List.of("ATT", "TASK", "CAL");
+            case "COMM" -> List.of("NOTICE", "BOARD", "BRD");
+            case "SVC" -> List.of("SERVICE", "SVC");
+            case "SEC_SYS" -> List.of("SEC", "AUTH");
+            default -> throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        };
+        CamelHashMap filter = new CamelHashMap()
+                .set("categories", categories)
+                .set("fromAt", condition.getFrom() == null ? null : condition.getFrom().atStartOfDay())
+                .set("toExclusive", condition.getTo() == null ? null : condition.getTo().plusDays(1).atStartOfDay())
+                .set("readYn", condition.getReadYn())
+                .set("keyword", condition.getKeyword() == null || condition.getKeyword().isBlank()
+                        ? null : condition.getKeyword().trim())
+                .set("sort", condition.getSort())
+                .set("size", condition.getSize())
+                .set("offset", condition.getOffset());
+        Long userId = userResolver.requireUserId();
+        long total = mapper.countCommonInbox(userId, false, filter);
+        List<CommonItem> items = total == 0 ? List.of() : mapper.selectCommonInbox(userId, false, filter)
+                .stream().map(this::toCommonItem).toList();
+        return new CommonList(items, total, LocalDateTime.now());
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record CommonItem(Long notificationId, String type, String group, String title,
+            LocalDateTime receivedAt, LocalDateTime readAt) { }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record CommonList(List<CommonItem> list, long total, LocalDateTime asOf) { }
+
+    private CommonItem toCommonItem(CamelHashMap row) {
+        String category = row.getString("categoryCode");
+        String group = switch (category) {
+            case "APPROVAL", "APPR", "LEAVE" -> "APPR_LEAVE";
+            case "ATT", "TASK", "CAL" -> "ATT_CAL";
+            case "NOTICE", "BOARD", "BRD" -> "COMM";
+            case "SERVICE", "SVC" -> "SVC";
+            case "SEC", "AUTH" -> "SEC_SYS";
+            default -> "OTHER";
+        };
+        String type = switch (category) {
+            case "APPROVAL" -> "APPR";
+            case "BOARD" -> "BRD";
+            case "SERVICE" -> "SVC";
+            default -> category;
+        };
+        return new CommonItem(row.getLong("ntcnHisId"), type, group, row.getString("subjectSnapshot"),
+                row.getLocalDateTime("createdAt"), row.getLocalDateTime("readAt"));
+    }
+
+    /** 알림함과 같은 본인·채널·수신 설정 조건으로 상세를 조회한다. */
+    public PortalDtos.Notification get(Long id) {
+        CamelHashMap row = mapper.selectInboxItem(userResolver.requireUserId(), id, false);
+        if (row == null) throw new BusinessException(CommonErrorCode.NOT_FOUND);
+        return PortalDtos.Notification.from(row);
     }
 
     /** 선택한 알림을 읽음 처리한다. 남의 알림 ID 는 조건에 맞지 않아 무시된다. */
@@ -108,10 +186,21 @@ public class InboxService {
      */
     @Transactional
     public void notify(Long receiverId, String category, String subject, String content, String linkPath) {
+        notify(receiverId, category, subject, content, linkPath, userResolver.loginId());
+    }
+
+    /**
+     * 메소드명 : notify
+     * 하는 일  : 발신 주체를 지정해 알림을 적재한다. 로그인 사용자가 없는 배치에서 쓴다.
+     * @param actor 감사 컬럼에 남길 발신 주체
+     * <pre>[사용처] ProxyNotiService</pre>
+     */
+    @Transactional
+    public void notify(Long receiverId, String category, String subject, String content, String linkPath, String actor) {
         if (mapper.countDisabled(receiverId, category) > 0) {
             return;
         }
-        mapper.insertInbox(receiverId, RECEIVER_PREFIX + receiverId, category, subject, content, linkPath, userResolver.loginId());
+        mapper.insertInbox(receiverId, RECEIVER_PREFIX + receiverId, category, subject, content, linkPath, actor);
     }
 }
 

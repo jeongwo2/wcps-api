@@ -870,6 +870,9 @@ CREATE TABLE IF NOT EXISTS tb_board_post (
     mod_by VARCHAR(50) NULL COMMENT '관리자 조치자 ID',
     mod_at DATETIME(3) NULL COMMENT '관리자 조치 일시',
     anon_yn CHAR(1) NOT NULL DEFAULT 'N' COMMENT '익명 작성 여부(작성 시점 고정)',
+    secret_yn CHAR(1) NOT NULL DEFAULT 'N' COMMENT '비공개 글 여부(Y/N)',
+    comment_yn CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '댓글 허용 여부(Y/N)',
+    CONSTRAINT ck_board_post_portal CHECK (secret_yn IN ('Y', 'N') AND comment_yn IN ('Y', 'N')),
     CONSTRAINT pk_tb_board_post PRIMARY KEY (post_id),
     KEY ix_tb_board_post_board (board_id, post_status_code, created_at),
     CONSTRAINT ck_board_post_scope CHECK (scope_code IN ('ALL', 'DEPT') AND (scope_code = 'ALL' OR target_dept_id IS NOT NULL)),
@@ -886,7 +889,7 @@ CREATE TABLE IF NOT EXISTS tb_board_comment (
     comment_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '댓글 ID',
     post_id BIGINT UNSIGNED NOT NULL COMMENT '게시물 ID',
     author_id BIGINT UNSIGNED NOT NULL COMMENT '작성자 사용자 ID',
-    comment_cntnt VARCHAR(500) NOT NULL COMMENT '댓글 내용',
+    comment_cntnt VARCHAR(1000) NOT NULL COMMENT '댓글 내용',
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '최초 생성 일시',
     created_by VARCHAR(50) NULL COMMENT '최초 생성자 ID',
     updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '최종 변경 일시',
@@ -896,12 +899,32 @@ CREATE TABLE IF NOT EXISTS tb_board_comment (
     mod_reason VARCHAR(500) NULL COMMENT '관리자 마지막 조치 사유',
     mod_by VARCHAR(50) NULL COMMENT '관리자 조치자 ID',
     mod_at DATETIME(3) NULL COMMENT '관리자 조치 일시',
+    parent_comment_id BIGINT UNSIGNED NULL COMMENT '상위 댓글 ID(답글 1단계)',
+    anon_yn CHAR(1) NOT NULL DEFAULT 'N' COMMENT '익명 댓글 여부(Y/N)',
+    CONSTRAINT ck_board_comment_anon CHECK (anon_yn IN ('Y', 'N')),
     CONSTRAINT pk_tb_board_comment PRIMARY KEY (comment_id),
     KEY ix_tb_board_comment_post (post_id, comment_id),
     CONSTRAINT ck_board_comment_use CHECK (use_yn IN ('Y', 'N')),
     CONSTRAINT fk_tb_board_comment_post FOREIGN KEY (post_id) REFERENCES tb_board_post (post_id) ON DELETE CASCADE ON UPDATE RESTRICT,
     CONSTRAINT fk_tb_board_comment_author FOREIGN KEY (author_id) REFERENCES tb_user (user_id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- [변경 2026.12.29] 게시글 추천 : 사용자당 게시글 1건(PK 로 중복 추천 차단)
+CREATE TABLE IF NOT EXISTS tb_board_post_like (
+    post_id BIGINT UNSIGNED NOT NULL COMMENT '게시물 ID',
+    user_id BIGINT UNSIGNED NOT NULL COMMENT '추천한 사용자 ID',
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '추천 일시',
+    CONSTRAINT pk_tb_board_post_like PRIMARY KEY (post_id, user_id),
+    CONSTRAINT fk_board_post_like_post FOREIGN KEY (post_id) REFERENCES tb_board_post (post_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='게시글 추천';
+-- [변경 2026.12.29] 게시글 열람 : 조회수를 사람·날짜당 1번만 올리기 위한 마지막 열람 일시
+CREATE TABLE IF NOT EXISTS tb_board_post_read (
+    post_id BIGINT UNSIGNED NOT NULL COMMENT '게시물 ID',
+    user_id BIGINT UNSIGNED NOT NULL COMMENT '열람 사용자 ID',
+    last_read_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '마지막 열람 일시',
+    CONSTRAINT pk_tb_board_post_read PRIMARY KEY (post_id, user_id),
+    CONSTRAINT fk_board_post_read_post FOREIGN KEY (post_id) REFERENCES tb_board_post (post_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='게시글 열람';
 
 CREATE TABLE IF NOT EXISTS tb_board_author (
     board_id BIGINT UNSIGNED NOT NULL COMMENT '게시판 ID(PK, tb_board)',
@@ -1587,7 +1610,7 @@ CREATE TABLE IF NOT EXISTS tb_dept_manager (
 
 CREATE TABLE IF NOT EXISTS tb_faq (
     faq_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'FAQ ID(PK)',
-    category_code VARCHAR(30) NOT NULL COMMENT '분류(ACCOUNT 계정/APPROVAL 결재/ATTENDANCE 근태·휴가/SYSTEM 시스템/ETC 기타)',
+    category_code VARCHAR(30) NOT NULL COMMENT '분류(HR 인사·복무/GA 총무·복지/IT IT·계정·장비/APR 결재·문서/STD 데이터표준/SEC 정보보안)',
     question VARCHAR(200) NOT NULL COMMENT '질문',
     answer VARCHAR(4000) NOT NULL COMMENT '답변(일반 텍스트)',
     sort_ordr INT NOT NULL DEFAULT 0 COMMENT '정렬 순서',
@@ -1599,7 +1622,7 @@ CREATE TABLE IF NOT EXISTS tb_faq (
     updated_by VARCHAR(50) NOT NULL COMMENT '변경자',
     CONSTRAINT pk_tb_faq PRIMARY KEY (faq_id),
     KEY ix_faq_category (category_code, use_yn, sort_ordr),
-    CONSTRAINT ck_faq_category CHECK (category_code IN ('ACCOUNT', 'APPROVAL', 'ATTENDANCE', 'SYSTEM', 'ETC')),
+    CONSTRAINT ck_faq_category CHECK (category_code IN ('HR', 'GA', 'IT', 'APR', 'STD', 'SEC')),
     CONSTRAINT ck_faq_use CHECK (use_yn IN ('Y', 'N'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -1671,7 +1694,6 @@ CREATE TABLE IF NOT EXISTS tb_svc_request (
     CONSTRAINT pk_tb_svc_request PRIMARY KEY (svc_req_id),
     KEY ix_svc_request_requester (requester_id, status_code, created_at),
     KEY ix_svc_request_status (status_code, created_at),
-    CONSTRAINT ck_svc_request_type CHECK (svc_type_code IN ('IT', 'GA', 'HR', 'ETC')),
     CONSTRAINT ck_svc_request_status CHECK (status_code IN ('REQUESTED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED', 'CANCELED')),
     CONSTRAINT fk_svc_request_user FOREIGN KEY (requester_id) REFERENCES tb_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1717,7 +1739,7 @@ CREATE TABLE IF NOT EXISTS tb_inquiry (
     title VARCHAR(100) NOT NULL COMMENT '문의 제목(일반 텍스트)',
     body VARCHAR(2000) NOT NULL COMMENT '문의 본문(일반 텍스트)',
     related_screen_code VARCHAR(20) NULL COMMENT '관련 WCP 메뉴 코드',
-    status_code VARCHAR(20) NOT NULL DEFAULT 'RECEIVED' COMMENT '상태(RECEIVED/IN_PROGRESS/ANSWERED/CANCELED)',
+    status_code VARCHAR(20) NOT NULL DEFAULT 'RECEIVED' COMMENT '상태(RECEIVED/IN_PROGRESS/ANSWERED/CLOSED/CANCELED)',
     answer_body VARCHAR(2000) NULL COMMENT '공개 답변 본문',
     answered_at DATETIME(3) NULL COMMENT '답변 일시',
     answered_by VARCHAR(50) NULL COMMENT '답변자 로그인 ID',
@@ -1729,8 +1751,8 @@ CREATE TABLE IF NOT EXISTS tb_inquiry (
     KEY ix_tb_inquiry_requester (requester_id, created_at, inquiry_id),
     KEY ix_tb_inquiry_status (requester_id, status_code, created_at, inquiry_id),
     CONSTRAINT ck_tb_inquiry_type CHECK (type_code IN ('QUESTION', 'ERROR', 'IMPROVEMENT')),
-    CONSTRAINT ck_tb_inquiry_status CHECK (status_code IN ('RECEIVED', 'IN_PROGRESS', 'ANSWERED', 'CANCELED')),
-    CONSTRAINT ck_tb_inquiry_answer CHECK ((status_code = 'ANSWERED' AND answer_body IS NOT NULL AND answered_at IS NOT NULL AND answered_by IS NOT NULL) OR (status_code <> 'ANSWERED' AND answer_body IS NULL AND answered_at IS NULL AND answered_by IS NULL)),
+    CONSTRAINT ck_tb_inquiry_status CHECK (status_code IN ('RECEIVED', 'IN_PROGRESS', 'ANSWERED', 'CLOSED', 'CANCELED')),
+    CONSTRAINT ck_tb_inquiry_answer CHECK ((status_code IN ('ANSWERED', 'CLOSED') AND answer_body IS NOT NULL AND answered_at IS NOT NULL AND answered_by IS NOT NULL) OR (status_code NOT IN ('ANSWERED', 'CLOSED') AND answer_body IS NULL AND answered_at IS NULL AND answered_by IS NULL)),
     CONSTRAINT fk_tb_inquiry_requester FOREIGN KEY (requester_id) REFERENCES tb_user (user_id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -1967,8 +1989,8 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- 테이블 생성
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS tb_event (
-    event_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '행사 ID',
-    sys_id BIGINT NOT NULL COMMENT '시스템 ID',
+    event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '행사 ID',
+    sys_id BIGINT UNSIGNED NOT NULL COMMENT '시스템 ID',
     event_type_code VARCHAR(30) NOT NULL COMMENT '행사 유형',
     title VARCHAR(200) NOT NULL COMMENT '행사명',
     description TEXT NULL COMMENT '행사 설명',
@@ -1983,12 +2005,12 @@ CREATE TABLE IF NOT EXISTS tb_event (
     waitlist_yn CHAR(1) NOT NULL DEFAULT 'N' COMMENT '대기 허용',
     waitlist_max INT NULL COMMENT '대기 상한',
     scope_type_code VARCHAR(20) NOT NULL DEFAULT 'COMPANY' COMMENT '신청 대상',
-    owner_dept_id BIGINT NULL COMMENT '주관 부서',
-    manager_user_id BIGINT NULL COMMENT '담당자',
+    owner_dept_id BIGINT UNSIGNED NULL COMMENT '주관 부서',
+    manager_user_id BIGINT UNSIGNED NULL COMMENT '담당자',
     fee_amt INT NOT NULL DEFAULT 0 COMMENT '참가비',
     work_credit_yn CHAR(1) NOT NULL DEFAULT 'N' COMMENT '근무 인정 표시',
     apply_form_json JSON NULL COMMENT '신청 항목 정의',
-    file_grp_id BIGINT NULL COMMENT '첨부 그룹',
+    file_grp_id BIGINT UNSIGNED NULL COMMENT '첨부 그룹',
     status_code VARCHAR(20) NOT NULL DEFAULT 'DRAFT' COMMENT '행사 상태',
     version INT NOT NULL DEFAULT 1 COMMENT '변경 버전',
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -2008,15 +2030,15 @@ CREATE TABLE IF NOT EXISTS tb_event (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS tb_event_application (
-    application_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '신청 ID',
-    event_id BIGINT NOT NULL COMMENT '행사 ID',
-    user_id BIGINT NOT NULL COMMENT '신청 사용자',
+    application_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '신청 ID',
+    event_id BIGINT UNSIGNED NOT NULL COMMENT '행사 ID',
+    user_id BIGINT UNSIGNED NOT NULL COMMENT '신청 사용자',
     status_code VARCHAR(20) NOT NULL COMMENT '신청 상태',
     waitlist_no INT NULL COMMENT '접수 당시 대기 번호',
     option_json JSON NULL COMMENT '신청 항목 답',
     memo VARCHAR(200) NULL COMMENT '신청 메모',
     add_calendar_yn CHAR(1) NOT NULL DEFAULT 'N' COMMENT '내 일정 등록 선택',
-    schedule_id BIGINT NULL COMMENT '연동 개인 일정',
+    schedule_id BIGINT UNSIGNED NULL COMMENT '연동 개인 일정',
     applied_at DATETIME(3) NOT NULL COMMENT '신청 일시 UTC',
     canceled_at DATETIME(3) NULL COMMENT '취소 일시 UTC',
     promoted_at DATETIME(3) NULL COMMENT '대기 확정 일시 UTC',
@@ -2035,8 +2057,8 @@ CREATE TABLE IF NOT EXISTS tb_event_application (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS tb_event_target (
-    event_id BIGINT NOT NULL COMMENT '행사 ID',
-    dept_id BIGINT NOT NULL COMMENT '대상 부서',
+    event_id BIGINT UNSIGNED NOT NULL COMMENT '행사 ID',
+    dept_id BIGINT UNSIGNED NOT NULL COMMENT '대상 부서',
     include_sub_yn CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '하위 부서 포함',
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     created_by VARCHAR(50) NULL,
@@ -2069,8 +2091,8 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- 테이블 생성
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS tb_aprv_form_fav (
-    user_id BIGINT NOT NULL COMMENT '사용자 ID',
-    form_id BIGINT NOT NULL COMMENT '양식 ID',
+    user_id BIGINT UNSIGNED NOT NULL COMMENT '사용자 ID',
+    form_id BIGINT UNSIGNED NOT NULL COMMENT '양식 ID',
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '등록 일시',
     KEY ix_tb_aprv_form_fav_form (form_id),
     CONSTRAINT pk_tb_aprv_form_fav PRIMARY KEY (user_id, form_id),

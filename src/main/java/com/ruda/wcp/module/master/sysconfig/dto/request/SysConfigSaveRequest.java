@@ -23,6 +23,8 @@ import lombok.Setter;
 @Setter
 public class SysConfigSaveRequest {
 
+    private java.time.LocalDateTime version; // 수정 전 조회한 수정 시각
+
     @NotBlank
     @Pattern(regexp = "^[A-Z][A-Z0-9_.]*$") // 영문 대문자로 시작, 대문자·숫자·밑줄·점
     @Size(max = 50) // tb_sys_config.config_key

@@ -39,7 +39,7 @@
     <!-- .쿼리 Id: jobWhere  .목적: 목록 검색 조건(업무구분, 사용 여부, 직전결과, 키워드)  .사용처: selectJobList, countJobList -->
     <sql id="jobWhere">
         <where>
-            AND j.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            AND j.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
             <if test="c.bizGroup != null and c.bizGroup != ''">
             AND j.biz_group_code = #{c.bizGroup}                     /* 업무구분 */
             </if>
@@ -89,7 +89,7 @@
              , COALESCE(SUM(CASE WHEN lr.status_code = 'RUNNING' THEN 1 ELSE 0 END), 0) AS running      /* 실행 중 */
           FROM tb_batch_job j                                        /* [배치 작업] */
         <include refid="lastRunJoin"/>
-         WHERE j.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE j.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
     </select>
 
     <select id="selectJobDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
@@ -97,7 +97,7 @@
         SELECT <include refid="jobColumns"/>
           FROM tb_batch_job j                                        /* [배치 작업] */
          WHERE j.job_id = #{jobId}
-           AND j.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND j.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
     </select>
 
     <select id="selectJobForUpdate" resultType="com.ruda.wcp.global.util.CamelHashMap">
@@ -105,7 +105,7 @@
         SELECT <include refid="jobColumns"/>
           FROM tb_batch_job j                                        /* [배치 작업] */
          WHERE j.job_id = #{jobId}
-           AND j.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND j.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            FOR UPDATE
     </select>
 
@@ -113,14 +113,14 @@
         /* selectJobNames: 등록된 작업명 - 조건: 시스템 WCP */
         SELECT job_name
           FROM tb_batch_job                                          /* [배치 작업] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
     </select>
 
     <select id="selectActiveSchedules" resultType="com.ruda.wcp.global.util.CamelHashMap">
         /* selectActiveSchedules: 정기 실행 대상 - 조건: 사용 중, cron 있음, 시스템 WCP */
         SELECT j.job_id, j.job_name, j.cron_expr
           FROM tb_batch_job j                                        /* [배치 작업] */
-         WHERE j.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE j.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND j.use_yn = 'Y'
            AND j.cron_expr IS NOT NULL
     </select>
@@ -131,7 +131,7 @@
                sys_id, job_name, job_nm, job_desc, biz_group_code, cron_expr, use_yn, manual_run_yn, param_schema_json
              , created_by, updated_by
         ) VALUES (
-               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+               <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
              , #{row.jobName}, #{row.jobNm}, #{row.description}, #{row.bizGroupCode}, #{row.cronExpr}, #{row.useYn}
              , #{row.manualRunYn}, #{row.paramSchemaJson}, #{row.loginId}, #{row.loginId}
         )
@@ -152,7 +152,7 @@
              , updated_by = #{row.loginId}
          WHERE job_id = #{jobId}
            AND version = #{version}                                  /* 다른 사용자가 먼저 수정했으면 0건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
     </update>
 
     <select id="selectRunningRun" resultType="com.ruda.wcp.global.util.CamelHashMap">

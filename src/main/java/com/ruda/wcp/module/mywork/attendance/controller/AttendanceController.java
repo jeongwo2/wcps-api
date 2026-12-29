@@ -3,6 +3,10 @@ package com.ruda.wcp.module.mywork.attendance.controller;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -11,7 +15,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.WebRequestUtils;
 import com.ruda.wcp.module.mywork.attendance.dto.response.AttendanceMonthResponse;
 import com.ruda.wcp.module.mywork.attendance.dto.response.AttendanceResponse;
@@ -22,6 +27,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import com.ruda.wcp.global.validation.ValidationPatterns;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import lombok.RequiredArgsConstructor;
 
 /* ============================================================================
@@ -106,6 +113,34 @@ public class AttendanceController {
             @RequestParam @Pattern(regexp = ValidationPatterns.YEAR_MONTH) String month) {
         log.info("[Controller] AttendanceController.month request");
         return CommonResponse.ok(attendanceService.month(month));
+    }
+
+    /** 월별 본인 출퇴근 원본 기록을 달력 날짜에 맞춰 반환한다. */
+    @GetMapping("/monthly")
+    public ResponseEntity<CommonResponse<AttendanceService.MonthlyAttendance>> monthly(
+            @RequestParam(name = "ym") @Pattern(regexp = ValidationPatterns.YEAR_MONTH) String ym) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(CommonResponse.ok(attendanceService.monthly(ym)));
+    }
+
+    /** 현재 저장된 본인 출퇴근 기록을 날짜 범위로 조회한다. */
+    @GetMapping("/records")
+    public CommonResponse<PageResponse<AttendanceResponse>> records(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(name = "att_type", required = false) String attType,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            @RequestParam(defaultValue = "work_date,desc") @Pattern(regexp = "work_date,asc|work_date,desc") String sort) {
+        return CommonResponse.ok(attendanceService.records(from, to, attType, page, size, sort));
+    }
+
+    /** 최근 12주 본인 출퇴근 원본 기록. 근로시간 합계는 정책 확정 후 제공한다. */
+    @GetMapping("/weekly-report")
+    public ResponseEntity<CommonResponse<AttendanceService.WeeklyReport>> weeklyReport(
+            @RequestParam(name = "week_start") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate weekStart) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(CommonResponse.ok(attendanceService.weeklyReport(weekStart)));
     }
 }
 

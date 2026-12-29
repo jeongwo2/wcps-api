@@ -227,16 +227,16 @@
              , d.dept_nm                                        /* 부서명 */
              , COALESCE(ue.position_code, u.position_code) AS position_code                                  /* 직급 */
              , COALESCE(ue.duty_code, u.duty_code) AS duty_code                                      /* 직책 */
-             , <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameColumns"/>
+             , <include refid="com.ruda.wcp.global.code.PlatformSql.userCodeNameColumns"/>
              , CASE WHEN EXISTS (SELECT 1 FROM tb_user_group_member /* [사용자그룹 구성원] */ mc
                                   WHERE mc.user_group_id /* 사용자그룹 ID(PK) */ = #{groupId}
                                     AND mc.user_id /* 사용자 ID(PK) */ = u.user_id /* 사용자 ID(PK) */
                                     AND (mc.valid_to /* 유효 종료일 */ IS NULL OR mc.valid_to /* 유효 종료일 */ >= CURRENT_DATE))
                     THEN 'Y' ELSE 'N' END AS included_yn         /* 그룹 활성 구성원 여부 */
           FROM tb_user u                                        /* [사용자] */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userProfileJoin"/>
           LEFT JOIN tb_dept /* [조직·부서 정보] */ d ON d.dept_id /* 부서 ID(PK) */ = COALESCE(ue.dept_id, u.dept_id) /* 부서 ID(PK) */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameJoins"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userCodeNameJoins"/>
         <include refid="candidateWhere"/>
          ORDER BY COALESCE(ue.employee_nm, u.user_nm) /* 사용자 성명 */, u.user_id /* 사용자 ID(PK) */
          LIMIT #{size} OFFSET #{offset}
@@ -249,7 +249,7 @@
         /* countMemberCandidatePage: 구성원 후보 건수 */
         SELECT COUNT(*)
           FROM tb_user u                                        /* [사용자] */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userProfileJoin"/>
         <include refid="candidateWhere"/>
     </select>
 
@@ -282,16 +282,16 @@
              , d.dept_nm                                        /* 부서명 */
              , COALESCE(ue.position_code, u.position_code) AS position_code                                  /* 직급 */
              , COALESCE(ue.duty_code, u.duty_code) AS duty_code                                      /* 직책 */
-             , <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameColumns"/>
+             , <include refid="com.ruda.wcp.global.code.PlatformSql.userCodeNameColumns"/>
              , m.group_role_code                                /* 그룹 내 역할 */
              , m.valid_from                                     /* 적용 시작일 */
              , m.valid_to                                       /* 적용 종료일 */
              , m.updated_at                                     /* 최종 변경 일시 */
           FROM tb_user_group_member m                           /* [그룹 구성원] */
           JOIN tb_user /* [사용자 정보] */ u ON u.user_id /* 사용자 ID(PK) */ = m.user_id /* 사용자 ID(PK) */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userProfileJoin"/>
           LEFT JOIN tb_dept /* [조직·부서 정보] */ d ON d.dept_id /* 부서 ID(PK) */ = COALESCE(ue.dept_id, u.dept_id) /* 부서 ID(PK) */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameJoins"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userCodeNameJoins"/>
         <include refid="memberWhere"/>
          ORDER BY COALESCE(ue.employee_nm, u.user_nm) /* 사용자 성명 */, m.user_group_member_id /* 그룹 구성원 ID(PK) */
          LIMIT #{size} OFFSET #{offset}
@@ -305,7 +305,7 @@
         SELECT COUNT(*)
           FROM tb_user_group_member m                           /* [그룹 구성원] */
           JOIN tb_user /* [사용자 정보] */ u ON u.user_id /* 사용자 ID(PK) */ = m.user_id /* 사용자 ID(PK) */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userProfileJoin"/>
         <include refid="memberWhere"/>
     </select>
 
@@ -379,7 +379,7 @@
                     THEN 'Y' ELSE 'N' END AS linked_yn           /* 활성 연계 여부 */
           FROM tb_author_grp ag                                 /* [권한그룹] */
          WHERE ag.use_yn /* 사용 여부(Y/N) */ = 'Y'
-           AND ag.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 권한그룹 */
+           AND ag.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 권한그룹 */
         <if test="keyword != null and keyword != ''">
            AND (ag.author_grp_code /* 권한그룹 코드 */ LIKE CONCAT('%', #{keyword}, '%')
                 OR ag.author_grp_nm /* 권한그룹명 */ LIKE CONCAT('%', #{keyword}, '%'))
@@ -396,7 +396,7 @@
         SELECT COUNT(*)
           FROM tb_author_grp ag                                 /* [권한그룹] */
          WHERE ag.use_yn /* 사용 여부(Y/N) */ = 'Y'
-           AND ag.sys_id /* 시스템 ID(PK) */ = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND ag.sys_id /* 시스템 ID(PK) */ = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
         <if test="keyword != null and keyword != ''">
            AND (ag.author_grp_code /* 권한그룹 코드 */ LIKE CONCAT('%', #{keyword}, '%')
                 OR ag.author_grp_nm /* 권한그룹명 */ LIKE CONCAT('%', #{keyword}, '%'))

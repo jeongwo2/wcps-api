@@ -21,8 +21,8 @@ import com.ruda.wcp.module.operation.batch.dto.BatchAdminRequests;
 import com.ruda.wcp.module.operation.batch.dto.BatchAdminRequests.JobSave;
 import com.ruda.wcp.module.operation.batch.dto.BatchAdminResponses;
 import com.ruda.wcp.module.operation.batch.mapper.BatchAdminMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.history.HistoryRecorder;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.audit.HistoryRecorder;
 
 import lombok.RequiredArgsConstructor;
 

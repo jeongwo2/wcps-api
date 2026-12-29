@@ -5,7 +5,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 
 import static com.ruda.wcp.module.content.notice.NoticeCodes.SCOPE_ALL;

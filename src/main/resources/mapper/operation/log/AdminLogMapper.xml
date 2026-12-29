@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.operation.log.mapper.AdminLogMapper">
+
+    <sql id="referenceTargets">
+        'CODE', 'POSITION', 'ORG', 'DEPT', 'MENU', 'PROGRAM', 'MESSAGE', 'SEC_POLICY', 'SYSTEM', 'HOLIDAY', 'SYS_CONFIG'
+    </sql>
+
+    <sql id="resource">
+        <choose>
+            <when test='kind == "AUDIT" or kind == "REFERENCE"'>tb_master_change_his h</when>
+            <otherwise>tb_sys_log h</otherwise>
+        </choose>
+    </sql>
+
+    <sql id="category">
+        <choose>
+            <when test='kind == "REFERENCE"'>h.target_code IN (<include refid="referenceTargets"/>)</when>
+            <when test='kind == "AUDIT"'>1 = 1</when>
+            <when test='kind == "LOGIN"'>h.log_cat_cd = 'ACCESS'</when>
+            <when test='kind == "PII"'>h.log_cat_cd = 'PII'</when>
+            <when test='kind == "DENY"'>h.log_cat_cd = 'ERR' AND h.log_type_code = 'END' AND h.http_status IN (401, 403, 429)</when>
+            <otherwise>h.log_cat_cd = 'ERR' AND h.log_type_code = 'ERROR'</otherwise>
+        </choose>
+    </sql>
+
+    <sql id="key">
+        <choose>
+            <when test='kind == "AUDIT" or kind == "REFERENCE"'>h.change_his_id</when>
+            <otherwise>h.log_seq</otherwise>
+        </choose>
+    </sql>
+
+    <sql id="bucket">
+        <choose>
+            <when test='kind == "AUDIT" or kind == "REFERENCE"'>h.target_code</when>
+            <when test='kind == "LOGIN"'>h.result_code</when>
+            <when test='kind == "PII"'>h.log_type_code</when>
+            <when test='kind == "DENY"'>CAST(h.http_status AS CHAR(3))</when>
+            <otherwise>COALESCE(h.process_status_code, 'OPEN')</otherwise>
+        </choose>
+    </sql>
+
+    <sql id="columns">
+        <include refid="key"/> AS id, h.created_at AS occurred_at,
+        <choose>
+            <when test='kind == "AUDIT" or kind == "REFERENCE"'>
+                h.created_by AS actor, h.target_code AS resource_type, h.target_key AS resource_key,
+                h.action_code AS event_type, h.connect_ip AS client_ip
+            </when>
+            <otherwise>
+                COALESCE(h.login_id, h.created_by) AS actor, h.log_type_code AS event_type,
+                h.trace_id, h.sys_id, h.http_method, h.http_status, h.error_code,
+                h.result_code, h.connect_ip AS client_ip, h.target_type AS resource_type,
+                h.target_id AS resource_key, h.process_status_code AS status
+            </otherwise>
+        </choose>
+    </sql>
+
+    <sql id="conditions">
+        WHERE <include refid="category"/>
+          AND h.created_at &gt;= #{from} AND h.created_at &lt; #{to}
+        <choose>
+            <when test='kind == "AUDIT" or kind == "REFERENCE"'>
+                <if test="search.resourceType != null">AND h.target_code = #{search.resourceType}</if>
+                <if test="search.keyword != null and search.keyword != ''">
+                    AND (h.target_key LIKE CONCAT('%', #{search.keyword}, '%')
+                         OR h.created_by LIKE CONCAT('%', #{search.keyword}, '%'))
+                </if>
+            </when>
+            <otherwise>
+                <if test="search.sysId != null">AND h.sys_id = #{search.sysId}</if>
+                <if test="search.result != null">AND h.result_code = #{search.result}</if>
+                <if test="search.status != null">AND COALESCE(h.process_status_code, 'OPEN') = #{search.status}</if>
+                <if test="search.accessType != null">
+                    AND h.log_type_code = CASE WHEN #{search.accessType} = 'EXCEL' THEN 'EXPORT' ELSE #{search.accessType} END
+                </if>
+                <if test="search.denyType != null">
+                    AND CAST(h.http_status AS CHAR(3)) = #{search.denyType}
+                </if>
+                <if test="search.keyword != null and search.keyword != ''">
+                    AND (COALESCE(h.login_id, h.created_by) LIKE CONCAT('%', #{search.keyword}, '%')
+                         OR h.trace_id = #{search.keyword})
+                </if>
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM <include refid="resource"/> <include refid="conditions"/>
+    </select>
+
+    <select id="list" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT <include refid="columns"/> FROM <include refid="resource"/> <include refid="conditions"/>
+        ORDER BY h.created_at DESC, <include refid="key"/> DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="summary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT <include refid="bucket"/> AS code, COUNT(*) AS total_count
+        FROM <include refid="resource"/> <include refid="conditions"/>
+        GROUP BY <include refid="bucket"/>
+        ORDER BY code
+    </select>
+
+    <select id="detail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT <include refid="columns"/>
+        <if test='kind == "REFERENCE"'>
+            , h.before_val AS before_text, h.after_val AS after_text, h.change_reason
+        </if>
+        FROM <include refid="resource"/>
+        WHERE <include refid="key"/> = #{id} AND <include refid="category"/>
+    </select>
+
+    <select id="trace" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT log_seq AS id, created_at AS occurred_at, log_cat_cd AS category,
+               log_type_code AS event_type, http_method, http_status, error_code, result_code
+        FROM tb_sys_log WHERE trace_id = #{traceId} AND log_cat_cd IN ('ERR', 'ACCESS', 'PII', 'AUDIT')
+        ORDER BY created_at, log_seq LIMIT 200
+    </select>
+
+    <select id="actions" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT log_seq AS id, created_at AS occurred_at, created_by AS actor,
+               process_status_code AS status, process_memo AS note, action_version AS version
+        FROM tb_sys_log WHERE parent_log_seq = #{id} AND log_cat_cd = 'AUDIT' AND log_type_code = 'ACTION'
+        ORDER BY action_version DESC LIMIT 200
+    </select>
+
+    <sql id="loginFailureTarget">
+        <choose>
+            <when test="byIp">h.connect_ip</when>
+            <otherwise>h.login_id</otherwise>
+        </choose>
+    </sql>
+
+    <select id="loginFailures" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT <include refid="loginFailureTarget"/> AS target, COUNT(*) AS failure_count,
+               MAX(h.created_at) AS last_failed_at
+        FROM tb_sys_log h
+        WHERE h.log_cat_cd = 'ACCESS' AND h.log_type_code = 'LOGIN' AND h.result_code = 'FAIL'
+          AND h.created_at &gt;= #{filter.from} AND h.created_at &lt; #{filter.to}
+          AND <include refid="loginFailureTarget"/> IS NOT NULL
+        <if test="filter.search.sysId != null">AND h.sys_id = #{filter.search.sysId}</if>
+        <if test="filter.search.keyword != null and filter.search.keyword != ''">
+            AND h.login_id LIKE CONCAT('%', #{filter.search.keyword}, '%')
+        </if>
+        GROUP BY <include refid="loginFailureTarget"/>
+        ORDER BY failure_count DESC, last_failed_at DESC, target ASC
+        LIMIT #{filter.limit} OFFSET #{filter.offset}
+    </select>
+
+    <select id="targets" resultType="string">
+        SELECT DISTINCT target_code FROM tb_master_change_his
+        WHERE target_code IN (<include refid="referenceTargets"/>) ORDER BY target_code
+    </select>
+</mapper>

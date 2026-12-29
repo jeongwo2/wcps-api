@@ -19,8 +19,8 @@ import com.ruda.wcp.module.content.notification.NotificationErrorCode;
 import com.ruda.wcp.module.content.notification.dto.NotifTplRequests;
 import com.ruda.wcp.module.content.notification.dto.NotifTplResponses;
 import com.ruda.wcp.module.content.notification.mapper.NotifTplAdminMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.history.HistoryRecorder;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.audit.HistoryRecorder;
 
 import lombok.RequiredArgsConstructor;
 

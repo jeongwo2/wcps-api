@@ -7,7 +7,9 @@ package com.ruda.wcp.module.master.message;
 public final class MessagePatterns {
 
     /** 메시지 수준 허용값 */
-    public static final String LEVEL = "^(INFO|WARN|ERROR)$";
+    public static final String LEVEL = "^(INFO|CONFIRM|WARN|ERROR|VALID)$";
+
+    public static final String CODE = "^[A-Z][A-Z0-9_-]{1,49}$";
 
     private MessagePatterns() {
     }

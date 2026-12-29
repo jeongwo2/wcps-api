@@ -202,6 +202,19 @@
            AND (a.valid_from IS NULL OR a.valid_from &lt;= #{base}) AND (a.valid_to IS NULL OR a.valid_to &gt;= #{base})
     </select>
 
+    <!-- 그룹 삭제 가능 여부에는 시작 예정인 연결도 포함한다. -->
+    <select id="countUnexpiredMembers" resultType="int">
+        /* countUnexpiredMembers: 종료되지 않은 구성원 수 - 조건: 그룹, 기준일 */
+        SELECT COUNT(*) FROM tb_user_group_member
+         WHERE user_group_id = #{groupId} AND (valid_to IS NULL OR valid_to &gt;= #{base})
+    </select>
+
+    <select id="countUnexpiredRoles" resultType="int">
+        /* countUnexpiredRoles: 종료되지 않은 역할 연결 수 - 조건: 그룹, 기준일 */
+        SELECT COUNT(*) FROM tb_user_group_auth
+         WHERE user_group_id = #{groupId} AND (valid_to IS NULL OR valid_to &gt;= #{base})
+    </select>
+
     <select id="selectActiveRoleLink" resultType="com.ruda.wcp.global.util.CamelHashMap">
         /* selectActiveRoleLink: 활성 역할 연결 1건 */
         SELECT a.user_group_auth_id, a.valid_from, a.valid_to

@@ -9,7 +9,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.springframework.format.annotation.DateTimeFormat;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.module.system.appointment.ApptStatus;
 import com.ruda.wcp.module.system.appointment.ApptType;
 

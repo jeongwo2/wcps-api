@@ -1,13 +1,14 @@
 package com.ruda.wcp.module.devportal.support;
 
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
-import com.ruda.wcp.shared.code.PlatformCodes;
+import com.ruda.wcp.global.security.CurrentUserProvider;
+import com.ruda.wcp.global.code.PlatformCodes;
 
 import lombok.RequiredArgsConstructor;
 
@@ -41,6 +42,23 @@ public class DeveloperChecker {
 
     private final CurrentUserProvider currentUserProvider;
     private final DeveloperAccessMapper mapper;
+
+    /** 인증 프로필과 동일한 유효 메뉴 권한을 API 진입 시 검사한다. */
+    public void requireMenu(String loginId, String menuCode) {
+        if (!availableMenus(loginId).contains(menuCode)) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN);
+        }
+    }
+
+    public Set<String> availableMenus(String loginId) {
+        return Set.copyOf(mapper.selectGrantedMenus(loginId));
+    }
+
+    public String requireDeveloper(String menuCode) {
+        String loginId = requireDeveloper();
+        requireMenu(loginId, menuCode);
+        return loginId;
+    }
 
     /**
      * 메소드명 : requireDeveloper

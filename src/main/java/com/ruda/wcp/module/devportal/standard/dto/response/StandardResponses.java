@@ -83,6 +83,15 @@ public final class StandardResponses {
         }
     }
 
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(
+            com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record Suggestion(java.util.List<Word> words, java.util.List<String> unknownWords,
+            String recommendedAbbr, boolean duplicate) {
+    }
+
+    public record RequestSummary(long req, long review, long supp, long appr, long reject, long total) {
+    }
+
     /** 표준 신청. requesterName 은 검토 목록에서만 채워진다. */
     public record Request(Long id, String type, String name, String eng, Long domainId, String dataType, Integer dataLength,
             Integer decimalLen, String description, String status, String reviewComment, String reviewedBy,

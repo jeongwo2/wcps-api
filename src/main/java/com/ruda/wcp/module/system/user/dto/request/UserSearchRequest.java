@@ -1,6 +1,6 @@
 package com.ruda.wcp.module.system.user.dto.request;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.validation.UpperSnakeCode;
 import com.ruda.wcp.global.validation.YesNo;
 
@@ -35,6 +35,11 @@ public class UserSearchRequest extends PageCondition {
 
     @Positive
     private Long deptId;
+
+    /** 발령·관리자 화면에서 사용하는 쿼리 파라미터 별칭. */
+    public void setDept_id(Long value) {
+        this.deptId = value;
+    }
 
     @Positive
     private Long authorGrpId;

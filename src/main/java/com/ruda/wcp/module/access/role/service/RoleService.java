@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.AvailabilityResponse;
+import com.ruda.wcp.global.api.AvailabilityResponse;
 import com.ruda.wcp.global.util.JsonUtils;
 import com.ruda.wcp.global.util.ListUtils;
 import com.ruda.wcp.global.validation.YesNo;
@@ -22,9 +22,9 @@ import com.ruda.wcp.module.access.role.dto.response.RoleDetailResponse;
 import com.ruda.wcp.module.access.role.dto.response.RoleResponse;
 import com.ruda.wcp.module.access.role.mapper.RoleMapper;
 import com.ruda.wcp.module.access.role.model.AuthorGroup;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.code.PlatformCodes;
-import com.ruda.wcp.shared.history.HistoryRecorder;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.code.PlatformCodes;
+import com.ruda.wcp.global.audit.HistoryRecorder;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -202,7 +202,8 @@ public class RoleService {
             if (isProtected(role)) {
                 throw new BusinessException(RoleErrorCode.ROLE_PROTECTED);
             }
-            if (roleMapper.countRoleUsers(authorGrpId) > 0 || roleMapper.countRoleGroupLinks(authorGrpId) > 0) {
+            if (roleMapper.countRoleUsers(authorGrpId) > 0 || roleMapper.countRoleGroupLinks(authorGrpId) > 0
+                    || roleMapper.countRoleProgramLinks(authorGrpId) > 0) {
                 throw new BusinessException(RoleErrorCode.ROLE_IN_USE);
             }
         }

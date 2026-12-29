@@ -1,6 +1,6 @@
 package com.ruda.wcp.module.content.notification.dto.request;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 
 import com.ruda.wcp.module.content.notification.NotificationPatterns;
 import jakarta.validation.constraints.Pattern;
@@ -29,4 +29,20 @@ public class NotificationHistorySearchRequest extends PageCondition {
 
     @Pattern(regexp = "^(SUCCESS|FAIL|PENDING)$")
     private String sendStatusCode;
+
+    @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+    private java.time.LocalDate from;
+
+    @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+    private java.time.LocalDate to;
+
+    public java.time.LocalDate getToExclusive() {
+        return to == null ? null : to.plusDays(1);
+    }
+
+    public void setTpl_code(String value) { setTmplCode(value); }
+    public void setChannel_code(String value) { setSendTypeCode(value); }
+    public void setStatus(String value) {
+        setSendStatusCode("FAILED".equals(value) ? "FAIL" : value);
+    }
 }

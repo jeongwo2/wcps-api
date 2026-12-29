@@ -18,10 +18,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.request.PageCondition;
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.ExportFile;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageCondition;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.ExportFile;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.global.util.WebRequestUtils;
 import com.ruda.wcp.module.content.notice.dto.NoticeAdminRequests;
@@ -97,6 +97,13 @@ public class NoticeAdminController {
     }
 
     @Operation(summary = "공지 등록(임시저장 또는 게시)")
+    @PostMapping("/preview")
+    public CommonResponse<PreviewBody> preview(@Valid @RequestBody PreviewBody request) {
+        return CommonResponse.ok(new PreviewBody(saveService.previewBody(request.body())));
+    }
+
+    public record PreviewBody(@Size(max = 20000) String body) {}
+
     @PostMapping
     public CommonResponse<NoticeAdminResponses.SaveResult> createNotice(@Valid @RequestBody NoticeAdminRequests.NoticeSave request) {
         return CommonResponse.ok(saveService.saveNotice(null, request));

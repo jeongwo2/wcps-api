@@ -18,8 +18,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.ColumnUsage;
 import com.ruda.wcp.module.devportal.standard.dto.request.StandardAssignRequest;
 import com.ruda.wcp.module.devportal.standard.dto.request.StandardRequestSaveRequest;

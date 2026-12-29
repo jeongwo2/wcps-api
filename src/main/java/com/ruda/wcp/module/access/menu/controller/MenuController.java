@@ -17,9 +17,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.SaveResponse;
-import com.ruda.wcp.global.response.AvailabilityResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.SaveResponse;
+import com.ruda.wcp.global.api.AvailabilityResponse;
 import com.ruda.wcp.module.access.menu.dto.request.MenuBaseRequest;
 import com.ruda.wcp.module.access.menu.dto.request.MenuReorderRequest;
 import com.ruda.wcp.module.access.menu.dto.request.MenuUpdateRequest;

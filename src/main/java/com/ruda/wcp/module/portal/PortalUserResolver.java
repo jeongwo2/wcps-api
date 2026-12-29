@@ -2,8 +2,8 @@ package com.ruda.wcp.module.portal;
 
 import org.springframework.stereotype.Component;
 
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
-import com.ruda.wcp.shared.auth.UserIdResolver;
+import com.ruda.wcp.global.security.CurrentUserProvider;
+import com.ruda.wcp.global.security.UserIdResolver;
 
 import lombok.RequiredArgsConstructor;
 

@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    파일명      : PortalPostMapper.xml
+    프로그램 목적: 사용자 게시글 목록·상세·저장·추천·조회수
+    변경이력    : 2026.12.29 WCPS 게시판 포털 설계 구현
+-->
+<mapper namespace="com.ruda.wcp.module.content.board.mapper.PortalPostMapper">
+
+    <!-- 게시판 노출 조건 : 목록·상세·이웃글이 같은 조각을 써야 "목록에 없는 글이 열리는" 문제가 없다 -->
+    <sql id="visibleFrom">
+          FROM tb_board_post p                                       /* [게시물] */
+          JOIN tb_board b ON b.board_id = p.board_id                 /* [게시판] */
+          JOIN tb_user u ON u.user_id = p.author_id                  /* [사용자] 작성자 */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id /* [직원] */
+          LEFT JOIN tb_dept d ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)   /* [부서] 작성자 소속 */
+    </sql>
+    <sql id="manager">EXISTS (SELECT 1 FROM tb_board_author a WHERE a.board_id = b.board_id AND a.manage_yn = 'Y'
+                 AND a.author_grp_id IN <foreach collection="scope.authorGrpIds" item="g" open="(" separator="," close=")">#{g}</foreach>)</sql>
+    <sql id="visibleWhere">
+            b.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
+        AND b.use_yn = 'Y'
+        AND b.board_type_code IN ('GENERAL', 'WORK', 'GALLERY')
+        AND EXISTS (SELECT 1 FROM tb_board_author a WHERE a.board_id = b.board_id AND a.read_yn = 'Y'
+                 AND a.author_grp_id IN <foreach collection="scope.authorGrpIds" item="g" open="(" separator="," close=")">#{g}</foreach>)
+        AND (b.scope_type_code &lt;&gt; 'DEPT' OR p.target_dept_id IN
+                    <foreach collection="scope.deptIds" item="d" open="(" separator="," close=")">#{d}</foreach> OR p.author_id = #{scope.userId})
+        AND (p.post_status_code = 'NORMAL'
+             OR (p.author_id = #{scope.userId} AND p.post_status_code IN ('PENDING', 'REJECTED', 'BLIND', 'DRAFT')))
+    </sql>
+    <!-- 남의 비공개 글은 검색·이웃글로 내용이 새지 않게 한다 -->
+    <sql id="openToMe">(p.secret_yn = 'N' OR p.author_id = #{scope.userId} OR <include refid="manager"/>)</sql>
+    <sql id="postColumns">
+          p.post_id, p.board_id, p.post_title AS title, p.author_id, COALESCE(ue.employee_nm, u.user_nm) AS author_name
+        , d.dept_nm, p.created_at, p.updated_at, p.view_cnt, p.cat_nm, p.top_yn, p.secret_yn, p.anon_yn, p.comment_yn
+        , p.post_status_code, p.mod_reason, p.file_grp_id, p.target_dept_id
+        , CASE WHEN <include refid="openToMe"/> THEN 'N' ELSE 'Y' END AS masked_yn
+        , (SELECT COUNT(*) FROM tb_board_comment c WHERE c.post_id = p.post_id AND c.use_yn = 'Y') AS comment_cnt
+        , (SELECT COUNT(*) FROM tb_board_post_like l WHERE l.post_id = p.post_id) AS like_cnt
+        , (SELECT COUNT(*) FROM tb_file f WHERE f.file_grp_id = p.file_grp_id AND f.del_yn = 'N') AS file_cnt
+    </sql>
+    <sql id="listWhere">
+        <include refid="visibleWhere"/>
+        AND p.post_status_code &lt;&gt; 'DRAFT'                          /* 임시저장은 전용 목록에서만 */
+        <if test="c.boardId != null">AND p.board_id = #{c.boardId}</if>
+        <if test="c.deptId != null">AND p.target_dept_id = #{c.deptId}</if>
+        <if test="c.categoryName != null and c.categoryName != ''">AND p.cat_nm = #{c.categoryName}</if>
+        <if test="c.mine">AND p.author_id = #{scope.userId}</if>
+        <if test="c.hasFile">
+        AND EXISTS (SELECT 1 FROM tb_file f WHERE f.file_grp_id = p.file_grp_id AND f.del_yn = 'N')
+        </if>
+        <if test="c.keyword != null and c.keyword != ''">
+        AND <include refid="openToMe"/>
+          <choose>
+            <when test="c.searchType == 'TITLE'">
+        AND LOCATE(LOWER(#{c.keyword}), LOWER(p.post_title)) &gt; 0
+            </when>
+            <when test="c.searchType == 'AUTHOR'">
+        AND p.anon_yn = 'N' AND LOCATE(LOWER(#{c.keyword}), LOWER(COALESCE(ue.employee_nm, u.user_nm))) &gt; 0
+            </when>
+            <when test="c.searchType == 'COMMENT'">
+        AND EXISTS (SELECT 1 FROM tb_board_comment c2 WHERE c2.post_id = p.post_id AND c2.use_yn = 'Y' AND c2.hide_yn = 'N'
+                       AND LOCATE(LOWER(#{c.keyword}), LOWER(c2.comment_cntnt)) &gt; 0)
+            </when>
+            <otherwise>
+        AND (LOCATE(LOWER(#{c.keyword}), LOWER(p.post_title)) &gt; 0 OR LOCATE(LOWER(#{c.keyword}), LOWER(p.post_cntnt)) &gt; 0)
+            </otherwise>
+          </choose>
+        </if>
+    </sql>
+
+    <!--
+    .쿼리 Id : countPosts
+    .목적    : 목록 전체 건수
+    .사용처  : PortalPostQueryService.posts
+    .Request : c, scope
+    .Response: long
+    -->
+    <select id="countPosts" resultType="long">
+        /* countPosts: 게시글 건수 - 조건: 목록과 동일 */
+        SELECT COUNT(*) <include refid="visibleFrom"/> WHERE <include refid="listWhere"/>
+    </select>
+
+    <!--
+    .쿼리 Id : selectPosts
+    .목적    : 게시글 목록(고정글 먼저)
+    .사용처  : PortalPostQueryService.posts
+    .Request : c, scope
+    .Response: CamelHashMap 목록
+    -->
+    <select id="selectPosts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPosts: 게시글 목록 - 조건: 게시판·부서·말머리·내 글·첨부·검색어, 정렬, 페이지 */
+        SELECT <include refid="postColumns"/>
+        <include refid="visibleFrom"/>
+         WHERE <include refid="listWhere"/>
+         ORDER BY CASE WHEN p.top_yn = 'Y' THEN 0 ELSE 1 END
+        <choose>
+            <when test="c.sort == 'VIEWS'">, p.view_cnt DESC</when>
+            <when test="c.sort == 'LIKES'">, like_cnt DESC</when>
+        </choose>
+                , p.created_at DESC, p.post_id DESC
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <!--
+    .쿼리 Id : selectPost
+    .목적    : 상세 1건(볼 수 있는 글만)
+    .사용처  : PortalPostQueryService, PortalCommentService, AttachmentDownloadService
+    .Request : postId, scope
+    .Response: CamelHashMap
+    -->
+    <select id="selectPost" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPost: 게시글 상세 - 조건: postId, 노출 조건 */
+        SELECT <include refid="postColumns"/>, p.post_cntnt AS body
+        <include refid="visibleFrom"/>
+         WHERE <include refid="visibleWhere"/> AND p.post_id = #{postId}
+    </select>
+
+    <!--
+    .쿼리 Id : selectNeighbor
+    .목적    : 같은 게시판의 이전(older)·다음 글
+    .사용처  : PortalPostQueryService.post
+    .Request : postId, boardId, older, scope
+    .Response: post_id, title
+    -->
+    <select id="selectNeighbor" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectNeighbor: 이웃 글 - 조건: 같은 게시판, 게시 중, 작성일 앞/뒤 */
+        SELECT p.post_id, p.post_title AS title
+        <include refid="visibleFrom"/>
+          JOIN tb_board_post cur ON cur.post_id = #{postId}           /* [게시물] 기준 글 */
+         WHERE <include refid="visibleWhere"/> AND <include refid="openToMe"/>
+           AND p.board_id = #{boardId} AND p.post_status_code = 'NORMAL'
+        <choose>
+            <when test="older">
+           AND (p.created_at &lt; cur.created_at OR (p.created_at = cur.created_at AND p.post_id &lt; cur.post_id))
+         ORDER BY p.created_at DESC, p.post_id DESC
+            </when>
+            <otherwise>
+           AND (p.created_at &gt; cur.created_at OR (p.created_at = cur.created_at AND p.post_id &gt; cur.post_id))
+         ORDER BY p.created_at, p.post_id
+            </otherwise>
+        </choose>
+         LIMIT 1
+    </select>
+
+    <!--
+    .쿼리 Id : selectDrafts
+    .목적    : 내 임시저장 글
+    .사용처  : PortalPostQueryService.drafts
+    .Request : boardId(선택), userId
+    .Response: post_id, board_id, title, updated_at, file_cnt
+    -->
+    <select id="selectDrafts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDrafts: 임시저장 목록 - 조건: 작성자, 게시판(선택) */
+        SELECT p.post_id, p.board_id, p.post_title AS title, p.updated_at
+             , (SELECT COUNT(*) FROM tb_file f WHERE f.file_grp_id = p.file_grp_id AND f.del_yn = 'N') AS file_cnt
+          FROM tb_board_post p                                       /* [게시물] */
+         WHERE p.author_id = #{userId} AND p.post_status_code = 'DRAFT'
+        <if test="boardId != null">AND p.board_id = #{boardId}</if>
+         ORDER BY p.updated_at DESC, p.post_id DESC
+    </select>
+    <select id="countDrafts" resultType="int">
+        /* countDrafts: 임시저장 건수 - 조건: 게시판, 작성자 */
+        SELECT COUNT(*) FROM tb_board_post
+         WHERE board_id = #{boardId} AND author_id = #{userId} AND post_status_code = 'DRAFT'
+    </select>
+    <select id="countRecentPosts" resultType="int">
+        /* countRecentPosts: 최근 1분 등록 수(도배 방지) - 조건: 작성자 */
+        SELECT COUNT(*) FROM tb_board_post
+         WHERE author_id = #{userId} AND post_status_code &lt;&gt; 'DRAFT'
+           AND created_at &gt; CURRENT_TIMESTAMP(3) - INTERVAL '1' MINUTE
+    </select>
+
+    <!--
+    .쿼리 Id : insertPost
+    .목적    : 게시글 등록·임시저장
+    .사용처  : PortalPostSaveService
+    .Request : PortalBoardPost
+    .Response: 생성 PK
+    -->
+    <insert id="insertPost" useGeneratedKeys="true" keyProperty="postId" keyColumn="post_id">
+        /* insertPost: 게시글 등록 - 값: 모델 */
+        INSERT INTO tb_board_post (board_id, post_title, post_cntnt, author_id, cat_nm, scope_code, target_dept_id
+             , post_status_code, secret_yn, anon_yn, comment_yn, file_grp_id, created_by, updated_by)
+        VALUES (#{boardId}, #{title}, #{body}, #{authorId}, #{categoryName}, #{scopeCode}, #{targetDeptId}
+             , #{statusCode}, #{secretYn}, #{anonYn}, #{commentYn}, #{fileGrpId}, #{createdBy}, #{updatedBy})
+    </insert>
+
+    <!--
+    .쿼리 Id : updatePost
+    .목적    : 본인 글 수정(임시저장 게시 포함). 익명 여부는 바꾸지 않는다
+    .사용처  : PortalPostSaveService
+    .Request : PortalBoardPost
+    .Response: 수정 행 수
+    -->
+    <update id="updatePost">
+        /* updatePost: 게시글 수정 - 조건: postId, 작성자, 버전(선택) */
+        UPDATE tb_board_post
+           SET board_id = #{boardId}, post_title = #{title}, post_cntnt = #{body}, cat_nm = #{categoryName}
+             , scope_code = #{scopeCode}, target_dept_id = #{targetDeptId}, secret_yn = #{secretYn}, comment_yn = #{commentYn}
+             , file_grp_id = #{fileGrpId}
+             , created_at = CASE WHEN post_status_code = 'DRAFT' AND #{statusCode} &lt;&gt; 'DRAFT'
+                                 THEN CURRENT_TIMESTAMP(3) ELSE created_at END   /* 임시저장은 게시 시점을 작성일로 */
+             , post_status_code = #{statusCode}
+             , updated_at = CURRENT_TIMESTAMP(3), updated_by = #{updatedBy}
+         WHERE post_id = #{postId} AND author_id = #{authorId}
+           AND post_status_code NOT IN ('DELETED', 'BLIND')
+        <if test="version != null">
+           AND updated_at = #{version}
+        </if>
+    </update>
+    <update id="softDeletePost">
+        /* softDeletePost: 게시글 논리 삭제 - 조건: postId, 작성자 */
+        UPDATE tb_board_post
+           SET prev_status_code = post_status_code, post_status_code = 'DELETED'
+             , updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE post_id = #{postId} AND author_id = #{userId}
+           AND post_status_code NOT IN ('DELETED', 'BLIND')
+    </update>
+    <select id="countReadToday" resultType="int">
+        /* countReadToday: 오늘 이미 읽었는지 - 조건: postId, userId */
+        SELECT COUNT(*) FROM tb_board_post_read
+         WHERE post_id = #{postId} AND user_id = #{userId} AND last_read_at &gt;= CURRENT_DATE
+    </select>
+    <insert id="upsertRead">
+        /* upsertRead: 마지막 열람 일시 기록 - 조건: postId, userId */
+        INSERT INTO tb_board_post_read (post_id, user_id, last_read_at)
+        VALUES (#{postId}, #{userId}, CURRENT_TIMESTAMP(3))
+        ON DUPLICATE KEY UPDATE last_read_at = CURRENT_TIMESTAMP(3)
+    </insert>
+    <update id="increaseViews">
+        /* increaseViews: 조회수 1 증가(수정 일시는 유지) - 조건: postId */
+        UPDATE tb_board_post SET view_cnt = view_cnt + 1, updated_at = updated_at WHERE post_id = #{postId}
+    </update>
+    <insert id="insertLike">
+        /* insertLike: 추천(이미 했으면 0건) - 조건: postId, userId */
+        INSERT INTO tb_board_post_like (post_id, user_id)
+        SELECT p.post_id, #{userId} FROM tb_board_post p
+         WHERE p.post_id = #{postId}
+           AND NOT EXISTS (SELECT 1 FROM tb_board_post_like l WHERE l.post_id = #{postId} AND l.user_id = #{userId})
+    </insert>
+    <delete id="deleteLike">
+        /* deleteLike: 추천 취소 - 조건: postId, userId */
+        DELETE FROM tb_board_post_like WHERE post_id = #{postId} AND user_id = #{userId}
+    </delete>
+    <select id="countMyLike" resultType="int">
+        /* countMyLike: 내가 추천했는지 - 조건: postId, userId */
+        SELECT COUNT(*) FROM tb_board_post_like WHERE post_id = #{postId} AND user_id = #{userId}
+    </select>
+    <select id="countLikes" resultType="int">
+        /* countLikes: 추천 수 - 조건: postId */
+        SELECT COUNT(*) FROM tb_board_post_like WHERE post_id = #{postId}
+    </select>
+</mapper>
+
+<!--
+[코드 리뷰]
+- 기능: 노출 조건을 한 조각으로 공유. 데이터 흐름: 조건 → 동적 SQL.
+[초보자 핵심 개념]
+1) &lt;sql&gt;·&lt;include&gt; : 같은 SQL 조각을 재사용한다.
+2) LOCATE : %, _ 를 따로 처리하지 않고 문자열 포함 여부를 확인한다.
+-->

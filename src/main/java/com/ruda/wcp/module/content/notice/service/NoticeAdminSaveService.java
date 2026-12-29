@@ -19,8 +19,8 @@ import com.ruda.wcp.module.content.notice.NoticeErrorCode;
 import com.ruda.wcp.module.content.notice.dto.NoticeAdminRequests;
 import com.ruda.wcp.module.content.notice.dto.NoticeAdminResponses;
 import com.ruda.wcp.module.content.notice.mapper.NoticeAdminMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.history.HistoryRecorder;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.audit.HistoryRecorder;
 
 import lombok.RequiredArgsConstructor;
 
@@ -84,7 +84,7 @@ public class NoticeAdminSaveService {
                 throw new BusinessException(NoticeErrorCode.STATE_INVALID);
             }
         }
-        String body = StringUtils.stripTags(StringUtils.nvl(req.body(), "")).trim(); // 태그 제거 텍스트만 저장(정제기 없음)
+        String body = cleanBody(req.body());
         LocalDateTime from = req.publishFrom() == null && publish ? now : req.publishFrom();
         List<NoticeAdminRequests.Target> targets = distinctTargets(req.targets());
         if (publish) {
@@ -122,6 +122,15 @@ public class NoticeAdminSaveService {
                 "status=" + row.getString("status") + ", scope=" + req.scope() + ", bodyLen=" + body.length(), null);
         CamelHashMap saved = mapper.selectNoticeDetail(id, now).orElseThrow(() -> new BusinessException(NoticeErrorCode.NOTICE_NOT_FOUND));
         return new NoticeAdminResponses.SaveResult(id, saved.getString("dispStatus"), saved.getLocalDateTime("version"));
+    }
+
+    public String previewBody(String body) {
+        administratorChecker.requireAdministrator();
+        return cleanBody(body);
+    }
+
+    private static String cleanBody(String body) {
+        return StringUtils.stripTags(StringUtils.nvl(body, "")).trim();
     }
 
     // ================================================================== 저장 검증

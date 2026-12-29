@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.content.filepolicy.dto.request.FilePolicySaveRequest;
 import com.ruda.wcp.module.content.filepolicy.dto.request.FilePolicySearchRequest;
 import com.ruda.wcp.module.content.filepolicy.dto.response.FilePolicyResponse;
@@ -40,7 +40,7 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "파일 업로드 정책")
 @Slf4j
 @RestController
-@RequestMapping("/api/content/file-policies")
+@RequestMapping({"/api/content/file-policies", "/api/com/files/policies"})
 @RequiredArgsConstructor
 public class FilePolicyController {
 

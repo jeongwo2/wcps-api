@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.ExportFile;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.ExportFile;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.global.util.WebRequestUtils;
 import com.ruda.wcp.module.access.menuauth.dto.MenuAuthRequests;
@@ -28,6 +28,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
 /* ============================================================================
@@ -39,7 +41,7 @@ import lombok.RequiredArgsConstructor;
  */
 @Tag(name = "관리자 - 메뉴권한 관리(AMM_MENU_AUTH)")
 @RestController // JSON 응답 Controller
-@RequestMapping("/api/admin")
+@RequestMapping("/api")
 @Validated // @PathVariable 제약 검증 활성화
 @RequiredArgsConstructor // final 필드 생성자 주입
 public class MenuAuthController {
@@ -49,62 +51,81 @@ public class MenuAuthController {
     private final MenuAuthService service;
 
     @Operation(summary = "메뉴권한 대상 역할 목록(메뉴 수·보유자 수)")
-    @GetMapping("/menu-auth/roles")
+    @GetMapping("/admin/menu-auth/roles")
     public CommonResponse<MenuAuthResponses.RoleList> searchRoles(@Valid @ModelAttribute MenuAuthRequests.RoleSearch condition) {
         return CommonResponse.ok(service.searchRoles(condition));
     }
 
     @Operation(summary = "시스템 메뉴 트리(지원 행위 포함)")
-    @GetMapping("/systems/{sysId}/menu-tree")
+    @GetMapping("/admin/systems/{sysId}/menu-tree")
     public CommonResponse<List<MenuAuthResponses.MenuNode>> getMenuTree(@PathVariable @Positive Long sysId) {
         return CommonResponse.ok(service.getMenuTree(sysId));
     }
 
     @Operation(summary = "역할 메뉴 권한 매트릭스 조회")
-    @GetMapping("/roles/{roleId}/matrix")
+    /** 역할 관리의 권한설정 > 메뉴 권한에서 선택한 역할의 메뉴 권한과 저장 버전을 조회한다. */
+    @GetMapping({"/admin/roles/{roleId}/matrix", "/amm/roles/{roleId}/matrix"})
     public CommonResponse<MenuAuthResponses.Matrix> getMatrix(@PathVariable @Positive Long roleId) {
         return CommonResponse.ok(service.getMatrix(roleId));
     }
 
     @Operation(summary = "역할 메뉴 권한 매트릭스 저장(변경분)")
-    @PutMapping("/roles/{roleId}/matrix")
+    @PutMapping("/admin/roles/{roleId}/matrix")
     public CommonResponse<MenuAuthResponses.SaveResult> saveMatrix(@PathVariable @Positive Long roleId,
             @Valid @RequestBody MenuAuthRequests.Save request) {
         return CommonResponse.ok(service.saveMatrix(roleId, request));
     }
 
+    @PostMapping("/amm/roles/{roleId}/matrix")
+    public CommonResponse<MenuAuthResponses.SaveResult> saveAdminMatrix(@PathVariable @Positive Long roleId,
+            @Valid @RequestBody MenuAuthRequests.Save request) {
+        return CommonResponse.ok(service.saveMatrix(roleId, request));
+    }
+
     @Operation(summary = "역할 메뉴 권한 전체초기화")
-    @PostMapping("/roles/{roleId}/matrix/reset")
+    @PostMapping("/admin/roles/{roleId}/matrix/reset")
     public CommonResponse<MenuAuthResponses.ResetResult> resetMatrix(@PathVariable @Positive Long roleId,
             @Valid @RequestBody MenuAuthRequests.Reset request) {
         return CommonResponse.ok(service.resetMatrix(roleId, request));
     }
 
     @Operation(summary = "역할 보유자 명단(마스킹, 접근 이력 기록)")
-    @GetMapping("/roles/{roleId}/holders")
+    @GetMapping({"/admin/roles/{roleId}/holders", "/amm/roles/{roleId}/users"})
     public CommonResponse<MenuAuthResponses.HolderList> getHolders(@PathVariable @Positive Long roleId,
             @Valid @ModelAttribute MenuAuthRequests.HolderSearch condition, HttpServletRequest httpRequest) {
         return CommonResponse.ok(service.getHolders(roleId, condition, WebRequestUtils.getClientIp(httpRequest)));
     }
 
     @Operation(summary = "역할 매트릭스 변경이력")
-    @GetMapping("/roles/{roleId}/matrix/history")
+    @GetMapping({"/admin/roles/{roleId}/matrix/history", "/amm/roles/{roleId}/histories"})
     public CommonResponse<MenuAuthResponses.HistoryList> getHistory(@PathVariable @Positive Long roleId,
             @Valid @ModelAttribute MenuAuthRequests.HistorySearch condition) {
         return CommonResponse.ok(service.getHistory(roleId, condition));
     }
 
     @Operation(summary = "역할 매트릭스 엑셀 다운로드")
-    @GetMapping("/roles/{roleId}/matrix/excel")
+    @GetMapping("/admin/roles/{roleId}/matrix/excel")
     public ResponseEntity<byte[]> exportMatrix(@PathVariable @Positive Long roleId) {
-        ExportFile file = service.exportMatrix(roleId);
+        return download(service.exportMatrix(roleId));
+    }
+
+    @PostMapping("/amm/roles/{roleId}/matrix/export")
+    public ResponseEntity<byte[]> exportAdminMatrix(@PathVariable @Positive Long roleId,
+            @Valid @RequestBody ExportReason request, HttpServletRequest httpRequest) {
+        return download(service.exportMatrix(roleId, request.reason(), WebRequestUtils.getClientIp(httpRequest)));
+    }
+
+    public record ExportReason(@com.fasterxml.jackson.annotation.JsonAlias("change_reason")
+            @NotBlank @Size(min = 5, max = 200) String reason) {}
+
+    private ResponseEntity<byte[]> download(ExportFile file) {
         return ResponseEntity.ok().contentType(XLSX)
                 .header(HttpHeaders.CONTENT_DISPOSITION, SecureFileUtils.attachmentHeader(file.fileName()))
                 .body(file.content());
     }
 
     @Operation(summary = "사용자 실효 권한 시뮬레이션(저장 없음)")
-    @PostMapping("/users/{userId}/effective-authorities/simulate")
+    @PostMapping("/admin/users/{userId}/effective-authorities/simulate")
     public CommonResponse<MenuAuthResponses.Simulation> simulate(@PathVariable @Positive Long userId,
             @Valid @RequestBody MenuAuthRequests.Simulate request) {
         return CommonResponse.ok(service.simulate(userId, request));

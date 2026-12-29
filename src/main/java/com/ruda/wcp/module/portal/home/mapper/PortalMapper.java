@@ -117,6 +117,20 @@ public interface PortalMapper {
     List<CamelHashMap> selectMyRequests(@Param("userId") Long userId, @Param("kind") String kind,
             @Param("status") String status, @Param("size") int size, @Param("offset") long offset);
 
+    long countApplications(@Param("userId") Long userId, @Param("kinds") List<String> kinds,
+            @Param("status") String status, @Param("keyword") String keyword,
+            @Param("fromAt") LocalDateTime fromAt, @Param("toAt") LocalDateTime toAt);
+
+    List<CamelHashMap> selectApplicationSummaryCounts(@Param("userId") Long userId,
+            @Param("kinds") List<String> kinds, @Param("status") String status,
+            @Param("keyword") String keyword,
+            @Param("fromAt") LocalDateTime fromAt, @Param("toAt") LocalDateTime toAt);
+
+    List<CamelHashMap> selectApplications(@Param("userId") Long userId, @Param("kinds") List<String> kinds,
+            @Param("status") String status, @Param("keyword") String keyword,
+            @Param("fromAt") LocalDateTime fromAt, @Param("toAt") LocalDateTime toAt,
+            @Param("sort") String sort, @Param("size") int size, @Param("offset") long offset);
+
     // ----- 통합검색 -----
     long countSearch(@Param("userId") Long userId, @Param("today") LocalDate today, @Param("keyword") String keyword,
             @Param("type") String type, @Param("fromAt") LocalDateTime fromAt, @Param("toAt") LocalDateTime toAt);

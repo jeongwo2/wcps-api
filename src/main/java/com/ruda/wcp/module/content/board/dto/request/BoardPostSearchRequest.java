@@ -1,6 +1,6 @@
 package com.ruda.wcp.module.content.board.dto.request;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.validation.UpperSnakeCode;
 
 import com.ruda.wcp.module.content.board.BoardPatterns;

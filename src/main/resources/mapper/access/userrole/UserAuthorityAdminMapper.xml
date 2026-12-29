@@ -49,7 +49,7 @@
 
     <sql id="userFrom">
           FROM tb_user u                                      /* [사용자] */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userProfileJoin"/>
           LEFT JOIN tb_dept d ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)   /* [소속 부서] */
     </sql>
 

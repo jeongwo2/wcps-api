@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.validation.annotation.Validated;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
-import com.ruda.wcp.global.response.*;
+import com.ruda.wcp.global.api.*;
 import com.ruda.wcp.module.operation.integration.dto.InterfaceDtos.*;
 import com.ruda.wcp.module.operation.integration.service.InterfaceService;
 import lombok.RequiredArgsConstructor;

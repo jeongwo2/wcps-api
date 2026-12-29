@@ -4,7 +4,7 @@
 
     <sql id="employeeSearchWhere">
         <where>
-            e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+            e.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
             <if test="keyword != null and keyword != ''">
                 AND (e.employee_no LIKE CONCAT('%', #{keyword}, '%')
                      OR e.employee_nm LIKE CONCAT('%', #{keyword}, '%'))
@@ -32,13 +32,13 @@
                        FROM tb_cmmn_code c
                        JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
                       WHERE g.code_grp_code = 'POSI_CODE'
-                        AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>) pc
+                        AND g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>) pc
             ON pc.code_val = e.position_code
           LEFT JOIN (SELECT c.code_val, c.code_nm
                        FROM tb_cmmn_code c
                        JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
                       WHERE g.code_grp_code = 'DUTY_CODE'
-                        AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>) dc
+                        AND g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>) dc
             ON dc.code_val = e.duty_code
     </sql>
 
@@ -90,7 +90,6 @@
              , e.status_code
              , e.email
              , e.mobile_no
-             , e.extension_no
              , e.use_yn
              , e.updated_at
           FROM tb_employee e
@@ -121,7 +120,6 @@
              , e.status_code
              , e.email
              , e.mobile_no
-             , e.extension_no
              , e.use_yn
              , e.updated_at
           FROM tb_employee e
@@ -154,7 +152,6 @@
              , e.status_code
              , e.email
              , e.mobile_no
-             , e.extension_no
              , e.use_yn
              , e.created_at
              , e.created_by
@@ -164,7 +161,7 @@
           JOIN tb_dept d ON d.dept_id = e.dept_id
         <include refid="codeNameJoins"/>
          WHERE e.employee_id = #{employeeId}
-           AND e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND e.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND e.use_yn = 'Y'
     </select>
 
@@ -179,7 +176,7 @@
         /* countEmployeeNo: 사번 중복 확인 - 조건: employeeNo, excludeEmployeeId */
         SELECT COUNT(*)
           FROM tb_employee
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND employee_no = #{employeeNo}
         <if test="excludeEmployeeId != null">
            AND employee_id != #{excludeEmployeeId}
@@ -197,7 +194,7 @@
         /* countEmployeeCardNo: 인사카드번호 중복 확인 - 조건: employeeCardNo, excludeEmployeeId */
         SELECT COUNT(*)
           FROM tb_employee
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND employee_card_no = #{employeeCardNo}
         <if test="excludeEmployeeId != null">
            AND employee_id != #{excludeEmployeeId}
@@ -225,12 +222,11 @@
              , status_code
              , email
              , mobile_no
-             , extension_no
              , use_yn
              , created_by
              , updated_by
         ) VALUES (
-               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+               <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
              , #{employeeNo}
              , #{employeeCardNo}
              , #{employeeNm}
@@ -240,7 +236,6 @@
              , #{statusCode}
              , #{email}
              , #{mobileNo}
-             , #{extensionNo}
              , 'Y'
              , #{createdBy}
              , #{updatedBy}
@@ -266,11 +261,10 @@
              , status_code = #{employee.statusCode}
              , email = #{employee.email}
              , mobile_no = #{employee.mobileNo}
-             , extension_no = #{employee.extensionNo}
              , updated_at = CURRENT_TIMESTAMP(3)
              , updated_by = #{employee.updatedBy}
          WHERE employee_id = #{employee.employeeId}
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND use_yn = 'Y'
            AND updated_at = #{version}
     </update>
@@ -289,7 +283,7 @@
              , updated_at = CURRENT_TIMESTAMP(3)
              , updated_by = #{updatedBy}
          WHERE employee_id = #{employeeId}
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND use_yn = 'Y'
            AND updated_at = #{version}
     </update>
@@ -306,7 +300,7 @@
         SELECT updated_at
           FROM tb_employee
          WHERE employee_id = #{employeeId}
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
     </select>
 
     <!--
@@ -323,7 +317,7 @@
              , c.code_nm AS name
           FROM tb_cmmn_code c
           JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
-         WHERE g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND g.code_grp_code IN ('POSI_CODE', 'DUTY_CODE')
            AND c.use_yn = 'Y'
          ORDER BY g.code_grp_code, c.sort_ordr, c.cmmn_code_id

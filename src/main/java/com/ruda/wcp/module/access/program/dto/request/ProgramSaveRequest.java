@@ -1,5 +1,6 @@
 package com.ruda.wcp.module.access.program.dto.request;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
@@ -51,6 +52,8 @@ public class ProgramSaveRequest {
     @NotBlank
     @YesNo
     private String useYn;
+
+    private LocalDateTime version; // 상세 조회 시 반환된 수정 시각
     @Pattern(regexp = ProgramPatterns.PROG_TYPE)
     private String progType; // 비어 있으면 API
     @Pattern(regexp = ProgramPatterns.BIZ_CODE)

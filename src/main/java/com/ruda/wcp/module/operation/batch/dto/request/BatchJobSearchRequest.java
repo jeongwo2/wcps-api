@@ -1,6 +1,6 @@
 package com.ruda.wcp.module.operation.batch.dto.request;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.validation.YesNo;
 
 import jakarta.validation.constraints.Size;

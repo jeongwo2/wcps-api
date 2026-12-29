@@ -33,5 +33,7 @@ public final class PortalDraftResponses {
     public record Summary(long myIng, long myDone, long myReturned, long cc, Long ccUnread,
             LocalDateTime asOf) { }
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record WaitSummary(long total, long urgent, String coverage) { }
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Copy(Long docId, List<String> warnings) { }
 }

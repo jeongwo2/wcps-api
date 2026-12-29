@@ -1,6 +1,5 @@
 package com.ruda.wcp.module.operation.history.dto.response;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import com.ruda.wcp.global.util.CamelHashMap;
@@ -36,7 +35,7 @@ public record UserHistoryResponse(
      */
     public static UserHistoryResponse from(CamelHashMap row) {
         return new UserHistoryResponse(row.getString("rowKey"), row.getLocalDateTime("changedAt"), row.getString("loginId"),
-                MaskingUtils.maskName(row.getString("userName")), row.getString("actionCode"), row.getString("detail"),
+                MaskingUtils.maskName(row.getString("userNm")), row.getString("actionCode"), row.getString("detail"),
                 row.getString("changedBy"), MaskingUtils.maskIp(row.getString("connectIp")));
     }
 }

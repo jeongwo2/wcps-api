@@ -45,7 +45,7 @@
                  WHERE log_cat_cd = 'ERR' AND log_type_code = 'ERROR'
                    AND process_status_code IN ('OPEN', 'IN_PROGRESS')) AS open_errors /* 날짜 제한 없는 미조치 */
              , (SELECT COUNT(*) FROM tb_batch_job
-                 WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+                 WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
                    AND last_result_code = 'FAIL') AS failed_batches /* 실행 날짜·사용 여부와 무관한 WCP 마지막 실패 */
     </select>
 </mapper>

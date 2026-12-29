@@ -20,6 +20,7 @@
       , MAX(m.msg_type_code) AS msg_type_code                        /* 유형 (언어 행끼리 같다) */
       , MAX(CASE WHEN m.lang_code = 'ko' THEN m.msg_cntnt END) AS msg_ko   /* 한국어 문구 */
       , MAX(CASE WHEN m.lang_code = 'en' THEN m.msg_cntnt END) AS msg_en   /* 영어 문구 */
+      , MAX(CASE WHEN m.lang_code = 'ja' THEN m.msg_cntnt END) AS msg_ja
       , MAX(m.use_yn) AS use_yn                                      /* 사용 여부 */
       , MAX(m.updated_at) AS updated_at                              /* 최종 변경 일시 */
     </sql>
@@ -27,7 +28,7 @@
     <!-- 목록 조건: 행 단위 조건은 WHERE, 문구 검색은 묶은 뒤 HAVING (한쪽 언어만 일치해도 두 문구를 함께 보여주기 위해) -->
     <sql id="messageSearchWhere">
         <where>
-            AND m.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            AND m.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
             <if test="msgCode != null and msgCode != ''">
             AND m.msg_code LIKE CONCAT('%', #{msgCode}, '%')         /* 코드 부분 일치 */
             </if>
@@ -41,10 +42,18 @@
     </sql>
 
     <sql id="messageSearchHaving">
-        <if test="text != null and text != ''">
-        HAVING MAX(CASE WHEN m.lang_code = 'ko' THEN m.msg_cntnt END) LIKE CONCAT('%', #{text}, '%')
-            OR MAX(CASE WHEN m.lang_code = 'en' THEN m.msg_cntnt END) LIKE CONCAT('%', #{text}, '%')
-        </if>
+        <trim prefix="HAVING" prefixOverrides="AND">
+            <if test="text != null and text != ''">
+                AND (m.msg_code LIKE CONCAT('%', #{text}, '%')
+                    OR MAX(CASE WHEN m.lang_code = 'ko' THEN m.msg_cntnt END) LIKE CONCAT('%', #{text}, '%')
+                    OR MAX(CASE WHEN m.lang_code = 'en' THEN m.msg_cntnt END) LIKE CONCAT('%', #{text}, '%')
+                    OR MAX(CASE WHEN m.lang_code = 'ja' THEN m.msg_cntnt END) LIKE CONCAT('%', #{text}, '%'))
+            </if>
+            <if test='untranslatedYn == "Y"'>
+                AND COUNT(DISTINCT CASE WHEN m.lang_code IN ('ko', 'en', 'ja') AND TRIM(m.msg_cntnt) &lt;&gt; ''
+                    THEN m.lang_code END) &lt; 3
+            </if>
+        </trim>
     </sql>
 
     <!--
@@ -78,11 +87,22 @@
                ) t
     </select>
 
+    <select id="selectMessageExport" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMessageExport: 코드별 번역 엑셀 - 조건: 메시지 목록 검색 조건 */
+        SELECT <include refid="summaryColumns"/>
+          FROM tb_cmmn_msg m
+        <include refid="messageSearchWhere"/>
+         GROUP BY m.msg_code
+        <include refid="messageSearchHaving"/>
+         ORDER BY m.msg_code
+         LIMIT 10001
+    </select>
+
     <select id="selectMessageSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
         /* selectMessageSummary: 메시지 코드 1건 요약 - 조건: msgCode, 시스템 WCP */
         SELECT <include refid="summaryColumns"/>
           FROM tb_cmmn_msg m                                         /* [공통메시지] */
-         WHERE m.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE m.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND m.msg_code = #{msgCode}                               /* 메시지 코드 */
          GROUP BY m.msg_code
     </select>
@@ -100,8 +120,28 @@
            , updated_at                                        /* 최종 변경 일시 */
            , updated_by                                        /* 최종 수정자 ID */
           FROM tb_cmmn_msg                                           /* [공통메시지] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND msg_code = #{msgCode}                                 /* 메시지 코드 */
+    </select>
+
+    <select id="selectPlatformSystemId" resultType="long">
+        SELECT <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
+    </select>
+
+    <select id="lockMessageById" resultType="com.ruda.wcp.module.master.message.model.Message" flushCache="true">
+        SELECT cmmn_msg_id, msg_code, lang_code, msg_cntnt, msg_type_code, use_yn, updated_at
+        FROM tb_cmmn_msg
+        WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/> AND cmmn_msg_id = #{id}
+        FOR UPDATE
+    </select>
+
+    <select id="lockMessageRows" resultType="com.ruda.wcp.module.master.message.model.Message" flushCache="true">
+        /* lockMessageRows: 같은 메시지 코드의 언어를 함께 수정하도록 잠금 - 조건: msgCode */
+        SELECT cmmn_msg_id, msg_code, lang_code, msg_cntnt, msg_type_code, use_yn, updated_at
+          FROM tb_cmmn_msg
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/> AND msg_code = #{msgCode}
+         ORDER BY cmmn_msg_id
+         FOR UPDATE
     </select>
 
     <insert id="insertMessage" parameterType="com.ruda.wcp.module.master.message.model.Message"
@@ -117,7 +157,7 @@
              , created_by                                      /* 최초 생성자 ID */
              , updated_by                                      /* 최종 수정자 ID */
         ) VALUES (
-               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
+               <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
                #{msgCode}                                      /* 메시지 코드 */
              , #{langCode}                                     /* 언어 코드(ko/en) */
              , #{msgCntnt}                                     /* 메시지 문구 */
@@ -142,7 +182,7 @@
     <delete id="deleteMessage">
         /* deleteMessage: 공통메시지 삭제 - 조건: msgCode, langCode(없으면 모든 언어), 시스템 WCP */
         DELETE FROM tb_cmmn_msg                                      /* [공통메시지] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND msg_code = #{msgCode}                                 /* 메시지 코드 */
         <if test="langCode != null">
            AND lang_code = #{langCode}                               /* 지정한 언어만 */

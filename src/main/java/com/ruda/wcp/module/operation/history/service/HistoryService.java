@@ -9,20 +9,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.DateTimeUtils;
 import com.ruda.wcp.global.util.JsonUtils;
 import com.ruda.wcp.global.validation.YesNo;
 import com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest;
 import com.ruda.wcp.module.operation.history.HistoryErrorCode;
+import com.ruda.wcp.module.operation.history.dto.request.AdminHistorySearchRequest;
 import com.ruda.wcp.module.operation.history.dto.request.TransferSearchRequest;
 import com.ruda.wcp.module.operation.history.dto.response.DeptHistoryResponse;
 import com.ruda.wcp.module.operation.history.dto.response.MasterChangeResponse;
 import com.ruda.wcp.module.operation.history.dto.response.TransferResponse;
 import com.ruda.wcp.module.operation.history.dto.response.UserHistoryResponse;
 import com.ruda.wcp.module.operation.history.mapper.HistoryQueryMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
 
@@ -42,6 +43,7 @@ import lombok.RequiredArgsConstructor;
 public class HistoryService {
 
     private static final long MAX_PERIOD_DAYS = 366;
+    private static final long MAX_PERIOD_WITHOUT_TARGET = 92;
     private static final String TARGET_CODE = "CODE";
     private static final String ACTION_UPDATE = "UPDATE";
 
@@ -57,8 +59,19 @@ public class HistoryService {
      *  [사용처] HistoryController.getUserHistories
      * </pre>
      */
-    public PageResponse<UserHistoryResponse> getUserHistories(LogSearchRequest condition) {
-        return search(condition, historyQueryMapper::countUserHistoryList, historyQueryMapper::selectUserHistoryList, UserHistoryResponse::from);
+    public PageResponse<UserHistoryResponse> getUserHistories(AdminHistorySearchRequest condition) {
+        return userHistories(condition, MAX_PERIOD_DAYS);
+    }
+
+    /** [2 단계] 관리자 화면에서 넓은 범위의 이력을 읽을 때 기간을 제한한다. */
+    public PageResponse<UserHistoryResponse> searchUserHistories(AdminHistorySearchRequest condition) {
+        applyDefaultPeriod(condition);
+        return userHistories(condition, condition.getUserId() == null ? MAX_PERIOD_WITHOUT_TARGET : MAX_PERIOD_DAYS);
+    }
+
+    private PageResponse<UserHistoryResponse> userHistories(AdminHistorySearchRequest condition, long maxDays) {
+        return search(condition, historyQueryMapper::countUserHistoryList, historyQueryMapper::selectUserHistoryList,
+                UserHistoryResponse::from, maxDays);
     }
 
     /**
@@ -70,8 +83,18 @@ public class HistoryService {
      *  [사용처] HistoryController.getDeptHistories
      * </pre>
      */
-    public PageResponse<DeptHistoryResponse> getDeptHistories(LogSearchRequest condition) {
-        return search(condition, historyQueryMapper::countDeptHistoryList, historyQueryMapper::selectDeptHistoryList, DeptHistoryResponse::from);
+    public PageResponse<DeptHistoryResponse> getDeptHistories(AdminHistorySearchRequest condition) {
+        return deptHistories(condition, MAX_PERIOD_DAYS);
+    }
+
+    public PageResponse<DeptHistoryResponse> searchDeptHistories(AdminHistorySearchRequest condition) {
+        applyDefaultPeriod(condition);
+        return deptHistories(condition, condition.getDeptId() == null ? MAX_PERIOD_WITHOUT_TARGET : MAX_PERIOD_DAYS);
+    }
+
+    private PageResponse<DeptHistoryResponse> deptHistories(AdminHistorySearchRequest condition, long maxDays) {
+        return search(condition, historyQueryMapper::countDeptHistoryList, historyQueryMapper::selectDeptHistoryList,
+                DeptHistoryResponse::from, maxDays);
     }
 
     /**
@@ -94,6 +117,15 @@ public class HistoryService {
         return PageResponse.of(content, totalCount, condition);
     }
 
+    /** [2 단계] 발령 관리에 저장된 처리 완료 기록을 조회한다. */
+    public PageResponse<TransferResponse> getPersonnelHistories(AdminHistorySearchRequest condition) {
+        applyDefaultPeriod(condition);
+        return search(condition, historyQueryMapper::countPersonnelHistoryList,
+                historyQueryMapper::selectPersonnelHistoryList, TransferResponse::from,
+                condition.getUserId() == null && condition.getDeptId() == null
+                        ? MAX_PERIOD_WITHOUT_TARGET : MAX_PERIOD_DAYS);
+    }
+
     /**
      * 메소드명 : getMasterChanges
      * 하는 일  : 마스터 데이터(공통코드·직급 등) 변경 이력을 검색·페이징 조회한다.
@@ -104,7 +136,7 @@ public class HistoryService {
      * </pre>
      */
     public PageResponse<MasterChangeResponse> getMasterChanges(LogSearchRequest condition) {
-        return search(condition, historyQueryMapper::countMasterChangeList, historyQueryMapper::selectMasterChangeList, MasterChangeResponse::from);
+        return search(condition, historyQueryMapper::countMasterChangeList, historyQueryMapper::selectMasterChangeList, MasterChangeResponse::from, MAX_PERIOD_DAYS);
     }
 
     /**
@@ -146,12 +178,22 @@ public class HistoryService {
         historyQueryMapper.markRestored(changeHisId, loginId);
     }
 
+    /** 기간을 비운 관리자 화면은 최근 30일을 읽고, 날짜를 하나만 보내면 잘못된 조건으로 처리한다. */
+    private void applyDefaultPeriod(AdminHistorySearchRequest condition) {
+        if (condition.getFromDate() == null && condition.getToDate() == null) {
+            condition.setToDate(DateTimeUtils.today());
+            condition.setFromDate(condition.getToDate().minusDays(29));
+        } else if (condition.getFromDate() == null || condition.getToDate() == null) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+    }
+
     /** 이력 조회의 공통 흐름: 관리자 확인 → 기간 검증 → 건수 → 목록 변환 */
-    private <T> PageResponse<T> search(LogSearchRequest condition, Function<LogSearchRequest, Long> counter,
-            Function<LogSearchRequest, List<CamelHashMap>> selector, Function<CamelHashMap, T> converter) {
+    private <C extends LogSearchRequest, T> PageResponse<T> search(C condition, Function<C, Long> counter,
+            Function<C, List<CamelHashMap>> selector, Function<CamelHashMap, T> converter, long maxPeriodDays) {
         administratorChecker.requireAdministrator();
         if (condition.getFromDate() != null && condition.getToDate() != null
-                && !DateTimeUtils.isValidPeriod(condition.getFromDate(), condition.getToDate(), MAX_PERIOD_DAYS)) {
+                && !DateTimeUtils.isValidPeriod(condition.getFromDate(), condition.getToDate(), maxPeriodDays)) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);
         }
         long totalCount = counter.apply(condition);

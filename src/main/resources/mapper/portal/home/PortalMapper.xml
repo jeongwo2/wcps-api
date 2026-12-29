@@ -23,7 +23,7 @@
         /* selectPinnedNotices: 홈 공지 목록 - 조건: 게시 상태, limit */
         SELECT n.notice_id, n.category_nm, n.notice_title, n.pin_yn, n.created_at
           FROM tb_notice n   /* [공지사항] */
-         WHERE n.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE n.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND n.notice_status_code = 'PUBLISHED'                    /* 게시 중인 공지만 */
          ORDER BY n.pin_yn DESC, n.created_at DESC, n.notice_id DESC /* 고정 우선, 최신순 */
          LIMIT #{limit}
@@ -106,6 +106,8 @@
                CAST(NULL AS DATE) AS ref_date, d.created_at AS requested_at
           FROM tb_aprv_doc d   /* [결재 문서] */
          WHERE d.drafter_id = #{userId}
+           AND (d.resource_type IS NULL OR d.resource_type NOT IN ('LEAVE', 'SVC', 'SERVICE')
+                OR d.resource_id IS NULL OR d.resource_id = '')
         UNION ALL
         SELECT 'LEAVE', r.leave_req_id,
                CASE r.leave_type_code WHEN 'ANNUAL' THEN '연차' WHEN 'HALF_AM' THEN '오전 반차' ELSE '오후 반차' END,
@@ -139,6 +141,51 @@
          LIMIT #{size} OFFSET #{offset}
     </select>
 
+    <sql id="applicationWhere">
+        <where>
+            <if test="kinds != null and kinds.size() > 0">
+                AND t.kind IN <foreach collection="kinds" item="kind" open="(" separator="," close=")">#{kind}</foreach>
+            </if>
+            <if test="status != null">
+                <choose>
+                    <when test="status == 'IN_PROGRESS'">AND t.status_code IN ('PROGRESS', 'SUBMITTED', 'REQUESTED', 'APPR_WAIT', 'ASSIGNED', 'IN_PROGRESS', 'SUPPLEMENT')</when>
+                    <when test="status == 'DONE'">AND t.status_code IN ('APPROVED', 'COMPLETED', 'DONE')</when>
+                    <when test="status == 'CANCELED'">AND t.status_code IN ('CANCELED', 'WITHDRAWN')</when>
+                    <otherwise>AND t.status_code = #{status}</otherwise>
+                </choose>
+            </if>
+            <if test="keyword != null">AND t.title LIKE CONCAT('%', #{keyword}, '%')</if>
+            <if test="fromAt != null">AND t.requested_at &gt;= #{fromAt}</if>
+            <if test="toAt != null">AND t.requested_at &lt; #{toAt}</if>
+        </where>
+    </sql>
+
+    <select id="countApplications" resultType="java.lang.Long">
+        /* countApplications: 본인 신청 이력 검색 건수 */
+        SELECT COUNT(*) FROM (<include refid="myRequestUnion"/>) t
+        <include refid="applicationWhere"/>
+    </select>
+
+    <!-- 목록과 같은 본인·기간·유형·상태 조건으로 요약의 원천별 상태 건수를 조회한다. -->
+    <select id="selectApplicationSummaryCounts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT t.kind, t.status_code, COUNT(*) AS cnt
+          FROM (<include refid="myRequestUnion"/>) t
+        <include refid="applicationWhere"/>
+         GROUP BY t.kind, t.status_code
+    </select>
+
+    <select id="selectApplications" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectApplications: 본인 신청 이력 페이지 */
+        SELECT t.kind, t.id, t.title, t.status_code, t.ref_date, t.requested_at
+          FROM (<include refid="myRequestUnion"/>) t
+        <include refid="applicationWhere"/>
+        <choose>
+            <when test="sort == 'applied_at,asc'">ORDER BY t.requested_at ASC, t.id ASC</when>
+            <otherwise>ORDER BY t.requested_at DESC, t.id DESC</otherwise>
+        </choose>
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
     <!--
     .쿼리 Id : searchUnion (조각)
     .목적    : 통합검색 대상(공지·게시글·FAQ·자료실·내 문서함)을 같은 모양으로 합친다
@@ -151,7 +198,7 @@
         UNION ALL
         SELECT 'NOTICE', n.notice_id, n.notice_title, n.category_nm, n.created_at
           FROM tb_notice n   /* [공지사항] */
-         WHERE n.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE n.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND n.notice_status_code = 'PUBLISHED'
            AND (n.notice_title LIKE CONCAT('%', #{keyword}, '%') OR n.notice_cntnt LIKE CONCAT('%', #{keyword}, '%'))
         </if>
@@ -160,8 +207,8 @@
         SELECT 'BOARD', p.post_id, p.post_title, b.board_nm, p.created_at
           FROM tb_board_post p   /* [게시물] */
           JOIN tb_board b ON b.board_id = p.board_id   /* [게시판] */
-         WHERE b.use_yn = 'Y' AND p.post_status_code = 'NORMAL'
-           AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE b.use_yn = 'Y' AND p.post_status_code = 'NORMAL' AND p.secret_yn = 'N'   /* 비공개 글은 통합검색 제외 */
+           AND b.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND (p.post_title LIKE CONCAT('%', #{keyword}, '%') OR p.post_cntnt LIKE CONCAT('%', #{keyword}, '%'))
         </if>
         <if test="type == null or type == 'FAQ'">
@@ -176,7 +223,7 @@
         SELECT 'LIBRARY', f.file_id, f.orgnl_file_nm, f.file_extn, f.created_at
           FROM tb_file f   /* [첨부파일] */
           JOIN tb_file_grp g ON g.file_grp_id = f.file_grp_id   /* [파일 그룹] */
-         WHERE g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND g.ref_type = 'LIBRARY' AND f.del_yn = 'N'
            AND f.orgnl_file_nm LIKE CONCAT('%', #{keyword}, '%')
         </if>

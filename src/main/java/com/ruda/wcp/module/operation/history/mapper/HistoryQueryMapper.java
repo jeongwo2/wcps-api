@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Param;
 
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest;
+import com.ruda.wcp.module.operation.history.dto.request.AdminHistorySearchRequest;
 import com.ruda.wcp.module.operation.history.dto.request.TransferSearchRequest;
 
 /* ============================================================================
@@ -30,7 +31,7 @@ public interface HistoryQueryMapper {
      *  [사용처] HistoryService 에서 호출
      * </pre>
      */
-    List<CamelHashMap> selectUserHistoryList(LogSearchRequest condition);
+    List<CamelHashMap> selectUserHistoryList(AdminHistorySearchRequest condition);
 
     /**
      * 메소드명 : countUserHistoryList
@@ -41,7 +42,7 @@ public interface HistoryQueryMapper {
      *  [사용처] HistoryService 에서 호출
      * </pre>
      */
-    long countUserHistoryList(LogSearchRequest condition);
+    long countUserHistoryList(AdminHistorySearchRequest condition);
 
     /**
      * 메소드명 : selectDeptHistoryList
@@ -52,7 +53,7 @@ public interface HistoryQueryMapper {
      *  [사용처] HistoryService 에서 호출
      * </pre>
      */
-    List<CamelHashMap> selectDeptHistoryList(LogSearchRequest condition);
+    List<CamelHashMap> selectDeptHistoryList(AdminHistorySearchRequest condition);
 
     /**
      * 메소드명 : countDeptHistoryList
@@ -63,7 +64,11 @@ public interface HistoryQueryMapper {
      *  [사용처] HistoryService 에서 호출
      * </pre>
      */
-    long countDeptHistoryList(LogSearchRequest condition);
+    long countDeptHistoryList(AdminHistorySearchRequest condition);
+
+    long countPersonnelHistoryList(AdminHistorySearchRequest condition);
+
+    List<CamelHashMap> selectPersonnelHistoryList(AdminHistorySearchRequest condition);
 
     /**
      * 메소드명 : selectTransferList

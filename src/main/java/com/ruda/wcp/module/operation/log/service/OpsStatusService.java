@@ -14,7 +14,7 @@ import com.ruda.wcp.module.operation.log.dto.response.ErrorLogResponse;
 import com.ruda.wcp.module.operation.log.dto.response.OpsStatusResponse;
 import com.ruda.wcp.module.operation.log.dto.response.OpsStatusResponse.*;
 import com.ruda.wcp.module.operation.log.mapper.OpsStatusMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 import lombok.RequiredArgsConstructor;
 
 /** 운영 관제: 관리자 인가 → 서울 업무일 범위 집계. 원본 스택·요청 본문은 응답하지 않는다. */
@@ -25,7 +25,7 @@ public class OpsStatusService {
     private final AdministratorChecker administratorChecker;
     private final OpsStatusMapper mapper;
 
-    /** OAM_OPS_STATUS: 같은 날짜 경계로 집계하고 미측정 시스템은 UNKNOWN으로 구분한다. */
+    /** 시스템 모니터링 상단 운영 현황: 같은 날짜 경계로 집계하며 미측정 시스템은 UNKNOWN으로 구분한다. */
     public OpsStatusResponse snapshot() {
         administratorChecker.requireAdministrator();
         LocalDateTime now = DateTimeUtils.now();

@@ -13,8 +13,8 @@ import com.ruda.wcp.module.auth.mapper.AuthMapper;
 import com.ruda.wcp.module.mywork.dashboard.dto.response.AdminDashboardResponse;
 import com.ruda.wcp.module.mywork.dashboard.dto.response.DeveloperDashboardResponse;
 import com.ruda.wcp.module.mywork.dashboard.mapper.DashboardMapper;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
-import com.ruda.wcp.shared.code.PlatformCodes;
+import com.ruda.wcp.global.security.CurrentUserProvider;
+import com.ruda.wcp.global.code.PlatformCodes;
 
 import lombok.RequiredArgsConstructor;
 

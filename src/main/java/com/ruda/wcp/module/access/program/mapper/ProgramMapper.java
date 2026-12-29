@@ -44,6 +44,8 @@ public interface ProgramMapper {
      */
     long countProgramList(ProgramSearchRequest condition);
 
+    List<CamelHashMap> selectProgramExport(ProgramSearchRequest condition);
+
     /**
      * 메소드명 : selectProgramSummary
      * 하는 일  : Program Summary 조회 쿼리. 같은 id 의 XML SQL(#{} 바인딩)과 연결된다.
@@ -54,6 +56,18 @@ public interface ProgramMapper {
      * </pre>
      */
     CamelHashMap selectProgramSummary(@Param("progId") Long progId);
+
+    List<CamelHashMap> selectApiCatalog(@Param("sysId") Long sysId, @Param("method") String method,
+            @Param("path") String path, @Param("unmappedOnly") boolean unmappedOnly);
+
+    String selectRouteOwner(@Param("sysId") Long sysId, @Param("method") String method,
+            @Param("path") String path, @Param("excludeId") Long excludeId);
+
+    List<CamelHashMap> selectLinkedMenus(@Param("progId") Long progId);
+
+    CamelHashMap lockProgram(@Param("progId") Long progId);
+
+    int countProgramLinks(@Param("progId") Long progId);
 
     /**
      * 메소드명 : countProgramByCode

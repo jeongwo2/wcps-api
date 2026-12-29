@@ -9,8 +9,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.mywork.workitem.dto.request.WorkItemApproveRequest;
 import com.ruda.wcp.module.mywork.workitem.dto.request.WorkItemBatchRequest;
 import com.ruda.wcp.module.mywork.workitem.dto.request.WorkItemRejectRequest;

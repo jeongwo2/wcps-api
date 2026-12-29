@@ -225,7 +225,7 @@
         <if test="search.keyword != null and search.keyword != ''">AND (r.member_name LIKE CONCAT('%',#{search.keyword},'%') OR r.employee_no LIKE CONCAT('%',#{search.keyword},'%'))</if>
     </sql>
     <sql id="directoryEmployeeWhere">
-        WHERE e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+        WHERE e.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
           AND e.use_yn = 'Y'
           AND e.status_code IN ('ACTIVE', 'ON_LEAVE')
           AND d.use_yn = 'Y'
@@ -246,8 +246,7 @@
           AND (e.employee_nm LIKE CONCAT('%', #{search.keyword}, '%')
             OR d.dept_nm LIKE CONCAT('%', #{search.keyword}, '%')
             OR COALESCE(pc.code_nm, e.position_code) LIKE CONCAT('%', #{search.keyword}, '%')
-            OR COALESCE(dc.code_nm, e.duty_code) LIKE CONCAT('%', #{search.keyword}, '%')
-            OR e.extension_no LIKE CONCAT('%', #{search.keyword}, '%'))
+            OR COALESCE(dc.code_nm, e.duty_code) LIKE CONCAT('%', #{search.keyword}, '%'))
         </if>
     </sql>
     <!--
@@ -277,7 +276,7 @@
     .쿼리 Id : countDirectoryEmployees
     .목적    : 일반 사용자 디렉터리 검색 결과 건수 조회
     .사용처  : DirectoryService.searchEmployees
-    .기능    : 공개 부서 소속 재직·휴직 사원의 부서·이름·직급·직책·내선번호 검색
+    .기능    : 공개 부서 소속 재직·휴직 사원의 부서·이름·직급·직책 검색
     .Request : DirectorySearchRequest, today, visibleDeptIds
     .Response: long
     -->
@@ -288,10 +287,10 @@
           JOIN tb_dept d ON d.dept_id = e.dept_id
           LEFT JOIN tb_cmmn_code pc ON pc.code_val = e.position_code
             AND pc.code_grp_id = (SELECT code_grp_id FROM tb_cmmn_code_grp
-              WHERE code_grp_code = 'POSI_CODE' AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+              WHERE code_grp_code = 'POSI_CODE' AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>)
           LEFT JOIN tb_cmmn_code dc ON dc.code_val = e.duty_code
             AND dc.code_grp_id = (SELECT code_grp_id FROM tb_cmmn_code_grp
-              WHERE code_grp_code = 'DUTY_CODE' AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+              WHERE code_grp_code = 'DUTY_CODE' AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>)
         <include refid="directoryEmployeeWhere"/>
     </select>
     <!--
@@ -308,15 +307,14 @@
              , d.dept_nm /* 부서명 */ AS dept_nm
              , COALESCE(pc.code_nm, e.position_code) /* 직급명 */ AS position_nm
              , COALESCE(dc.code_nm, e.duty_code) /* 직책명 */ AS duty_nm
-             , e.extension_no /* 업무 내선번호 */ AS extension_no
           FROM tb_employee e
           JOIN tb_dept d ON d.dept_id = e.dept_id
           LEFT JOIN tb_cmmn_code pc ON pc.code_val = e.position_code
             AND pc.code_grp_id = (SELECT code_grp_id FROM tb_cmmn_code_grp
-              WHERE code_grp_code = 'POSI_CODE' AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+              WHERE code_grp_code = 'POSI_CODE' AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>)
           LEFT JOIN tb_cmmn_code dc ON dc.code_val = e.duty_code
             AND dc.code_grp_id = (SELECT code_grp_id FROM tb_cmmn_code_grp
-              WHERE code_grp_code = 'DUTY_CODE' AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+              WHERE code_grp_code = 'DUTY_CODE' AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>)
         <include refid="directoryEmployeeWhere"/>
          ORDER BY e.employee_nm, d.sort_ordr, e.employee_id
          LIMIT #{search.size} OFFSET #{search.offset}
@@ -326,8 +324,8 @@
           (SELECT COUNT(*) FROM tb_dept_manager m WHERE m.dept_id=#{deptId} AND m.user_id=r.user_id AND m.manager_type_code='HEAD'
             AND m.use_yn='Y' AND m.start_date &lt;= #{today} AND (m.end_date IS NULL OR m.end_date &gt;= #{today})) AS head_count
           FROM (<include refid="memberRows"/>) r
-          LEFT JOIN tb_cmmn_code pc ON pc.code_val=r.position_code AND pc.code_grp_id=(SELECT code_grp_id FROM tb_cmmn_code_grp WHERE code_grp_code='POSI_CODE' AND sys_id=<include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
-          LEFT JOIN tb_cmmn_code dc ON dc.code_val=r.duty_code AND dc.code_grp_id=(SELECT code_grp_id FROM tb_cmmn_code_grp WHERE code_grp_code='DUTY_CODE' AND sys_id=<include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)
+          LEFT JOIN tb_cmmn_code pc ON pc.code_val=r.position_code AND pc.code_grp_id=(SELECT code_grp_id FROM tb_cmmn_code_grp WHERE code_grp_code='POSI_CODE' AND sys_id=<include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>)
+          LEFT JOIN tb_cmmn_code dc ON dc.code_val=r.duty_code AND dc.code_grp_id=(SELECT code_grp_id FROM tb_cmmn_code_grp WHERE code_grp_code='DUTY_CODE' AND sys_id=<include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>)
           <include refid="memberFilter"/>
          ORDER BY r.affiliation, r.member_name, r.employee_no LIMIT #{search.size} OFFSET #{search.offset}
     </select>

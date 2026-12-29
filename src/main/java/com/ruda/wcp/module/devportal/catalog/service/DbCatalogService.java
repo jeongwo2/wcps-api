@@ -4,6 +4,8 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -29,6 +31,9 @@ import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.DbColumn;
 import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.DbTable;
 import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.DbTableDetail;
 import com.ruda.wcp.module.devportal.support.DeveloperChecker;
+import com.ruda.wcp.module.devportal.support.DevEnvironment;
+import com.ruda.wcp.module.devportal.catalog.dto.DbSpecDtos;
+import com.ruda.wcp.module.devportal.doc.mapper.FunctionSpecMapper;
 
 import lombok.RequiredArgsConstructor;
 
@@ -38,7 +43,7 @@ import lombok.RequiredArgsConstructor;
  *  - 업무 설명: 문서를 따로 관리하지 않고 DB 메타데이터(JDBC DatabaseMetaData)를 직접 읽으므로 항상 최신이다.
  *               H2(local)와 MariaDB(dev)에서 같은 코드로 동작하며, 테이블·컬럼 설명은 DDL 의 COMMENT 를 사용한다.
  * -----------------------------------------------------------------------
- * 주요 기능 : 1) 테이블 목록(키워드 검색)  2) 테이블 상세(컬럼·기본키·인덱스)  3) 컬럼명 사용처(데이터 표준 연계)
+ * 주요 기능 : 1) 테이블·컬럼 메타 검색  2) 테이블 상세·DDL·ERD  3) 화면 사용처와 표준 용어의 컬럼 사용처
  * 코딩 순서 : ① 개발자 권한·환경 확인 → ② 연결에서 메타데이터 조회 → ③ 이름 소문자 정규화 → ④ 응답 변환
  *  - 책임      : DB 구조 조회 (읽기 전용, 데이터 행은 읽지 않는다)
  *  - 허용 의존 : global, module.devportal 내부
@@ -46,6 +51,7 @@ import lombok.RequiredArgsConstructor;
  * -----------------------------------------------------------------------
  * 변경이력
  * -----------------------------------------------------------------------
+ * 2026.12.28  테이블 검색에서 컬럼명과 일치 구분 제공
  * 2026.11.20  WCPS    최초작성
  * ============================================================================
  */
@@ -60,6 +66,8 @@ public class DbCatalogService {
 
     private final DataSource dataSource;
     private final DeveloperChecker developerChecker;
+    private final DevEnvironment environment;
+    private final FunctionSpecMapper catalogMapper;
 
     /** 운영에서는 false. 환경변수 WCP_DEVPORTAL_CATALOG_ENABLED 로 바꾼다. */
     @Value("${wcp.devportal.catalog.enabled:false}")
@@ -72,26 +80,56 @@ public class DbCatalogService {
      * <pre>[사용처] CatalogController.getTables</pre>
      */
     public List<DbTable> getTables(String keyword) {
+        return searchTables(keyword, false).stream()
+                .map(row -> new DbTable(row.tableNm(), row.tableComment(), row.columnCnt())).toList();
+    }
+
+    /** [2 단계] 선택 환경을 확인한 뒤 검색 범위를 메타데이터로 제한한다. */
+    public List<DbSpecDtos.Table> searchTables(String keyword, boolean includeColumn, String requestedEnv) {
+        environment.requireCurrent(requestedEnv);
+        return searchTables(keyword, includeColumn);
+    }
+
+    private List<DbSpecDtos.Table> searchTables(String keyword, boolean includeColumn) {
         requireAccess();
-        String word = StringUtils.lowerCase(StringUtils.trimToEmpty(keyword), Locale.ROOT);
+        String input = StringUtils.trimToEmpty(keyword);
+        String word = input.toLowerCase(Locale.ROOT);
+        String columnWord = includeColumn && !input.isEmpty() ? com.ruda.wcp.global.util.StringUtils.camelToSnake(input) : null;
         try (Connection connection = dataSource.getConnection()) {
             DatabaseMetaData meta = connection.getMetaData();
-            Map<String, Integer> columnCounts = countColumns(meta, connection);
-            List<DbTable> tables = new ArrayList<>();
+            ColumnSearch columns = readColumnSearch(meta, connection, columnWord);
+            List<DbSpecDtos.Table> tables = new ArrayList<>();
             try (ResultSet rs = meta.getTables(connection.getCatalog(), connection.getSchema(), "%", TABLE_TYPES)) {
                 while (rs.next()) {
                     String name = rs.getString("TABLE_NAME").toLowerCase(Locale.ROOT);
                     String comment = StringUtils.defaultString(rs.getString("REMARKS"));
-                    if (word.isEmpty() || name.contains(word) || comment.toLowerCase(Locale.ROOT).contains(word)) {
-                        tables.add(new DbTable(name, comment, columnCounts.getOrDefault(name, 0)));
+                    DbSpecDtos.Table row = matchTable(name, comment, word, columns);
+                    if (row != null) {
+                        tables.add(row);
                     }
                 }
             }
-            tables.sort((left, right) -> left.name().compareTo(right.name()));
+            tables.sort(java.util.Comparator.comparing(DbSpecDtos.Table::tableNm));
             return tables;
         } catch (SQLException ex) {
             throw new BusinessException(CommonErrorCode.INTERNAL_ERROR);
         }
+    }
+
+    /** 이름·설명 일치가 컬럼 일치보다 먼저 표시된다. */
+    private DbSpecDtos.Table matchTable(String name, String comment, String word, ColumnSearch columns) {
+        int count = columns.counts().getOrDefault(name, 0);
+        if (word.isEmpty()) {
+            return new DbSpecDtos.Table(name, comment, count, null, null);
+        }
+        if (name.contains(word)) {
+            return new DbSpecDtos.Table(name, comment, count, DbSpecDtos.MatchKind.TABLE, name);
+        }
+        if (comment.toLowerCase(Locale.ROOT).contains(word)) {
+            return new DbSpecDtos.Table(name, comment, count, DbSpecDtos.MatchKind.KOR, comment);
+        }
+        String column = columns.matches().get(name);
+        return column == null ? null : new DbSpecDtos.Table(name, comment, count, DbSpecDtos.MatchKind.COLUMN, column);
     }
 
     /**
@@ -134,7 +172,8 @@ public class DbCatalogService {
      * <pre>[사용처] StandardService.getTermUsages</pre>
      */
     public List<ColumnUsage> findColumnUsages(String columnName) {
-        requireAccess();
+        developerChecker.requireDeveloper("DVP_STD_INQ");
+        requireCatalogEnabled();
         String target = requireName(columnName);
         List<ColumnUsage> usages = new ArrayList<>();
         try (Connection connection = dataSource.getConnection()) {
@@ -160,9 +199,127 @@ public class DbCatalogService {
 
     /** 개발자 권한과 환경 설정(운영에서는 비활성)을 확인한다. */
     private void requireAccess() {
-        developerChecker.requireDeveloper();
+        developerChecker.requireDeveloper("DVP_DB_DOC");
+        requireCatalogEnabled();
+    }
+
+    private void requireCatalogEnabled() {
         if (!catalogEnabled) {
             throw new BusinessException(DevPortalErrorCode.CATALOG_DISABLED);
+        }
+    }
+
+    public List<DbSpecDtos.Usage> getUsages(String tableName, boolean writeOnly, String requestedEnv) {
+        requireAccess();
+        environment.requireCurrent(requestedEnv);
+        String name = requireName(tableName);
+        try (Connection connection = dataSource.getConnection()) {
+            requireTable(connection, name);
+            // 기존 문서의 테이블 연결에는 CRUD 구분이 없어 확인된 쓰기 사용처로 분류할 수 없다.
+            return writeOnly ? List.of() : catalogMapper.selectTableUsages(name).stream()
+                    .map(row -> new DbSpecDtos.Usage(row.getLong("progId"), row.getString("progCode"),
+                            row.getString("progNm"), row.getString("progUrl"))).toList();
+        } catch (SQLException ex) {
+            throw new BusinessException(CommonErrorCode.INTERNAL_ERROR);
+        }
+    }
+
+    public DbSpecDtos.Ddl getDdl(String tableName, String requestedEnv) {
+        requireAccess();
+        environment.requireCurrent(requestedEnv);
+        String name = requireName(tableName);
+        try (Connection connection = dataSource.getConnection()) {
+            requireTable(connection, name);
+            if (!"MariaDB".equalsIgnoreCase(connection.getMetaData().getDatabaseProductName())) {
+                throw new BusinessException(DevPortalErrorCode.CATALOG_DISABLED);
+            }
+            // JDBC 식별자는 바인딩할 수 없으므로 형식 검사와 메타데이터 등록 확인을 거친 이름만 사용한다.
+            try (Statement statement = connection.createStatement();
+                    ResultSet rows = statement.executeQuery("SHOW CREATE TABLE `" + name + "`")) {
+                if (!rows.next()) {
+                    throw new BusinessException(DevPortalErrorCode.TABLE_NOT_FOUND);
+                }
+                String ddl = rows.getString(2).replaceAll("(?i)\\s+AUTO_INCREMENT=\\d+", "")
+                        .replaceAll("(?i)`[a-z0-9_]+`\\.(?=`)", "");
+                if (ddl.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 65_536) {
+                    throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+                }
+                return new DbSpecDtos.Ddl(ddl, "SHOW CREATE TABLE", Instant.now());
+            }
+        } catch (SQLException ex) {
+            throw new BusinessException(CommonErrorCode.INTERNAL_ERROR);
+        }
+    }
+
+    /** 실제 외래키만 표시하고 순환 관계와 중복 화살표는 한 번씩만 추가한다. */
+    public DbSpecDtos.Erd getErd(String center, int depth, String requestedEnv) {
+        requireAccess();
+        environment.requireCurrent(requestedEnv);
+        String name = requireName(center);
+        Set<String> nodes = new java.util.LinkedHashSet<>();
+        Set<DbSpecDtos.Edge> edges = new java.util.LinkedHashSet<>();
+        Set<String> frontier = Set.of(name);
+        nodes.add(name);
+        try (Connection connection = dataSource.getConnection()) {
+            requireTable(connection, name);
+            for (int level = 0; level < depth && !frontier.isEmpty(); level++) {
+                Set<String> next = new java.util.LinkedHashSet<>();
+                for (String table : frontier) {
+                    for (DbSpecDtos.Edge edge : readRelations(connection, table)) {
+                        String neighbor = edge.from().equals(table) ? edge.to() : edge.from();
+                        if (nodes.contains(neighbor) || nodes.size() < 50) {
+                            if (nodes.add(neighbor)) {
+                                next.add(neighbor);
+                            }
+                            edges.add(edge);
+                        }
+                    }
+                }
+                frontier = next;
+            }
+        } catch (SQLException ex) {
+            throw new BusinessException(CommonErrorCode.INTERNAL_ERROR);
+        }
+        StringBuilder mermaid = new StringBuilder("erDiagram\n");
+        nodes.forEach(node -> mermaid.append("    ").append(node).append('\n'));
+        edges.forEach(edge -> mermaid.append("    ").append(edge.to()).append(" ||--o{ ")
+                .append(edge.from()).append(" : references\n"));
+        return new DbSpecDtos.Erd(nodes.stream().map(DbSpecDtos.Node::new).toList(), List.copyOf(edges), mermaid.toString());
+    }
+
+    private List<DbSpecDtos.Edge> readRelations(Connection connection, String table) throws SQLException {
+        DatabaseMetaData meta = connection.getMetaData();
+        String catalog = connection.getCatalog();
+        String schema = connection.getSchema();
+        var relations = new ArrayList<DbSpecDtos.Edge>();
+        try (ResultSet imported = meta.getImportedKeys(catalog, schema, table);
+                ResultSet exported = meta.getExportedKeys(catalog, schema, table)) {
+            collectRelations(imported, catalog, schema, relations);
+            collectRelations(exported, catalog, schema, relations);
+        }
+        return relations;
+    }
+
+    private void collectRelations(ResultSet rows, String catalog, String schema, List<DbSpecDtos.Edge> relations)
+            throws SQLException {
+        while (rows.next()) {
+            if (!StringUtils.equalsIgnoreCase(rows.getString("PKTABLE_CAT"), catalog)
+                    || !StringUtils.equalsIgnoreCase(rows.getString("FKTABLE_CAT"), catalog)
+                    || !StringUtils.equalsIgnoreCase(rows.getString("PKTABLE_SCHEM"), schema)
+                    || !StringUtils.equalsIgnoreCase(rows.getString("FKTABLE_SCHEM"), schema)) {
+                continue;
+            }
+            String from = rows.getString("FKTABLE_NAME").toLowerCase(Locale.ROOT);
+            String to = rows.getString("PKTABLE_NAME").toLowerCase(Locale.ROOT);
+            if (NAME.matcher(from).matches() && NAME.matcher(to).matches()) {
+                relations.add(new DbSpecDtos.Edge(from, to));
+            }
+        }
+    }
+
+    private void requireTable(Connection connection, String name) throws SQLException {
+        if (findTableComment(connection.getMetaData(), connection.getCatalog(), connection.getSchema(), name) == null) {
+            throw new BusinessException(DevPortalErrorCode.TABLE_NOT_FOUND);
         }
     }
 
@@ -243,15 +400,26 @@ public class DbCatalogService {
         return result;
     }
 
-    /** 테이블별 컬럼 수. 목록에서 한 번의 조회로 모두 센다. */
-    private Map<String, Integer> countColumns(DatabaseMetaData meta, Connection connection) throws SQLException {
+    /** JDBC 메타데이터를 순회하면서 컬럼 수와 첫 일치 이름을 함께 수집한다. */
+    private ColumnSearch readColumnSearch(DatabaseMetaData meta, Connection connection, String columnWord) throws SQLException {
         Map<String, Integer> counts = new HashMap<>();
+        Map<String, String> matches = new HashMap<>();
         try (ResultSet rs = meta.getColumns(connection.getCatalog(), connection.getSchema(), "%", "%")) {
             while (rs.next()) {
-                counts.merge(rs.getString("TABLE_NAME").toLowerCase(Locale.ROOT), 1, Integer::sum);
+                String table = rs.getString("TABLE_NAME").toLowerCase(Locale.ROOT);
+                counts.merge(table, 1, Integer::sum);
+                if (columnWord != null && !matches.containsKey(table)) {
+                    String column = rs.getString("COLUMN_NAME").toLowerCase(Locale.ROOT);
+                    if (column.contains(columnWord)) {
+                        matches.put(table, column);
+                    }
+                }
             }
         }
-        return counts;
+        return new ColumnSearch(counts, matches);
+    }
+
+    private record ColumnSearch(Map<String, Integer> counts, Map<String, String> matches) {
     }
 }
 
@@ -259,7 +427,7 @@ public class DbCatalogService {
  * [코드 리뷰] DB 명세 조회 서비스. 데이터 흐름: Controller → 권한·환경 확인 → JDBC DatabaseMetaData → 이름 소문자 정규화 → 응답 DTO.
  * - 보안 관련: 운영 비활성(설정), 이름 형식 검증과 패턴 이스케이프, 읽기 전용 → SonarQube·ZAP 점검 대상.
  * - 주의: H2 는 이름을 대문자로, MariaDB 는 원래 이름으로 돌려준다. 응답은 항상 소문자로 맞춘다.
- * - TODO:[개선안] ERD 그림과 Flyway 변경 이력은 별도 자료가 필요하다(현재는 테이블·컬럼·인덱스까지).
+ * - ERD는 실제 외래키로 구성한다. 테이블별 Flyway 변경 이력은 승인된 버전 매핑이 필요하다.
  *
  * [초보자 핵심 개념 2가지]
  * 1) DatabaseMetaData: JDBC 가 DB 의 구조(테이블·컬럼·인덱스)를 물어보는 표준 방법이다. 제품별 SQL 이 필요 없다.

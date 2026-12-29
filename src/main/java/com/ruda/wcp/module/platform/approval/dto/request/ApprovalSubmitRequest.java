@@ -46,6 +46,8 @@ public class ApprovalSubmitRequest {
     @Size(max = 30)
     private String formCode;
     private Long draftDeptId;
+    /** 결재선에 그대로 적용한 내 결재선 ID(선택). 상신 시 사용 횟수를 올린다. 본인 소유가 아니면 무시된다. */
+    private Long myLineId;
     private Long fileGrpId;
     private List<Long> fileIds = new ArrayList<>();
 

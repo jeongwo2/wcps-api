@@ -2,7 +2,7 @@ package com.ruda.wcp.module.master.calendar.dto.request;
 
 import java.time.LocalDate;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

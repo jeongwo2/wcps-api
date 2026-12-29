@@ -43,6 +43,8 @@ public interface MessageMapper {
      */
     long countMessageList(MessageSearchRequest condition);
 
+    List<CamelHashMap> selectMessageExport(MessageSearchRequest condition);
+
     /**
      * 메소드명 : selectMessageSummary
      * 하는 일  : Message Summary 조회 쿼리. 같은 id 의 XML SQL(#{} 바인딩)과 연결된다.
@@ -63,6 +65,12 @@ public interface MessageMapper {
      *  [사용처] MessageService 에서 호출
      * </pre>
      */
+    Long selectPlatformSystemId();
+
+    Message lockMessageById(@Param("id") Long id);
+
+    List<Message> lockMessageRows(@Param("msgCode") String msgCode);
+
     List<Message> selectMessageRows(@Param("msgCode") String msgCode);
 
     /**

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.global.util.WebRequestUtils;
 import com.ruda.wcp.module.mywork.meeting.dto.request.MeetingReservationRequest;
 import com.ruda.wcp.module.mywork.meeting.dto.response.MeetingAttendeeResponse;

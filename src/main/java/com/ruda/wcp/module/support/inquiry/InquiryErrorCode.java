@@ -16,7 +16,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum InquiryErrorCode implements ErrorCode {
     INVALID_STATE(HttpStatus.CONFLICT, "INQ_001", "접수 상태의 문의만 수정하거나 취소할 수 있습니다."),
-    VERSION_CONFLICT(HttpStatus.CONFLICT, "INQ_002", "다른 요청이 먼저 변경했습니다. 다시 조회한 뒤 처리해 주세요.");
+    VERSION_CONFLICT(HttpStatus.CONFLICT, "INQ_002", "다른 요청이 먼저 변경했습니다. 다시 조회한 뒤 처리해 주세요."),
+    NOT_CLOSABLE(HttpStatus.CONFLICT, "INQ_003", "답변 완료 상태의 문의만 종료할 수 있습니다.");
 
     private final HttpStatus status;
     private final String code;

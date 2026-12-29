@@ -29,7 +29,7 @@ public class AuthService {
     private final AuthMapper mapper;
     private final PasswordEncoder encoder;
     private final String dummyHash;
-    private final com.ruda.wcp.shared.log.LogRecorder logRecorder;
+    private final com.ruda.wcp.global.audit.LogRecorder logRecorder;
 
     /**
      * 메소드명 : AuthService
@@ -37,7 +37,7 @@ public class AuthService {
      * @param mapper 인증 Mapper
      * @param encoder 비밀번호 암호화·비교기
      */
-    public AuthService(AuthMapper mapper, PasswordEncoder encoder, com.ruda.wcp.shared.log.LogRecorder logRecorder) {
+    public AuthService(AuthMapper mapper, PasswordEncoder encoder, com.ruda.wcp.global.audit.LogRecorder logRecorder) {
         this.mapper = mapper;
         this.encoder = encoder;
         this.logRecorder = logRecorder;

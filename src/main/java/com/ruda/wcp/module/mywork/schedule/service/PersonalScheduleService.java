@@ -1,11 +1,14 @@
 package com.ruda.wcp.module.mywork.schedule.service;
 
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
+import com.ruda.wcp.global.api.PageCondition;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.DateTimeUtils;
 import com.ruda.wcp.global.validation.YesNo;
 import com.ruda.wcp.module.mywork.schedule.dto.request.PersonalScheduleDateRequest;
@@ -13,8 +16,8 @@ import com.ruda.wcp.module.mywork.schedule.dto.request.PersonalScheduleRequest;
 import com.ruda.wcp.module.mywork.schedule.dto.response.PersonalScheduleResponse;
 import com.ruda.wcp.module.mywork.schedule.mapper.PersonalScheduleMapper;
 import com.ruda.wcp.module.mywork.schedule.model.PersonalSchedule;
-import com.ruda.wcp.shared.auth.UserIdResolver;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
+import com.ruda.wcp.global.security.UserIdResolver;
+import com.ruda.wcp.global.security.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 
 /* 파일명: PersonalScheduleService.java
@@ -39,6 +42,32 @@ public class PersonalScheduleService {
         Long userId = userIdResolver.requireUserId(currentUserProvider.getLoginId());
         return mapper.list(userId, value.atDay(1), value.atEndOfMonth()).stream()
                 .map(PersonalScheduleResponse::from).toList();
+    }
+
+    /** 로그인 사용자 소유 일정의 상세 정보만 반환한다. */
+    public PersonalScheduleResponse get(Long id) {
+        Long userId = userIdResolver.requireUserId(currentUserProvider.getLoginId());
+        PersonalSchedule item = mapper.find(userId, id);
+        if (item == null) throw new BusinessException(CommonErrorCode.NOT_FOUND);
+        return PersonalScheduleResponse.from(item);
+    }
+
+    /** 기존 개인 일정 테이블에서 본인 할 일만 검색한다. */
+    public PageResponse<PersonalScheduleResponse> todos(String status, LocalDate dueFrom, LocalDate dueTo,
+            String priorityCode, String keyword, int page, int size, String sort) {
+        if (page < 1 || page > PageCondition.MAX_PAGE || size < 1 || size > PageCondition.MAX_SIZE
+                || (dueFrom != null && dueTo != null && dueFrom.isAfter(dueTo))
+                || (priorityCode != null && !priorityCode.isBlank())) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        PageCondition paging = new PageCondition();
+        paging.setPage(page);
+        paging.setSize(size);
+        Long userId = userIdResolver.requireUserId(currentUserProvider.getLoginId());
+        String search = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        long total = mapper.countTodos(userId, status, dueFrom, dueTo, search);
+        return PageResponse.ofLoaded(total, paging, () -> mapper.listTodos(userId, status, dueFrom, dueTo,
+                search, sort, size, paging.getOffset()).stream().map(PersonalScheduleResponse::from).toList());
     }
 
     /** 로그인 사용자 소유 일정 등록. */

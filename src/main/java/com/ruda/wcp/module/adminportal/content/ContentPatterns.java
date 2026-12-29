@@ -6,6 +6,9 @@ package com.ruda.wcp.module.adminportal.content;
  */
 public final class ContentPatterns {
 
+    /** FAQ 분류 허용값 (공통코드 FAQ_CATEGORY · tb_faq.ck_faq_category 와 동일: 인사·총무·IT·결재·표준·보안) */
+    public static final String FAQ_CATEGORY = "HR|GA|IT|APR|STD|SEC";
+
     /** 배너 유형 허용값 */
     public static final String BANNER_TYPE = "BANNER|POPUP";
 

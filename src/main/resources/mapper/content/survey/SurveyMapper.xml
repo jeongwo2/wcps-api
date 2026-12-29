@@ -31,7 +31,7 @@
                END AS target_cnt                                                                                                     /* 대상 인원 */
           FROM tb_board_post p
           JOIN tb_board b ON b.board_id = p.board_id AND b.board_code = 'BRD_SURVEY'
-                         AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+                         AND b.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
           LEFT JOIN tb_dept d ON d.dept_id = p.target_dept_id
           LEFT JOIN tb_survey_event_rsp r ON r.post_id = p.post_id AND r.user_id = #{userId} AND r.rsp_type_code = 'SURVEY'
          WHERE p.post_status_code = 'NORMAL'
@@ -65,6 +65,13 @@
            SET rsp_cntnt = #{answers}, updated_by = #{loginId}, updated_at = CURRENT_TIMESTAMP(3)
          WHERE post_id = #{postId} AND user_id = #{userId} AND rsp_type_code = 'SURVEY' AND status_code = 'DRAFT'
     </update>
+
+    <!-- .쿼리 Id: deleteDraft | .목적: 설문 본인 임시 응답만 삭제 | .사용처: SurveyService.deleteDraft -->
+    <delete id="deleteDraft">
+        /* deleteDraft: 본인 임시 응답 삭제 - 조건: postId, userId, SURVEY, DRAFT */
+        DELETE FROM tb_survey_event_rsp
+         WHERE post_id = #{postId} AND user_id = #{userId} AND rsp_type_code = 'SURVEY' AND status_code = 'DRAFT'
+    </delete>
 
     <update id="submitDraft">
         /* submitDraft: 제출 완료 처리(제출 일시를 created_at 에 기록) - 조건: postId, userId, DRAFT */

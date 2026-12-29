@@ -19,6 +19,8 @@
 
     <sql id="where">
         WHERE use_yn = 'Y'
+          AND doc_type_code IN
+          <foreach collection="c.allowedTypes" item="allowedType" open="(" separator="," close=")">#{allowedType}</foreach>
         <if test="c.type != null">AND doc_type_code = #{c.type}</if>
         <if test="c.keywordPattern != null">
             AND (LOWER(doc_code) LIKE #{c.keywordPattern} OR LOWER(title) LIKE #{c.keywordPattern}

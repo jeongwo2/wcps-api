@@ -3,6 +3,7 @@ package com.ruda.wcp.module.devportal.work.controller;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
@@ -16,7 +17,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.module.devportal.support.DevPage;
+import com.ruda.wcp.module.devportal.work.dto.DevWorkSearch;
 import com.ruda.wcp.module.devportal.work.dto.DevWorkRequests;
 import com.ruda.wcp.module.devportal.work.dto.DevWorkResponses;
 import com.ruda.wcp.module.devportal.work.service.DevWorkService;
@@ -61,9 +64,25 @@ public class DevWorkController {
      */
     @Operation(summary = "개발 홈 요약(오늘 마감·기한 초과·PR 검토 대기·다가오는 일정·최근 빌드)")
     @GetMapping("/home")
-    public CommonResponse<DevWorkResponses.Home> getHome() {
-        log.info("[Controller] DevWorkController.getHome request");
-        return CommonResponse.ok(devWorkService.getHome());
+    public CommonResponse<DevWorkResponses.Home> getHome(
+            @RequestParam(required = false) @Pattern(regexp = "[0-9]{4}-(0[1-9]|1[0-2])") String month,
+            @RequestParam(required = false) Set<DevWorkResponses.WidgetCode> widgets) {
+        return CommonResponse.ok(devWorkService.getHome(month, widgets));
+    }
+
+    @GetMapping("/builds")
+    public CommonResponse<DevPage<DevWorkResponses.BuildRow>> getBuilds(@Valid DevWorkSearch.Builds condition) {
+        return CommonResponse.ok(devWorkService.getBuilds(condition));
+    }
+
+    @GetMapping(value = "/tasks", params = "tab")
+    public CommonResponse<DevPage<DevWorkResponses.TaskRow>> getTaskPage(@Valid DevWorkSearch.Tasks condition) {
+        return CommonResponse.ok(devWorkService.getTaskPage(condition));
+    }
+
+    @GetMapping("/tasks/{taskId}")
+    public CommonResponse<DevWorkResponses.TaskDetail> getTask(@PathVariable @Positive Long taskId) {
+        return CommonResponse.ok(devWorkService.getTask(taskId));
     }
 
     /**

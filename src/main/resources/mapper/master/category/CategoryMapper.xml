@@ -30,7 +30,7 @@
         SELECT <include refid="categoryColumns"/>
           FROM tb_category c                                         /* [공통 분류] */
           LEFT JOIN tb_category p ON p.category_id = c.parent_category_id   /* 상위 분류 코드 */
-         WHERE c.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE c.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
          ORDER BY c.category_code
          LIMIT 1000
     </select>
@@ -41,7 +41,7 @@
           FROM tb_category c                                         /* [공통 분류] */
           LEFT JOIN tb_category p ON p.category_id = c.parent_category_id   /* 상위 분류 코드 */
          WHERE c.category_id = #{categoryId}                         /* PK 조건 */
-           AND c.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND c.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </select>
 
     <select id="selectCategoryByCode" resultType="com.ruda.wcp.module.master.category.model.Category">
@@ -53,7 +53,7 @@
              , sort_ordr                                       /* 같은 상위 안의 정렬 순서 */
              , use_yn                                          /* 사용 여부(Y/N) */
           FROM tb_category                                           /* [공통 분류] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND category_code = #{categoryCode}                       /* 분류 코드 */
     </select>
 
@@ -67,7 +67,7 @@
              , use_yn                                          /* 사용 여부(Y/N) */
           FROM tb_category                                           /* [공통 분류] */
          WHERE category_id = #{categoryId}                           /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </select>
 
     <select id="countChildren" resultType="int">
@@ -90,7 +90,7 @@
              , created_by                                      /* 최초 생성자 ID */
              , updated_by                                      /* 최종 수정자 ID */
         ) VALUES (
-               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
+               <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
                #{categoryCode}                                 /* 분류 코드 */
              , #{parentCategoryId}                             /* 상위 분류 ID(최상위는 NULL) */
              , #{categoryNm}                                   /* 분류명 */
@@ -111,14 +111,14 @@
              , updated_at         = CURRENT_TIMESTAMP(3)             /* 변경 일시 */
              , updated_by         = #{updatedBy}                     /* 변경자 */
          WHERE category_id = #{categoryId}                           /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </update>
 
     <delete id="deleteCategory">
         /* deleteCategory: 분류 삭제 - 조건: categoryId, 시스템 WCP */
         DELETE FROM tb_category                                      /* [공통 분류] */
          WHERE category_id = #{categoryId}                           /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </delete>
 
 </mapper>

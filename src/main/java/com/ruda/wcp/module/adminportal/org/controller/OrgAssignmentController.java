@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.adminportal.org.dto.OrgDtos;
 import com.ruda.wcp.module.adminportal.org.service.OrgAssignmentService;
 
@@ -56,7 +56,7 @@ public class OrgAssignmentController {
      * @param activeOnly 쿼리 파라미터
      * @return 공통 응답(CommonResponse) - List<OrgDtos.Concurrent>
      * <pre>
-     *  [사용처] 화면(프런트)에서 GET /api/admin/concurrent-posts 호출
+     *  [사용처] 인사발령 관리의 겸직 탭에서 GET /api/admin/concurrent-posts 호출
      * </pre>
      */
     @Operation(summary = "겸직 목록(사용자·부서 필터, 현재 적용만 선택)")
@@ -73,7 +73,7 @@ public class OrgAssignmentController {
      * @param request 요청 본문(Bean Validation 검증 대상)
      * @return 공통 응답(CommonResponse) - OrgDtos.Concurrent
      * <pre>
-     *  [사용처] 화면(프런트)에서 POST /api/admin/concurrent-posts 호출
+     *  [사용처] 인사발령 관리의 겸직 탭에서 POST /api/admin/concurrent-posts 호출
      * </pre>
      */
     @Operation(summary = "겸직 등록(기간이 겹치는 같은 사용자·부서 중복 거부)")
@@ -91,7 +91,7 @@ public class OrgAssignmentController {
      * @param request 요청 본문(Bean Validation 검증 대상)
      * @return 공통 응답(CommonResponse) - OrgDtos.Concurrent
      * <pre>
-     *  [사용처] 화면(프런트)에서 PUT /api/admin/concurrent-posts/{concId} 호출
+     *  [사용처] 인사발령 관리의 겸직 탭에서 PUT /api/admin/concurrent-posts/{concId} 호출
      * </pre>
      */
     @Operation(summary = "겸직 수정(직책·기간·비고)")
@@ -108,7 +108,7 @@ public class OrgAssignmentController {
      * @param concId 경로 변수
      * @return 공통 응답(CommonResponse) - Void
      * <pre>
-     *  [사용처] 화면(프런트)에서 DELETE /api/admin/concurrent-posts/{concId} 호출
+     *  [사용처] 인사발령 관리의 겸직 탭에서 DELETE /api/admin/concurrent-posts/{concId} 호출
      * </pre>
      */
     @Operation(summary = "겸직 삭제(사용 안 함 처리)")

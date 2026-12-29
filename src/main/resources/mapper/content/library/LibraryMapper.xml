@@ -21,7 +21,7 @@
 
     <sql id="fileSearchWhere">
         <where>
-            AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            AND g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
             AND g.ref_type = 'LIBRARY'                               /* 통합 자료실 파일만 */
             AND f.del_yn = 'N'                                       /* 논리 삭제 제외 */
             <if test="name != null and name != ''">
@@ -71,7 +71,7 @@
              , f.created_at                                    /* 최초 생성 일시 */
         <include refid="fileSearchFrom"/>
          WHERE f.file_id = #{fileId}                                 /* PK 조건 */
-           AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND g.ref_type = 'LIBRARY'                                /* 통합 자료실 파일만 */
            AND f.del_yn = 'N'                                        /* 논리 삭제 제외 */
     </select>
@@ -80,7 +80,7 @@
         /* selectGroupId: 분류 그룹 PK - 조건: 시스템 WCP, LIBRARY, category (없으면 NULL) */
         SELECT MIN(file_grp_id)
           FROM tb_file_grp                                           /* [파일 그룹] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND ref_type = 'LIBRARY'                                  /* 통합 자료실 */
            AND ref_id = #{category}                                  /* 분류 */
     </select>
@@ -89,7 +89,7 @@
             useGeneratedKeys="true" keyProperty="fileGrpId" keyColumn="file_grp_id">
         /* insertGroup: 분류 그룹 등록 - 값: refType, refId */
         INSERT INTO tb_file_grp (sys_id, ref_type, ref_id, created_by)   /* [파일 그룹] */
-        VALUES (<include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, #{refType}, #{refId}, #{createdBy})
+        VALUES (<include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>, #{refType}, #{refId}, #{createdBy})
     </insert>
 
     <select id="countAllowedExtension" resultType="int">
@@ -97,7 +97,7 @@
         SELECT COUNT(*)
           FROM tb_file_policy_ext e                                  /* [허용 확장자] */
           JOIN tb_file_policy p ON p.file_policy_id = e.file_policy_id   /* [파일 업로드 정책] */
-         WHERE p.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE p.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND p.use_yn = 'Y'                                        /* 사용 중인 정책만 */
            AND e.file_extn = #{fileExtn}                             /* 소문자 확장자 */
     </select>
@@ -157,7 +157,7 @@
            AND del_yn = 'N'                                          /* 이미 삭제된 건 제외 */
            AND file_grp_id IN (SELECT file_grp_id FROM tb_file_grp
                                 WHERE ref_type = 'LIBRARY'
-                                  AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>)   /* 통합 자료실 파일만 */
+                                  AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>)   /* 통합 자료실 파일만 */
     </update>
 
     <!--
@@ -170,7 +170,7 @@
     <sql id="portalLibraryFrom">
           FROM tb_board_post p                                       /* [게시물] */
           JOIN tb_board b ON b.board_id = p.board_id AND b.board_code = 'BRD_LIBRARY'   /* [게시판] 사내 자료실 */
-                         AND b.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+                         AND b.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
                          AND b.use_yn = 'Y'
     </sql>
 

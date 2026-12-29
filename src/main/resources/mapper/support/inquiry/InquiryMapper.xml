@@ -16,7 +16,7 @@
            AND u.use_yn = 'Y' AND u.status_code = 'ACTIVE' AND u.lock_yn = 'N'
            AND ag.use_yn = 'Y' AND m.use_yn = 'Y'
            AND m.menu_code = 'CMN_HELP'
-           AND m.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND m.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND (ua.valid_from IS NULL OR ua.valid_from &lt;= CURRENT_DATE)
            AND (ua.valid_to IS NULL OR ua.valid_to &gt;= CURRENT_DATE)
         <choose>
@@ -33,7 +33,7 @@
         /* countRelatedScreen: 관련 화면 검증 - 조건: 메뉴 코드, WCP */
         SELECT COUNT(*) FROM tb_menu /* 메뉴 */
          WHERE menu_code = #{screenCode}
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND use_yn = 'Y' AND menu_type_code != 'group'
     </select>
 
@@ -43,6 +43,17 @@
         answer_body /* 답변 */, answered_at /* 답변 시각 */, answered_by /* 답변자 */,
         created_at, created_by, updated_at, updated_by /* 감사 */
     </sql>
+
+    <select id="selectOwnedSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT COUNT(*) AS total,
+               COALESCE(SUM(CASE WHEN status_code = 'RECEIVED' THEN 1 ELSE 0 END), 0) AS received,
+               COALESCE(SUM(CASE WHEN status_code = 'IN_PROGRESS' THEN 1 ELSE 0 END), 0) AS in_progress,
+               COALESCE(SUM(CASE WHEN status_code = 'ANSWERED' THEN 1 ELSE 0 END), 0) AS answered,
+               COALESCE(SUM(CASE WHEN status_code = 'CLOSED' THEN 1 ELSE 0 END), 0) AS closed,
+               COALESCE(SUM(CASE WHEN status_code = 'CANCELED' THEN 1 ELSE 0 END), 0) AS canceled
+          FROM tb_inquiry
+         WHERE requester_id = #{requesterId}
+    </select>
 
     <sql id="ownedSearch">
         WHERE requester_id = #{requesterId} /* 소유권은 COUNT에도 동일하게 적용 */
@@ -118,5 +129,24 @@
            SET status_code = 'CANCELED', updated_at = <include refid="nextVersion"/>, updated_by = #{updatedBy}
          WHERE inquiry_id = #{inquiryId} AND requester_id = #{requesterId}
            AND status_code = 'RECEIVED' AND updated_at = #{version}
+    </update>
+
+    <!-- .쿼리 Id: closeInquiry / .목적: 답변 완료 문의를 사용자가 종료(해결됐어요) / .사용처: InquiryService.closeInquiry
+         .기능: 답변 컬럼은 그대로 두고 상태만 변경(ck_tb_inquiry_answer 유지) / .Request: requesterId, inquiryId, version, updatedBy / .Response: int -->
+    <update id="closeInquiry">
+        /* closeInquiry: 문의 종료 - 조건: ID, 작성자, ANSWERED, version */
+        UPDATE tb_inquiry /* 문의 */
+           SET status_code = 'CLOSED', updated_at = <include refid="nextVersion"/>, updated_by = #{updatedBy}
+         WHERE inquiry_id = #{inquiryId} AND requester_id = #{requesterId}
+           AND status_code = 'ANSWERED' AND updated_at = #{version}
+    </update>
+
+    <!-- .쿼리 Id: closeAnsweredBefore / .목적: 답변 후 기준 시각까지 반응 없는 문의 자동 종료 / .사용처: InquiryAutoCloseService
+         .기능: 조건부 단일 UPDATE 로 중복 실행·동시 종료에도 안전 / .Request: cutoff, updatedBy / .Response: 종료 건수 -->
+    <update id="closeAnsweredBefore">
+        /* closeAnsweredBefore: 문의 자동 종료 - 조건: ANSWERED, answered_at &lt; cutoff */
+        UPDATE tb_inquiry /* 문의 */
+           SET status_code = 'CLOSED', updated_at = <include refid="nextVersion"/>, updated_by = #{updatedBy}
+         WHERE status_code = 'ANSWERED' AND answered_at &lt; #{cutoff}
     </update>
 </mapper>

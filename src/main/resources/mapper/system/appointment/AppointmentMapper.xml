@@ -109,11 +109,11 @@
              , COALESCE(ue.dept_id, u.dept_id) AS dept_id, d.dept_nm
              , COALESCE(ue.position_code, u.position_code) AS position_code
              , COALESCE(ue.duty_code, u.duty_code) AS duty_code
-             , <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameColumns"/>
+             , <include refid="com.ruda.wcp.global.code.PlatformSql.userCodeNameColumns"/>
           FROM tb_user u                                     /* [사용자] */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userProfileJoin"/>
           LEFT JOIN tb_dept d ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)   /* [부서] 현재 원소속 */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameJoins"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userCodeNameJoins"/>
          WHERE u.user_id = #{userId}
     </select>
 
@@ -123,7 +123,7 @@
           FROM tb_cmmn_code c                                /* [공통코드] */
           JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id   /* [코드그룹] */
          WHERE g.code_grp_code = #{grpCode}
-           AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
     </select>
 
     <!-- 겸직 현황 공통 FROM/WHERE (기준일에 유효한 겸직) -->
@@ -179,7 +179,7 @@
           FROM tb_cmmn_code c
           JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
          WHERE g.code_grp_code = #{grpCode}
-           AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND c.code_val = #{codeVal} AND c.use_yn = 'Y'
     </select>
 
@@ -289,6 +289,7 @@
         UPDATE tb_user_transfer
            SET transfer_status_code = 'FAILED', fail_reason = #{failReason}, version = version + 1, updated_by = #{actor}
          WHERE transfer_id = #{apptId} AND transfer_status_code IN ('PLANNED', 'FAILED')
+        <if test="version != null">AND version = #{version}</if>
     </update>
 
     <select id="selectDueIds" resultType="long">

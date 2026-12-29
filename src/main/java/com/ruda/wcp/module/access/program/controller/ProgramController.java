@@ -13,11 +13,28 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import com.ruda.wcp.global.util.SecureFileUtils;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDateTime;
+import com.ruda.wcp.global.api.AvailabilityResponse;
+import com.ruda.wcp.global.validation.UpperSnakeCode;
+import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageCondition;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.module.access.program.ProgramPatterns;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.access.program.dto.request.ApiPermissionSaveRequest;
 import com.ruda.wcp.module.access.program.dto.request.ProgramSaveRequest;
 import com.ruda.wcp.module.access.program.dto.request.ProgramSearchRequest;
@@ -43,7 +60,7 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "프로그램·API 관리")
 @Slf4j
 @RestController
-@RequestMapping("/api/access")
+@RequestMapping("/api")
 @RequiredArgsConstructor
 public class ProgramController {
 
@@ -59,10 +76,74 @@ public class ProgramController {
      * </pre>
      */
     @Operation(summary = "프로그램·API 목록 조회")
-    @GetMapping("/programs")
+    @GetMapping("/access/programs")
     public CommonResponse<PageResponse<ProgramResponse>> getPrograms(@Valid @ModelAttribute ProgramSearchRequest condition) {
         log.info("[Controller] ProgramController.getPrograms request");
         return CommonResponse.ok(programService.getPrograms(condition));
+    }
+
+    @GetMapping({"/amm/programs/excel", "/amm/programs/export"})
+    public ResponseEntity<byte[]> exportPrograms(@Valid @ModelAttribute ProgramSearchRequest condition) {
+        var file = programService.exportPrograms(condition);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, SecureFileUtils.attachmentHeader(file.fileName()))
+                .body(file.content());
+    }
+
+    @GetMapping({ "/access/programs/{progId}", "/amm/programs/{progId}" })
+    public CommonResponse<ProgramResponse> getProgram(@PathVariable @Positive Long progId) {
+        return CommonResponse.ok(programService.getProgram(progId));
+    }
+
+    @GetMapping("/amm/programs/{progId}/apis")
+    public CommonResponse<List<ProgramResponse.ApiMapping>> getProgramApis(@PathVariable @Positive Long progId) {
+        return CommonResponse.ok(programService.getProgram(progId).apiMappings());
+    }
+
+    @GetMapping("/amm/programs/{progId}/menus")
+    public CommonResponse<List<ProgramService.LinkedMenu>> getLinkedMenus(@PathVariable @Positive Long progId) {
+        return CommonResponse.ok(programService.getLinkedMenus(progId));
+    }
+
+    @GetMapping("/amm/programs/{progId}/histories")
+    public CommonResponse<PageResponse<ProgramService.ProgramHistory>> getHistories(@PathVariable @Positive Long progId,
+            @Valid @ModelAttribute PageCondition page) {
+        return CommonResponse.ok(programService.getHistories(progId, page));
+    }
+
+    @GetMapping("/amm/programs/api-catalog")
+    public CommonResponse<List<ProgramService.ApiCandidate>> getApiCatalog(
+            @RequestParam("sys_id") @Positive Long sysId,
+            @RequestParam(name = "http_method", required = false) @Pattern(regexp = ProgramPatterns.HTTP_METHOD) String method,
+            @RequestParam(required = false) @Size(max = 255) String path,
+            @RequestParam(name = "unmapped_only", defaultValue = "false") boolean unmappedOnly) {
+        return CommonResponse.ok(programService.getApiCatalog(sysId, method, path, unmappedOnly));
+    }
+
+    @PostMapping("/amm/programs/route-check")
+    public CommonResponse<ProgramService.RouteAvailability> checkRoute(@Valid @RequestBody RouteCheck request) {
+        return CommonResponse.ok(programService.checkRoute(request.sysId(), request.httpMethod(),
+                request.apiPathPattern(), request.excludeProgramId()));
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record RouteCheck(@NotNull @Positive Long sysId,
+            @NotBlank @Pattern(regexp = ProgramPatterns.HTTP_METHOD) String httpMethod,
+            @NotBlank @Size(max = 255) @Pattern(regexp = ProgramPatterns.MAP_PATH) String apiPathPattern,
+            @Positive Long excludeProgramId) {}
+
+    @GetMapping("/amm/programs/check-code")
+    public CommonResponse<AvailabilityResponse> checkCode(
+            @RequestParam("program_code") @UpperSnakeCode @Size(min = 1, max = 50) String code) {
+        return CommonResponse.ok(programService.checkCode(code));
+    }
+
+    @DeleteMapping("/amm/programs/{progId}")
+    public CommonResponse<Void> deleteAdminProgram(@PathVariable @Positive Long progId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime version) {
+        programService.deleteProgram(progId, version);
+        return CommonResponse.ok();
     }
 
     /**
@@ -75,7 +156,7 @@ public class ProgramController {
      * </pre>
      */
     @Operation(summary = "프로그램·API 등록")
-    @PostMapping("/programs")
+    @PostMapping({ "/access/programs", "/amm/programs" })
     @ResponseStatus(HttpStatus.CREATED)
     public CommonResponse<ProgramResponse> createProgram(@Valid @RequestBody ProgramSaveRequest request) {
         log.info("[Controller] ProgramController.createProgram request");
@@ -93,7 +174,7 @@ public class ProgramController {
      * </pre>
      */
     @Operation(summary = "프로그램·API 수정")
-    @PutMapping("/programs/{progId}")
+    @PutMapping({ "/access/programs/{progId}", "/amm/programs/{progId}" })
     public CommonResponse<ProgramResponse> updateProgram(@PathVariable @Positive Long progId, @Valid @RequestBody ProgramSaveRequest request) {
         log.info("[Controller] ProgramController.updateProgram request");
         return CommonResponse.ok(programService.updateProgram(progId, request));
@@ -109,7 +190,7 @@ public class ProgramController {
      * </pre>
      */
     @Operation(summary = "프로그램·API 삭제")
-    @DeleteMapping("/programs/{progId}")
+    @DeleteMapping("/access/programs/{progId}")
     public CommonResponse<Void> deleteProgram(@PathVariable @Positive Long progId) {
         log.info("[Controller] ProgramController.deleteProgram request");
         programService.deleteProgram(progId);
@@ -122,11 +203,11 @@ public class ProgramController {
      * @param authorGrpId 경로 변수
      * @return 공통 응답(CommonResponse) - List<ApiPermissionResponse>
      * <pre>
-     *  [사용처] 화면(프런트)에서 GET /api/access/roles/{authorGrpId}/api-permissions 호출
+     *  [사용처] 역할 관리의 권한설정 > API 권한에서 선택한 역할의 호출 허용 목록 조회
      * </pre>
      */
     @Operation(summary = "권한그룹의 API 호출 허용 조회 (사용 중인 모든 API, 기록 없으면 N)")
-    @GetMapping("/roles/{authorGrpId}/api-permissions")
+    @GetMapping({ "/access/roles/{authorGrpId}/api-permissions", "/amm/roles/{authorGrpId}/api-permissions" })
     public CommonResponse<List<ApiPermissionResponse>> getApiPermissions(@PathVariable @Positive Long authorGrpId) {
         log.info("[Controller] ProgramController.getApiPermissions request");
         return CommonResponse.ok(programService.getApiPermissions(authorGrpId));
@@ -143,7 +224,7 @@ public class ProgramController {
      * </pre>
      */
     @Operation(summary = "권한그룹의 API 호출 허용 일괄 저장")
-    @PutMapping("/roles/{authorGrpId}/api-permissions")
+    @PutMapping({ "/access/roles/{authorGrpId}/api-permissions", "/amm/roles/{authorGrpId}/api-permissions" })
     public CommonResponse<Void> saveApiPermissions(@PathVariable @Positive Long authorGrpId,
             @Valid @RequestBody ApiPermissionSaveRequest request) {
         log.info("[Controller] ProgramController.saveApiPermissions request");

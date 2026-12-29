@@ -2,7 +2,7 @@ package com.ruda.wcp.module.access.userrole.dto.request;
 
 import java.time.LocalDate;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -19,4 +19,8 @@ public class UserAuthorityHistorySearchRequest extends PageCondition {
     private LocalDate fromDate;
 
     private LocalDate toDate;
+
+    private AuthorityAction actionCode;
+
+    public enum AuthorityAction { GRANT, UPDATE_PERIOD, REVOKE, EXPIRE }
 }

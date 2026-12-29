@@ -1,6 +1,12 @@
 package com.ruda.wcp.module.access.program.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
+
+import com.ruda.wcp.global.api.AvailabilityResponse;
+import com.ruda.wcp.global.excel.ExcelUtils;
+import com.ruda.wcp.global.excel.ExcelUtils.ExcelColumn;
+import com.ruda.wcp.global.api.ExportFile;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -10,7 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageCondition;
+import com.ruda.wcp.global.api.PageResponse;
+import com.ruda.wcp.global.audit.HistoryRecorder;
+import com.ruda.wcp.global.audit.HistoryMapper;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.module.access.program.ProgramErrorCode;
 import com.ruda.wcp.module.access.program.ProgramPatterns;
@@ -21,7 +30,7 @@ import com.ruda.wcp.module.access.program.dto.response.ApiPermissionResponse;
 import com.ruda.wcp.module.access.program.dto.response.ProgramResponse;
 import com.ruda.wcp.module.access.program.mapper.ProgramMapper;
 import com.ruda.wcp.module.access.program.model.Program;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,7 +53,63 @@ import lombok.extern.slf4j.Slf4j;
 public class ProgramService {
 
     private final ProgramMapper programMapper;
+    private static final String HISTORY_TARGET = "PROGRAM";
     private final AdministratorChecker administratorChecker;
+    private final HistoryRecorder historyRecorder;
+    private final HistoryMapper historyMapper;
+
+    public record LinkedMenu(Long menuId, String menuCode, String menuNm, Long sysId, String useYn, long roleCount) {}
+    public record ProgramHistory(Long id, LocalDateTime changedAt, String actor, String action,
+            String before, String after) {}
+
+    public List<LinkedMenu> getLinkedMenus(Long progId) {
+        administratorChecker.requireAdministrator();
+        findSummary(progId);
+        return programMapper.selectLinkedMenus(progId).stream()
+                .map(row -> new LinkedMenu(row.getLong("menuId"), row.getString("menuCode"), row.getString("menuNm"),
+                        row.getLong("sysId"), row.getString("useYn"), row.getLong("roleCount", 0L)))
+                .toList();
+    }
+
+    public PageResponse<ProgramHistory> getHistories(Long progId, PageCondition page) {
+        administratorChecker.requireAdministrator();
+        return PageResponse.ofLoaded(historyMapper.countResourceHistory(HISTORY_TARGET, progId, null), page,
+                () -> historyMapper.selectResourceHistory(HISTORY_TARGET, progId, null, page).stream()
+                        .map(row -> new ProgramHistory(row.getLong("id"), row.getLocalDateTime("changedAt"),
+                                row.getString("actor"), row.getString("action"), row.getString("beforeText"),
+                                row.getString("afterText"))).toList());
+    }
+
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ApiCandidate(String httpMethod, String path, String apiNm, String ownerProgramCode) {}
+
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record RouteAvailability(boolean available, String ownerProgramCode) {}
+
+    public List<ApiCandidate> getApiCatalog(Long sysId, String method, String path, boolean unmappedOnly) {
+        administratorChecker.requireAdministrator();
+        return programMapper.selectApiCatalog(sysId, method, path, unmappedOnly).stream()
+                .map(row -> new ApiCandidate(row.getString("httpMethod"), row.getString("progUrl"),
+                        row.getString("progNm"), row.getString("ownerProgramCode"))).toList();
+    }
+
+    public RouteAvailability checkRoute(Long sysId, String method, String path, Long excludeProgramId) {
+        administratorChecker.requireAdministrator();
+        requireSafePath(path);
+        String owner = programMapper.selectRouteOwner(sysId, method, path, excludeProgramId);
+        return new RouteAvailability(owner == null, owner);
+    }
+
+    private void record(ProgramResponse before, ProgramResponse after, String action) {
+        ProgramResponse subject = after == null ? before : after;
+        historyRecorder.recordMasterChange(HISTORY_TARGET, subject.progCode(), subject.progId(), action,
+                describe(before), describe(after));
+    }
+
+    private static String describe(ProgramResponse row) {
+        return row == null ? null : StringUtils.truncate(row.progNm() + " | " + row.progType()
+                + " | 사용=" + row.useYn() + " | API " + row.apiMappings().size() + "건", 500);
+    }
 
     /**
      * 메소드명 : getPrograms
@@ -67,6 +132,31 @@ public class ProgramService {
         List<ProgramResponse> content = rows.stream()
                 .map(row -> ProgramResponse.from(row, mappings.getOrDefault(row.getLong("progId"), List.of()))).toList();
         return PageResponse.of(content, totalCount, condition);
+    }
+
+    public ExportFile exportPrograms(ProgramSearchRequest condition) {
+        administratorChecker.requireAdministrator();
+        List<CamelHashMap> rows = programMapper.selectProgramExport(condition);
+        if (rows.size() > 10_000) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        return ExcelUtils.toExportFile("programs.xlsx", "프로그램", List.of(
+                new ExcelColumn<>("프로그램 코드", row -> row.getString("progCode")),
+                new ExcelColumn<>("프로그램 이름", row -> row.getString("progNm")),
+                new ExcelColumn<>("유형", row -> row.getString("progTypeCd")),
+                new ExcelColumn<>("경로", row -> row.getString("progUrl")),
+                new ExcelColumn<>("사용 여부", row -> row.getString("useYn"))), rows);
+    }
+
+    /** [1 단계] 상세와 API 연결 목록은 목록 화면과 같은 응답 변환을 사용한다. */
+    public ProgramResponse getProgram(Long progId) {
+        administratorChecker.requireAdministrator();
+        return findSummary(progId);
+    }
+
+    public AvailabilityResponse checkCode(String code) {
+        administratorChecker.requireAdministrator();
+        return new AvailabilityResponse(code, programMapper.countProgramByCode(code) == 0);
     }
 
     /**
@@ -96,7 +186,9 @@ public class ProgramService {
         log.info("[PROGRAM] 등록 완료: progId={}, type={}", program.getProgId(), program.getProgTypeCd());
         linkMenu(program.getProgId(), menuId, loginId);
         replaceMappings(program.getProgId(), request, loginId);
-        return findSummary(program.getProgId());
+        ProgramResponse saved = findSummary(program.getProgId());
+        record(null, saved, HistoryRecorder.MASTER_CREATE);
+        return saved;
     }
 
     /**
@@ -113,7 +205,8 @@ public class ProgramService {
     @Transactional
     public ProgramResponse updateProgram(Long progId, ProgramSaveRequest request) {
         String loginId = administratorChecker.requireAdministrator();
-        findSummary(progId);
+        lockProgram(progId, request.getVersion());
+        ProgramResponse before = findSummary(progId);
         requireValidUrl(request);
         Long menuId = findMenuId(request.getMenuCode());
         Program program = request.toModel(progId);
@@ -122,12 +215,14 @@ public class ProgramService {
         log.info("[PROGRAM] 수정 완료: progId={}", progId);
         linkMenu(progId, menuId, loginId);
         replaceMappings(progId, request, loginId);
-        return findSummary(progId);
+        ProgramResponse saved = findSummary(progId);
+        record(before, saved, HistoryRecorder.MASTER_UPDATE);
+        return saved;
     }
 
     /**
      * 메소드명 : deleteProgram
-     * 하는 일  : API 를 삭제한다. FK 가 없는 환경에서도 참조가 남지 않도록 메뉴 연결·권한 연결을 먼저 지운 뒤 본체를 지운다.
+     * 하는 일  : 메뉴·역할 권한에 연결되지 않은 프로그램과 해당 프로그램의 API 연결을 삭제한다.
      * @param progId API PK
      * @throws BusinessException PROGRAM_NOT_FOUND, COM_403
      * <pre>
@@ -136,13 +231,32 @@ public class ProgramService {
      */
     @Transactional
     public void deleteProgram(Long progId) {
+        deleteProgram(progId, null);
+    }
+
+    @Transactional
+    public void deleteProgram(Long progId, LocalDateTime version) {
         administratorChecker.requireAdministrator();
-        findSummary(progId);
+        lockProgram(progId, version);
+        // 프로그램 삭제로 접근 권한이나 메뉴 연결이 함께 없어지지 않도록 먼저 해제해야 한다.
+        if (programMapper.countProgramLinks(progId) > 0) {
+            throw new BusinessException(ProgramErrorCode.PROGRAM_IN_USE);
+        }
+        ProgramResponse before = findSummary(progId);
         programMapper.deleteApiMappings(progId);
-        programMapper.deleteMenuLinks(progId); // FK 가 없는 환경에서도 같게 동작하도록 연결 행을 먼저 지운다
-        programMapper.deleteAuthorLinksByProgram(progId);
         programMapper.deleteProgram(progId);
+        record(before, null, HistoryRecorder.MASTER_DELETE);
         log.info("[API] 삭제 완료: progId={}", progId);
+    }
+
+    private void lockProgram(Long progId, LocalDateTime version) {
+        CamelHashMap row = programMapper.lockProgram(progId);
+        if (row == null) {
+            throw new BusinessException(ProgramErrorCode.PROGRAM_NOT_FOUND);
+        }
+        if (version != null && !version.equals(row.getLocalDateTime("updatedAt"))) {
+            throw new BusinessException(CommonErrorCode.CONFLICT);
+        }
     }
 
     /**

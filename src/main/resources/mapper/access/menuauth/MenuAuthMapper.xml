@@ -180,7 +180,7 @@
         <include refid="holderSource"/>
                ) h
           JOIN tb_user u ON u.user_id = h.user_id
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userProfileJoin"/>
           LEFT JOIN tb_dept d ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)
         <where>
             <if test="c.keyword != null">

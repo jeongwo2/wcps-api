@@ -12,8 +12,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.system.userleave.dto.request.LeaveSaveRequest;
 import com.ruda.wcp.module.system.userleave.dto.request.LeaveSearchRequest;
 import com.ruda.wcp.module.system.userleave.dto.response.LeaveResponse;

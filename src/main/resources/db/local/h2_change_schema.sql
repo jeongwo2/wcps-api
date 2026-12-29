@@ -1085,7 +1085,6 @@ CREATE TABLE IF NOT EXISTS tb_svc_request (
     updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     updated_by VARCHAR(50) NOT NULL,
     CONSTRAINT pk_tb_svc_request PRIMARY KEY (svc_req_id),
-    CONSTRAINT ck_svc_request_type CHECK (svc_type_code IN ('IT', 'GA', 'HR', 'ETC')),
     CONSTRAINT ck_svc_request_status CHECK (status_code IN ('REQUESTED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED', 'CANCELED'))
 );
 ALTER TABLE tb_svc_request ADD CONSTRAINT IF NOT EXISTS fk_svc_request_user FOREIGN KEY (requester_id) REFERENCES tb_user (user_id);

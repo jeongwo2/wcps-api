@@ -17,8 +17,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.AvailabilityResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.AvailabilityResponse;
 import com.ruda.wcp.global.validation.UpperSnakeCode;
 import com.ruda.wcp.module.access.role.dto.request.MenuPermissionSaveRequest;
 import com.ruda.wcp.module.access.role.dto.request.RoleDeleteRequest;
@@ -51,7 +51,7 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "권한그룹 관리")
 @Slf4j
 @RestController
-@RequestMapping("/api/access/roles")
+@RequestMapping({ "/api/access/roles", "/api/amm/roles" })
 @RequiredArgsConstructor
 public class RoleController {
 

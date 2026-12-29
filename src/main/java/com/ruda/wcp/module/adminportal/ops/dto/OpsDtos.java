@@ -5,7 +5,7 @@ import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.util.CamelHashMap;
 
 import jakarta.validation.constraints.NotBlank;
@@ -31,7 +31,7 @@ public final class OpsDtos {
     @Getter
     @Setter
     public static class InquirySearch extends PageCondition {
-        @Pattern(regexp = "^$|RECEIVED|IN_PROGRESS|ANSWERED|CANCELED")
+        @Pattern(regexp = "^$|RECEIVED|IN_PROGRESS|ANSWERED|CLOSED|CANCELED")
         private String status;
 
         @Size(max = 50)

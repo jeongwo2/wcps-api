@@ -18,8 +18,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.module.access.usergroup.dto.request.AuthGroupLinkRequest;
 import com.ruda.wcp.module.access.usergroup.dto.request.AuthGroupSearchRequest;
@@ -35,7 +35,7 @@ import com.ruda.wcp.module.access.usergroup.dto.response.AuthGroupCandidateRespo
 import com.ruda.wcp.module.access.usergroup.dto.response.MemberAddResultResponse;
 import com.ruda.wcp.module.access.usergroup.dto.response.MemberCandidateResponse;
 import com.ruda.wcp.module.access.usergroup.dto.response.UserGroupAuthResponse;
-import com.ruda.wcp.global.response.ExportFile;
+import com.ruda.wcp.global.api.ExportFile;
 import com.ruda.wcp.module.access.usergroup.dto.response.UserGroupMemberResponse;
 import com.ruda.wcp.module.access.usergroup.dto.response.UserGroupResponse;
 import com.ruda.wcp.module.access.usergroup.service.UserGroupService;

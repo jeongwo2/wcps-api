@@ -63,6 +63,8 @@ public interface AdminOpsMapper {
     List<CamelHashMap> selectFiles(@Param("c") OpsDtos.FileSearch condition);
 
     /** 파일 존재 여부(0 이면 없음). */
+    CamelHashMap selectFile(@Param("fileId") Long fileId);
+
     int countFileById(@Param("fileId") Long fileId);
 
     /** 파일 논리 삭제. 이미 삭제됐으면 0. */

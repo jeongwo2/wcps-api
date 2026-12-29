@@ -4,10 +4,13 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
+import com.ruda.wcp.module.system.application.service.ApplicationService;
+import com.ruda.wcp.global.exception.CommonErrorCode;
+import com.ruda.wcp.global.api.AvailabilityResponse;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.validation.YesNo;
 import com.ruda.wcp.module.master.sysconfig.SysConfigErrorCode;
 import com.ruda.wcp.module.master.sysconfig.dto.request.SysConfigSaveRequest;
@@ -15,8 +18,8 @@ import com.ruda.wcp.module.master.sysconfig.dto.request.SysConfigSearchRequest;
 import com.ruda.wcp.module.master.sysconfig.dto.response.SysConfigResponse;
 import com.ruda.wcp.module.master.sysconfig.mapper.SysConfigMapper;
 import com.ruda.wcp.module.master.sysconfig.model.SysConfig;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.security.CurrentUserProvider;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,6 +45,7 @@ public class SysConfigService {
     private static final Pattern SECRET_REFERENCE = Pattern.compile("^(\\$\\{WCP_[A-Z0-9_]+\\}|ENC\\(.+\\))$");
 
     private final SysConfigMapper sysConfigMapper;
+    private final ApplicationService applicationService;
     private final CurrentUserProvider currentUserProvider;
     private final AdministratorChecker administratorChecker;
 
@@ -56,12 +60,16 @@ public class SysConfigService {
      * </pre>
      */
     public PageResponse<SysConfigResponse> getConfigs(SysConfigSearchRequest condition) {
-        administratorChecker.requireAdministrator();
-        long totalCount = sysConfigMapper.countConfigList(condition);
+        return getConfigs(null, condition);
+    }
+
+    public PageResponse<SysConfigResponse> getConfigs(Long sysId, SysConfigSearchRequest condition) {
+        requireConfigAccess(sysId);
+        long totalCount = sysConfigMapper.countConfigList(condition, sysId);
         if (totalCount == 0) {
             return PageResponse.of(List.of(), 0, condition);
         }
-        List<SysConfigResponse> content = sysConfigMapper.selectConfigList(condition).stream()
+        List<SysConfigResponse> content = sysConfigMapper.selectConfigList(condition, sysId).stream()
                 .map(SysConfigResponse::from).toList();
         return PageResponse.of(content, totalCount, condition);
     }
@@ -78,16 +86,22 @@ public class SysConfigService {
      */
     @Transactional
     public SysConfigResponse createConfig(SysConfigSaveRequest request) {
-        String loginId = administratorChecker.requireAdministrator();
-        if (sysConfigMapper.countConfigByKey(request.getConfigKey()) > 0) {
+        return createConfig(null, request);
+    }
+
+    @Transactional
+    public SysConfigResponse createConfig(Long sysId, SysConfigSaveRequest request) {
+        String loginId = requireConfigAccess(sysId);
+        if (sysConfigMapper.countConfigByKey(request.getConfigKey(), sysId) > 0) {
             throw new BusinessException(SysConfigErrorCode.CONFIG_DUPLICATED);
         }
         validateValue(request.getValueTypeCode(), request.getSecretYn(), request.getConfigVal());
         SysConfig config = request.toModel(null);
+        config.setSysId(sysId);
         config.markCreatedBy(loginId);
         sysConfigMapper.insertConfig(config);
         log.info("[시스템설정] 등록 완료: configId={}, valueType={}", config.getConfigId(), request.getValueTypeCode());   // [주의] 설정 값은 비밀일 수 있어 기록하지 않는다
-        return SysConfigResponse.from(findConfig(config.getConfigId()));
+        return SysConfigResponse.from(findConfig(sysId, config.getConfigId()));
     }
 
     /**
@@ -97,17 +111,27 @@ public class SysConfigService {
      */
     @Transactional
     public SysConfigResponse updateConfig(Long configId, SysConfigSaveRequest request) {
-        String loginId = administratorChecker.requireAdministrator();
-        SysConfig current = findConfig(configId);
+        return updateConfig(null, configId, request);
+    }
+
+    @Transactional
+    public SysConfigResponse updateConfig(Long sysId, Long configId, SysConfigSaveRequest request) {
+        String loginId = requireConfigAccess(sysId);
+        SysConfig current = sysConfigMapper.lockConfig(configId, sysId)
+                .orElseThrow(() -> new BusinessException(SysConfigErrorCode.CONFIG_NOT_FOUND));
+        if (request.getVersion() != null && !request.getVersion().equals(current.getUpdatedAt())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT);
+        }
         SysConfig config = request.toModel(configId);
         config.setConfigKey(current.getConfigKey());
+        config.setSysId(sysId);
         if (YesNo.Y.equals(current.getSecretYn()) && SysConfigResponse.SECRET_MASK.equals(request.getConfigVal())) {
             config.setConfigVal(current.getConfigVal());
         }
         validateValue(config.getValueTypeCode(), config.getSecretYn(), config.getConfigVal());
         config.markUpdatedBy(loginId);
         sysConfigMapper.updateConfig(config);
-        return SysConfigResponse.from(findConfig(configId));
+        return SysConfigResponse.from(findConfig(sysId, configId));
     }
 
     /**
@@ -126,6 +150,24 @@ public class SysConfigService {
             throw new BusinessException(SysConfigErrorCode.CONFIG_NOT_FOUND);
         }
         log.info("[시스템설정] 삭제 완료: configId={}", configId);
+    }
+
+    public SysConfigResponse getConfig(Long sysId, Long configId) {
+        requireConfigAccess(sysId);
+        return SysConfigResponse.from(findConfig(sysId, configId));
+    }
+
+    public AvailabilityResponse checkKey(Long sysId, String configKey) {
+        requireConfigAccess(sysId);
+        return new AvailabilityResponse(configKey, sysConfigMapper.countConfigByKey(configKey, sysId) == 0);
+    }
+
+    private String requireConfigAccess(Long sysId) {
+        String actor = administratorChecker.requireAdministrator();
+        if (sysId != null) {
+            applicationService.requireSystem(sysId);
+        }
+        return actor;
     }
 
     /** 값 유형(숫자·Y/N)과 비밀 설정 규칙을 검사한다 */
@@ -148,8 +190,8 @@ public class SysConfigService {
      *  [사용처] create·update 후 응답 조립
      * </pre>
      */
-    private SysConfig findConfig(Long configId) {
-        return sysConfigMapper.selectConfig(configId)
+    private SysConfig findConfig(Long sysId, Long configId) {
+        return sysConfigMapper.selectConfig(configId, sysId)
                 .orElseThrow(() -> new BusinessException(SysConfigErrorCode.CONFIG_NOT_FOUND));
     }
 }

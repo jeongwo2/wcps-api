@@ -27,6 +27,9 @@ public interface SurveyMapper {
     /** 임시저장 상태인 내 응답만 갱신한다(제출 완료분은 0건). */
     int updateDraft(@Param("postId") Long postId, @Param("userId") Long userId, @Param("answers") String answers, @Param("loginId") String loginId);
 
+    /** 임시 응답 삭제는 설문 ID와 본인 ID, DRAFT 상태로 제한한다. */
+    int deleteDraft(@Param("postId") Long postId, @Param("userId") Long userId);
+
     /** 임시저장 상태인 내 응답을 제출 완료로 바꾼다. 제출 일시는 created_at 에 다시 기록한다. */
     int submitDraft(@Param("postId") Long postId, @Param("userId") Long userId, @Param("answers") String answers, @Param("loginId") String loginId);
 

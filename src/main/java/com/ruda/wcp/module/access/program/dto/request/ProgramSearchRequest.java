@@ -1,6 +1,6 @@
 package com.ruda.wcp.module.access.program.dto.request;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 
 import com.ruda.wcp.module.access.program.ProgramPatterns;
 import jakarta.validation.constraints.Pattern;
@@ -29,4 +29,16 @@ public class ProgramSearchRequest extends PageCondition {
 
     @Pattern(regexp = ProgramPatterns.HTTP_METHOD)
     private String httpMethod;
+
+    @Size(max = 100)
+    private String keyword;
+
+    @Pattern(regexp = ProgramPatterns.PROG_TYPE)
+    private String progType;
+
+    @Pattern(regexp = ProgramPatterns.BIZ_CODE)
+    private String bizCd;
+
+    @com.ruda.wcp.global.validation.YesNo
+    private String useYn;
 }

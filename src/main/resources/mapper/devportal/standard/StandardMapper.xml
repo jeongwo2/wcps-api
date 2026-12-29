@@ -6,7 +6,7 @@
     프로그램 목적: 데이터 표준(용어·단어·도메인·코드) 조회와 표준 신청·검토 SQL
     연결 Java   : com.ruda.wcp.module.devportal.standard.mapper.StandardMapper
     ============================================================================
-    [작성 규칙] #{} 바인딩만 사용 (${} 금지). 검색어는 LIKE 패턴 문자열을 서비스에서 만들어 #{} 로 바인딩한다.
+    [작성 규칙] #{} 바인딩만 사용 (${} 금지). 검색 DTO에서 이스케이프한 LIKE 패턴을 #{}로 바인딩한다. 검토 조회는 reviewerScope로 담당 범위를 제한한다.
     ============================================================================
 -->
 <mapper namespace="com.ruda.wcp.module.devportal.standard.mapper.StandardMapper">
@@ -184,7 +184,7 @@
           FROM tb_std_request r   /* [표준 신청] */
           JOIN tb_user u ON u.user_id = r.requester_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id   /* [사용자] */
          WHERE r.status_code = #{status}
-        <if test="!admin">AND (r.assignee_id IS NULL OR r.assignee_id = #{userId})</if>   <!-- 담당자는 내게 지정됐거나 미지정인 신청만 -->
+        <include refid="reviewerScope"/>
          ORDER BY r.created_at, r.req_id
     </select>
 
@@ -240,4 +240,145 @@
         VALUES (#{domainName}, #{dataType}, #{dataLength}, #{decimalLen}, #{description}, 'Y', #{loginId}, #{loginId})
     </insert>
 
+    <select id="selectDomain" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT domain_id, domain_name, data_type, data_length, decimal_len, description
+        FROM tb_std_domain WHERE domain_id = #{id} AND use_yn = 'Y'
+    </select>
+
+    <select id="selectCodeGroup" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT g.code_grp_code, g.code_grp_nm, c.code_val, c.code_nm, c.sort_ordr
+        FROM tb_cmmn_code c JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
+        WHERE g.code_grp_code = #{group} AND g.use_yn = 'Y' AND c.use_yn = 'Y'
+          AND g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
+        ORDER BY c.sort_ordr, c.code_val
+    </select>
+    <sql id="ownedRequestConditions">
+        WHERE r.requester_id = #{requesterId}
+        <if test="c.storedStatus != null">AND r.status_code = #{c.storedStatus}</if>
+        <if test="c.standardType != null">AND r.req_type_code = #{c.standardType}</if>
+        <if test="c.from != null">AND r.created_at &gt;= #{c.from}</if>
+        <if test="c.until != null">AND r.created_at &lt; #{c.until}</if>
+        <if test="c.keywordPattern != null">
+            AND (LOWER(r.req_name) LIKE #{c.keywordPattern} OR LOWER(r.req_eng) LIKE #{c.keywordPattern})
+        </if>
+        <if test="c.status == 'REVIEW'">AND r.assignee_id IS NOT NULL</if>
+        <if test="c.status == 'REQ'">AND r.assignee_id IS NULL</if>
+    </sql>
+
+    <select id="countOwnedRequests" resultType="long">
+        SELECT COUNT(*) FROM tb_std_request r
+        <include refid="ownedRequestConditions"/>
+    </select>
+
+    <select id="selectOwnedRequests" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT <include refid="requestColumns"/> FROM tb_std_request r
+        <include refid="ownedRequestConditions"/>
+        ORDER BY r.created_at DESC, r.req_id DESC
+        LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countOwnedByStatus" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT status_code,
+               COUNT(CASE WHEN assignee_id IS NOT NULL THEN 1 END) AS assigned_count,
+               COUNT(*) AS status_count
+          FROM tb_std_request WHERE requester_id = #{requesterId}
+         GROUP BY status_code
+    </select>
+    <select id="selectWordsByNames" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT word_id, word_name, word_eng, abbr, description
+          FROM tb_std_word
+         WHERE use_yn = 'Y' AND word_name IN
+         <foreach collection="names" item="name" open="(" separator="," close=")">#{name}</foreach>
+         ORDER BY word_name, word_id
+    </select>
+    <!-- [변경 2026.12.28] 모든 검토 조회 경로에서 같은 담당 범위를 적용한다. -->
+    <sql id="reviewerScope">
+        <if test="!admin">AND (r.assignee_id IS NULL OR r.assignee_id = #{userId})</if>
+    </sql>
+
+    <sql id="reviewSearch">
+        <where>
+            1 = 1
+            <include refid="reviewerScope"/>
+            <choose>
+                <when test="c.st == null or c.st.name() == 'WAIT'">
+                    AND r.status_code = 'REQUESTED' AND r.assignee_id IS NULL
+                </when>
+                <when test="c.st.name() == 'MINE'">
+                    AND r.status_code = 'REQUESTED' AND r.assignee_id = #{userId}
+                </when>
+                <when test="c.st.name() == 'SUPP'">AND r.status_code = 'SUPPLEMENT'</when>
+                <when test="c.st.name() == 'TODAY_DONE'">
+                    AND r.status_code IN ('APPROVED', 'REJECTED')
+                    AND r.reviewed_at &gt;= #{today} AND r.reviewed_at &lt; #{tomorrow}
+                </when>
+            </choose>
+            <choose>
+                <when test="c.assignee != null and c.assignee.name() == 'MINE'">AND r.assignee_id = #{userId}</when>
+                <when test="c.assignee == null or c.assignee.name() == 'UNASSIGNED_MINE'">
+                    AND (r.assignee_id IS NULL OR r.assignee_id = #{userId})
+                </when>
+            </choose>
+            <if test="c.type != null">AND r.req_type_code = #{c.type}</if>
+            <if test="c.keywordPattern != null">
+                AND (LOWER(r.req_name) LIKE #{c.keywordPattern} OR LOWER(r.req_eng) LIKE #{c.keywordPattern})
+            </if>
+        </where>
+    </sql>
+
+    <sql id="reviewNames">
+        LEFT JOIN tb_user requester ON requester.user_id = r.requester_id
+        LEFT JOIN tb_employee requester_employee ON requester_employee.employee_id = requester.employee_id
+        LEFT JOIN tb_user reviewer ON reviewer.user_id = r.assignee_id
+        LEFT JOIN tb_employee reviewer_employee ON reviewer_employee.employee_id = reviewer.employee_id
+    </sql>
+
+    <sql id="reviewColumns">
+        <include refid="requestColumns"/>,
+        COALESCE(requester_employee.employee_nm, requester.user_nm) AS requester_name,
+        COALESCE(reviewer_employee.employee_nm, reviewer.user_nm) AS reviewer_name
+    </sql>
+
+    <!-- .쿼리 Id: countReviewPage | .목적: 화면 검색 조건에 맞는 검토 전체 건수 | .사용처: StandardService.getReviewPage -->
+    <select id="countReviewPage" resultType="long">
+        /* countReviewPage: 검토 전체 건수 - 조건: 검토자, 담당, 신청 상태, 유형, 검색어 */
+        SELECT COUNT(*) FROM tb_std_request r
+        <include refid="reviewSearch"/>
+    </select>
+
+    <!-- .쿼리 Id: selectReviewPage | .목적: 제한된 검토 페이지와 신청자·담당자 이름 | .사용처: StandardService.getReviewPage -->
+    <select id="selectReviewPage" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectReviewPage: 검토 목록 - 조건: 검토자, 검색, 정렬, 페이지 */
+        SELECT <include refid="reviewColumns"/> FROM tb_std_request r
+        <include refid="reviewNames"/>
+        <include refid="reviewSearch"/>
+        <choose>
+            <when test="c.sort != null and c.sort.name() == 'submitted_desc'">ORDER BY r.created_at DESC, r.req_id DESC</when>
+            <when test="c.sort != null and c.sort.name() == 'type'">ORDER BY r.req_type_code, r.created_at, r.req_id</when>
+            <otherwise>ORDER BY r.created_at, r.req_id</otherwise>
+        </choose>
+        LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <!-- .쿼리 Id: selectReviewDetail | .목적: 담당 범위 안의 신청 상세 | .사용처: StandardService.getReviewDetail -->
+    <select id="selectReviewDetail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectReviewDetail: 검토 상세 - 조건: 신청 ID, 검토자, 관리자 여부 */
+        SELECT <include refid="reviewColumns"/> FROM tb_std_request r
+        <include refid="reviewNames"/>
+        WHERE r.req_id = #{id}
+        <include refid="reviewerScope"/>
+    </select>
+
+    <!-- .쿼리 Id: selectReviewSummary | .목적: 대기·내 담당·보완·오늘 처리 건수 | .사용처: StandardService.getReviewSummary -->
+    <select id="selectReviewSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectReviewSummary: 검토 상태 건수 - 조건: 검토자, 관리자 여부, 서울 기준 날짜 범위 */
+        SELECT COUNT(CASE WHEN r.status_code = 'REQUESTED' AND r.assignee_id IS NULL THEN 1 END) AS waiting,
+               COUNT(CASE WHEN r.status_code = 'REQUESTED' AND r.assignee_id = #{userId} THEN 1 END) AS mine,
+               COUNT(CASE WHEN r.status_code = 'SUPPLEMENT' THEN 1 END) AS supp,
+               COUNT(CASE WHEN r.status_code IN ('APPROVED', 'REJECTED')
+                           AND r.reviewed_at &gt;= #{today} AND r.reviewed_at &lt; #{tomorrow} THEN 1 END) AS today_done
+          FROM tb_std_request r
+         WHERE 1 = 1
+        <include refid="reviewerScope"/>
+    </select>
 </mapper>

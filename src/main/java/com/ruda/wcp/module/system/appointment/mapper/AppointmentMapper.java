@@ -85,7 +85,7 @@ public interface AppointmentMapper {
             @Param("fromPosNm") String fromPosNm, @Param("toPosNm") String toPosNm, @Param("concId") Long concId,
             @Param("actor") String actor);
 
-    int updateFailed(@Param("apptId") Long apptId, @Param("failReason") String failReason, @Param("actor") String actor);
+    int updateFailed(@Param("apptId") Long apptId, @Param("version") Integer version, @Param("failReason") String failReason, @Param("actor") String actor);
 
     List<Long> selectDueIds(@Param("baseDate") LocalDate baseDate);
 

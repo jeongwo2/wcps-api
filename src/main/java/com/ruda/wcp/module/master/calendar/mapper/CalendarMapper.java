@@ -1,5 +1,6 @@
 package com.ruda.wcp.module.master.calendar.mapper;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,6 +21,15 @@ import com.ruda.wcp.module.master.calendar.model.BusinessCalendar;
  */
 @Mapper
 public interface CalendarMapper {
+    Long lockCalendarSystem(@Param("sysId") Long sysId);
+
+    BusinessCalendar findHolidayForUpdate(@Param("sysId") Long sysId, @Param("id") Long id);
+
+    int insertScopedHoliday(@Param("sysId") Long sysId, @Param("row") BusinessCalendar row);
+
+    int updateScopedHoliday(@Param("sysId") Long sysId, @Param("row") BusinessCalendar row);
+
+    int deleteScopedHoliday(@Param("sysId") Long sysId, @Param("id") Long id);
 
     /**
      * 메소드명 : selectCalendarList
@@ -42,6 +52,9 @@ public interface CalendarMapper {
      * </pre>
      */
     long countCalendarList(CalendarSearchRequest condition);
+
+    List<BusinessCalendar> selectCalendarPeriod(@Param("sysId") Long sysId,
+            @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /**
      * 메소드명 : selectCalendar

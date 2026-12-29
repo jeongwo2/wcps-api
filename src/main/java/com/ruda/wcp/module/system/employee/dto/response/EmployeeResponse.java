@@ -21,7 +21,6 @@ public record EmployeeResponse(
         String statusNm,
         String emailMasked,
         String mobileNoMasked,
-        String extensionNo,
         String useYn,
         LocalDateTime updatedAt) {
 
@@ -51,7 +50,6 @@ public record EmployeeResponse(
                 EmployeeStatus.labelOf(row.getString("statusCode")),
                 email == null ? null : MaskingUtils.maskEmail(email),
                 mobileNo == null ? null : MaskingUtils.maskPhone(mobileNo),
-                row.getString("extensionNo"),
                 row.getString("useYn"),
                 row.getLocalDateTime("updatedAt"));
     }

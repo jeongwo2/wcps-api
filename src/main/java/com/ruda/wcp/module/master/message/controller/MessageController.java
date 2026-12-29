@@ -7,15 +7,27 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import com.ruda.wcp.global.util.SecureFileUtils;
+import com.ruda.wcp.global.api.AvailabilityResponse;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageCondition;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.util.CamelHashMap;
+import com.ruda.wcp.module.master.message.dto.request.MessageUseRequest;
+import com.ruda.wcp.module.master.message.dto.request.MessageBatchRequest;
+import java.util.List;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.master.message.dto.request.MessageSaveRequest;
 import com.ruda.wcp.module.master.message.dto.request.MessageSearchRequest;
 import com.ruda.wcp.module.master.message.dto.response.MessageResponse;
@@ -39,11 +51,11 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "공통메시지")
 @Slf4j
 @RestController
-@RequestMapping("/api/master/messages")
+@RequestMapping({ "/api/master/messages", "/api/com/messages" })
 @RequiredArgsConstructor
 public class MessageController {
 
-    private static final String CODE_PATTERN = "^[A-Z][A-Z0-9_]{1,49}$";
+    private static final String CODE_PATTERN = com.ruda.wcp.module.master.message.MessagePatterns.CODE;
 
     private final MessageService messageService;
 
@@ -57,10 +69,55 @@ public class MessageController {
      * </pre>
      */
     @Operation(summary = "공통메시지 목록 조회")
-    @GetMapping
+    @GetMapping({ "", "/codes" })
     public CommonResponse<PageResponse<MessageResponse>> getMessages(@Valid @ModelAttribute MessageSearchRequest condition) {
         log.info("[Controller] MessageController.getMessages request");
         return CommonResponse.ok(messageService.getMessages(condition));
+    }
+
+    @GetMapping("/excel")
+    public ResponseEntity<byte[]> exportMessages(@Valid @ModelAttribute MessageSearchRequest condition) {
+        var file = messageService.exportMessages(condition);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, SecureFileUtils.attachmentHeader(file.fileName()))
+                .body(file.content());
+    }
+
+    @GetMapping("/histories")
+    public CommonResponse<PageResponse<CamelHashMap>> getHistories(
+            @RequestParam("message_code") @Pattern(regexp = CODE_PATTERN) String code,
+            @Valid @ModelAttribute PageCondition page) {
+        return CommonResponse.ok(messageService.getHistories(code, page));
+    }
+
+    @GetMapping("/codes/{msgCode}")
+    public CommonResponse<List<MessageService.Translation>> getTranslations(
+            @PathVariable @Pattern(regexp = CODE_PATTERN) String msgCode) {
+        return CommonResponse.ok(messageService.getTranslations(msgCode));
+    }
+
+    @PostMapping("/batch")
+    public CommonResponse<List<MessageService.Translation>> saveBatch(@Valid @RequestBody MessageBatchRequest request) {
+        return CommonResponse.ok(messageService.saveBatch(request));
+    }
+
+    @PatchMapping("/use")
+    public CommonResponse<UseResult> updateUse(@Valid @RequestBody MessageUseRequest request) {
+        return CommonResponse.ok(new UseResult(messageService.updateUse(request)));
+    }
+
+    public record UseResult(@com.fasterxml.jackson.annotation.JsonProperty("updated_cnt") int updatedCount) {}
+
+    @GetMapping("/{msgCode}")
+    public CommonResponse<MessageResponse> getMessage(@PathVariable @Pattern(regexp = CODE_PATTERN) String msgCode) {
+        return CommonResponse.ok(messageService.getMessage(msgCode));
+    }
+
+    @GetMapping("/check-code")
+    public CommonResponse<AvailabilityResponse> checkCode(
+            @RequestParam("message_code") @Pattern(regexp = CODE_PATTERN) String msgCode) {
+        return CommonResponse.ok(messageService.checkCode(msgCode));
     }
 
     /**

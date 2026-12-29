@@ -16,8 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.access.menu.dto.admin.MenuAdminRequests;
 import com.ruda.wcp.module.access.menu.dto.admin.MenuAdminResponses;
 import com.ruda.wcp.module.access.menu.service.MenuAdminService;

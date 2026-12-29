@@ -75,12 +75,20 @@ public final class BusinessDayCalculator {
      * @return n번째 영업일
      */
     public LocalDate add(LocalDate baseDate, int n) {
+        return add(baseDate, n, LocalDate.MAX);
+    }
+
+    /** 저장소에서 확인한 마지막 날짜를 넘겨 계산하지 않는다. */
+    public LocalDate add(LocalDate baseDate, int n, LocalDate availableUntil) {
         if (baseDate == null || n < 1 || n > MAX_OFFSET) {
             throw new IllegalArgumentException("영업일 이동 범위는 1~260일입니다.");
         }
         LocalDate date = baseDate;
         int remaining = n;
         while (remaining > 0) {
+            if (!date.isBefore(availableUntil)) {
+                throw new IllegalArgumentException("확인 가능한 기간 안에 요청한 영업일이 없습니다.");
+            }
             date = date.plusDays(1);
             if (isBusinessDay(date)) {
                 remaining--;

@@ -15,10 +15,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.request.PageCondition;
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.ExportFile;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageCondition;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.ExportFile;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.global.util.WebRequestUtils;
 import com.ruda.wcp.module.content.board.dto.BoardAdminRequests;

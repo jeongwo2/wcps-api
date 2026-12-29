@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.content.notification.NotificationErrorCode;
 import com.ruda.wcp.module.content.notification.dto.request.NotificationHistorySearchRequest;
 import com.ruda.wcp.module.content.notification.dto.request.NotificationTemplateSaveRequest;
@@ -19,7 +19,7 @@ import com.ruda.wcp.module.content.notification.dto.response.NotificationHistory
 import com.ruda.wcp.module.content.notification.dto.response.NotificationTemplateResponse;
 import com.ruda.wcp.module.content.notification.mapper.NotificationMapper;
 import com.ruda.wcp.module.content.notification.model.NotificationTemplate;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

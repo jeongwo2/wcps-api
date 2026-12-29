@@ -7,6 +7,7 @@ import java.util.regex.Pattern;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.BadSqlGrammarException;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -20,8 +21,8 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import com.ruda.wcp.global.response.CommonResponse.FieldErrorDetail;
-import com.ruda.wcp.global.response.ErrorResponse;
+import com.ruda.wcp.global.api.CommonResponse.FieldErrorDetail;
+import com.ruda.wcp.global.api.ErrorResponse;
 import com.ruda.wcp.global.util.StringUtils;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -79,6 +80,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleBind(BindException ex) {
         // Stream: 오류 목록을 (필드명, 메시지) 쌍으로 변환. 입력값(rejectedValue)은 XSS·개인정보 위험이 있어 담지 않는다
         return ResponseEntity.status(CommonErrorCode.INVALID_INPUT.getStatus())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ErrorResponse.of(CommonErrorCode.INVALID_INPUT, ex.getBindingResult()));
     }
 
@@ -93,8 +95,7 @@ public class GlobalExceptionHandler {
         // flatMap: "파라미터별 오류 목록"의 목록을 하나의 평평한 목록으로 펼친다
         List<FieldErrorDetail> fieldErrors = ex.getParameterValidationResults().stream()
                 .flatMap(result -> result.getResolvableErrors().stream()
-                        .map(error -> new FieldErrorDetail(result.getMethodParameter().getParameterName(),
-                                error.getDefaultMessage())))
+                        .map(error -> FieldErrorDetail.from(result.getMethodParameter().getParameterName(), error)))
                 .toList();
         return toResponse(CommonErrorCode.INVALID_INPUT, fieldErrors);
     }
@@ -203,7 +204,9 @@ public class GlobalExceptionHandler {
      * @return ErrorCode 의 HTTP 상태 + ErrorResponse 본문
      */
     private ResponseEntity<ErrorResponse> toResponse(ErrorCode errorCode, List<FieldErrorDetail> fieldErrors) {
-        return ResponseEntity.status(errorCode.getStatus()).body(ErrorResponse.withFieldErrors(errorCode, fieldErrors));
+        // 파일 다운로드가 바이너리만 요청해도 업무 오류는 공통 JSON 형식으로 전달한다.
+        return ResponseEntity.status(errorCode.getStatus()).contentType(MediaType.APPLICATION_JSON)
+                .body(ErrorResponse.withFieldErrors(errorCode, fieldErrors));
     }
 }
 

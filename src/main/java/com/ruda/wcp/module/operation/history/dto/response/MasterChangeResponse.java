@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.JsonUtils;
+import com.ruda.wcp.global.util.MaskingUtils;
 import com.ruda.wcp.global.validation.YesNo;
 
 /* ============================================================================
@@ -26,7 +27,9 @@ public record MasterChangeResponse(
         String afterText,
         String changedBy,
         String restoredYn,
-        boolean restorable) {
+        boolean restorable,
+        String changeReason, // 변경 사유(없으면 null)
+        String connectIp) { // 처리 요청 IP(마스킹, 없으면 null)
 
     /**
      * 메소드명 : from
@@ -42,7 +45,8 @@ public record MasterChangeResponse(
                 && !YesNo.Y.equals(row.getString("restoredYn")) && row.getString("beforeVal") != null;
         return new MasterChangeResponse(row.getLong("changeHisId"), row.getLocalDateTime("changedAt"), row.getString("targetCode"),
                 row.getString("targetKey"), row.getString("actionCode"), describe(row.getString("beforeVal")),
-                describe(row.getString("afterVal")), row.getString("changedBy"), row.getString("restoredYn"), restorable);
+                describe(row.getString("afterVal")), row.getString("changedBy"), row.getString("restoredYn"), restorable,
+                row.getString("changeReason"), MaskingUtils.maskIp(row.getString("connectIp")));
     }
 
     /** 복원용 JSON 을 사람이 읽는 한 줄로 바꾼다. JSON 이 아니면 원문을 그대로 쓴다 */

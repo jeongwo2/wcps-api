@@ -3,6 +3,9 @@ package com.ruda.wcp.module.mywork.schedule.controller;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -12,7 +15,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.mywork.schedule.dto.request.PersonalScheduleDateRequest;
 import com.ruda.wcp.module.mywork.schedule.dto.request.PersonalScheduleRequest;
 import com.ruda.wcp.module.mywork.schedule.dto.response.PersonalScheduleResponse;
@@ -21,6 +25,9 @@ import jakarta.validation.Valid;
 import com.ruda.wcp.global.validation.ValidationPatterns;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
 /* 파일명: PersonalScheduleController.java
@@ -31,6 +38,7 @@ import lombok.RequiredArgsConstructor;
 @Slf4j
 @RestController // JSON API
 @RequestMapping("/api/portal/schedules")
+@Validated
 @RequiredArgsConstructor
 public class PersonalScheduleController {
     private final PersonalScheduleService service;
@@ -48,6 +56,26 @@ public class PersonalScheduleController {
     public CommonResponse<List<PersonalScheduleResponse>> list(@RequestParam @Pattern(regexp = ValidationPatterns.YEAR_MONTH) String month) {
         log.info("[Controller] PersonalScheduleController.list request");
         return CommonResponse.ok(service.list(month));
+    }
+
+    /** 로그인 사용자 소유 일정 상세 조회. */
+    @GetMapping("/{id}")
+    public CommonResponse<PersonalScheduleResponse> get(@PathVariable @Positive Long id) {
+        return CommonResponse.ok(service.get(id));
+    }
+
+    /** 기존 개인 일정 테이블의 본인 할 일 목록. */
+    @GetMapping("/todos")
+    public CommonResponse<PageResponse<PersonalScheduleResponse>> todos(
+            @RequestParam(defaultValue = "ALL") @Pattern(regexp = "OPEN|DONE|ALL") String status,
+            @RequestParam(name = "due_from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueFrom,
+            @RequestParam(name = "due_to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueTo,
+            @RequestParam(name = "priority_code", required = false) String priorityCode,
+            @RequestParam(required = false) @Size(max = 100) String keyword,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            @RequestParam(defaultValue = "due_date,asc") @Pattern(regexp = "due_date,asc|due_date,desc") String sort) {
+        return CommonResponse.ok(service.todos(status, dueFrom, dueTo, priorityCode, keyword, page, size, sort));
     }
     /**
      * 메소드명 : add

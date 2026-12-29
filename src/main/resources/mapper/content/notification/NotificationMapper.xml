@@ -137,6 +137,12 @@
             <if test="sendStatusCode != null and sendStatusCode != ''">
             AND h.send_status_code = #{sendStatusCode}               /* 발송 상태 */
             </if>
+            <if test="from != null">
+                AND COALESCE(h.sent_at, h.created_at) &gt;= #{from}
+            </if>
+            <if test="toExclusive != null">
+                AND COALESCE(h.sent_at, h.created_at) &lt; #{toExclusive}
+            </if>
         </where>
     </sql>
 
@@ -169,6 +175,21 @@
           FROM tb_ntcn_his h                                         /* [알림 발송 이력] */
           LEFT JOIN tb_ntcn_tmpl t ON t.ntcn_tmpl_id = h.ntcn_tmpl_id   /* [알림 템플릿] */
         <include refid="historySearchWhere"/>
+    </select>
+
+    <select id="selectDelivery" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT h.ntcn_his_id, COALESCE(h.sent_at, h.created_at) AS sent_at, t.tmpl_code,
+               h.send_type_code, h.receiver_addr, h.send_status_code
+        FROM tb_ntcn_his h LEFT JOIN tb_ntcn_tmpl t ON t.ntcn_tmpl_id = h.ntcn_tmpl_id
+        WHERE h.ntcn_his_id = #{id}
+    </select>
+
+    <select id="summarizeDeliveries" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT h.send_status_code AS status, COUNT(*) AS total_count
+        FROM tb_ntcn_his h LEFT JOIN tb_ntcn_tmpl t ON t.ntcn_tmpl_id = h.ntcn_tmpl_id
+        <include refid="historySearchWhere"/>
+        GROUP BY h.send_status_code
+        ORDER BY h.send_status_code
     </select>
 
     <update id="requestRetry">

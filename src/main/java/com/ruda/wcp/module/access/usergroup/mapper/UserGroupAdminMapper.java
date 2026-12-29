@@ -54,6 +54,10 @@ public interface UserGroupAdminMapper {
 
     int countActiveRoles(@Param("groupId") Long groupId, @Param("base") LocalDate base);
 
+    int countUnexpiredMembers(@Param("groupId") Long groupId, @Param("base") LocalDate base);
+
+    int countUnexpiredRoles(@Param("groupId") Long groupId, @Param("base") LocalDate base);
+
     /** 활성 역할 연결 1건: userGroupAuthId, validFrom. 없으면 empty. */
     Optional<CamelHashMap> selectActiveRoleLink(@Param("groupId") Long groupId, @Param("authorGrpId") Long authorGrpId,
             @Param("base") LocalDate base);

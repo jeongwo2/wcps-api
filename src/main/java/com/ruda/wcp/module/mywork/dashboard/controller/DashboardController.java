@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.mywork.dashboard.dto.response.AdminDashboardResponse;
 import com.ruda.wcp.module.mywork.dashboard.dto.response.DeveloperDashboardResponse;
 import com.ruda.wcp.module.mywork.dashboard.service.DashboardService;

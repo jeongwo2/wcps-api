@@ -1,6 +1,6 @@
 package com.ruda.wcp.module.content.notification.dto.request;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 
 import com.ruda.wcp.module.content.notification.NotificationPatterns;
 import jakarta.validation.constraints.Pattern;

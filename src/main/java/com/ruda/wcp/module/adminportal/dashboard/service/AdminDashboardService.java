@@ -14,7 +14,7 @@ import com.ruda.wcp.module.adminportal.AdminPortalErrorCode;
 import com.ruda.wcp.module.adminportal.dashboard.dto.DashboardDtos;
 import com.ruda.wcp.module.adminportal.dashboard.mapper.AdminDashboardMapper;
 import com.ruda.wcp.module.auth.mapper.AuthMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
 
@@ -28,7 +28,7 @@ import lombok.RequiredArgsConstructor;
  * 주요 기능 : 1) 관리자 홈 요약  2) 기간별 통계(7·14·30일)  3) 특정 사용자의 메뉴 노출 미리보기
  * 코딩 순서 : ① 최고관리자 확인 → ② 기간 계산(서울 시간) → ③ 집계 조회 → ④ 응답 변환
  *  - 책임      : 관리자 대시보드 집계 (SQL 은 AdminDashboardMapper, 메뉴 조회는 auth 모듈의 AuthMapper 재사용)
- *  - 허용 의존 : global, shared.auth, module.auth.mapper(메뉴 조회 재사용), module.adminportal 내부
+ *  - 허용 의존 : global, module.auth.mapper(메뉴 조회 재사용), module.adminportal 내부
  * -----------------------------------------------------------------------
  * 변경이력 (최근 중요 3건)
  * -----------------------------------------------------------------------

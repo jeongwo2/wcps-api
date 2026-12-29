@@ -1,6 +1,6 @@
 package com.ruda.wcp.module.system.employee.model;
 
-import com.ruda.wcp.global.model.BaseAuditModel;
+import com.ruda.wcp.global.audit.BaseAuditModel;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -20,5 +20,4 @@ public class Employee extends BaseAuditModel {
     private String statusCode;
     private String email;
     private String mobileNo;
-    private String extensionNo;
 }

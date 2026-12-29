@@ -30,7 +30,7 @@ public interface SysConfigMapper {
      *  [사용처] SysConfigService 에서 호출
      * </pre>
      */
-    List<SysConfig> selectConfigList(SysConfigSearchRequest condition);
+    List<SysConfig> selectConfigList(@Param("c") SysConfigSearchRequest condition, @Param("sysId") Long sysId);
 
     /**
      * 메소드명 : countConfigList
@@ -41,7 +41,7 @@ public interface SysConfigMapper {
      *  [사용처] SysConfigService 에서 호출
      * </pre>
      */
-    long countConfigList(SysConfigSearchRequest condition);
+    long countConfigList(@Param("c") SysConfigSearchRequest condition, @Param("sysId") Long sysId);
 
     /**
      * 메소드명 : selectConfig
@@ -52,7 +52,9 @@ public interface SysConfigMapper {
      *  [사용처] SysConfigService 에서 호출
      * </pre>
      */
-    Optional<SysConfig> selectConfig(@Param("configId") Long configId);
+    Optional<SysConfig> selectConfig(@Param("configId") Long configId, @Param("sysId") Long sysId);
+
+    Optional<SysConfig> lockConfig(@Param("configId") Long configId, @Param("sysId") Long sysId);
 
     /**
      * 메소드명 : countConfigByKey
@@ -63,7 +65,7 @@ public interface SysConfigMapper {
      *  [사용처] SysConfigService 에서 호출
      * </pre>
      */
-    int countConfigByKey(@Param("configKey") String configKey);
+    int countConfigByKey(@Param("configKey") String configKey, @Param("sysId") Long sysId);
 
     /**
      * 메소드명 : insertConfig

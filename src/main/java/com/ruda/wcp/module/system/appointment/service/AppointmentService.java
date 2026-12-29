@@ -12,12 +12,12 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
-import com.ruda.wcp.global.response.ExportFile;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.ExportFile;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.DateTimeUtils;
-import com.ruda.wcp.global.util.ExcelUtils;
-import com.ruda.wcp.global.util.ExcelUtils.ExcelColumn;
+import com.ruda.wcp.global.excel.ExcelUtils;
+import com.ruda.wcp.global.excel.ExcelUtils.ExcelColumn;
 import com.ruda.wcp.module.system.appointment.AppointmentErrorCode;
 import com.ruda.wcp.module.system.appointment.ApptStatus;
 import com.ruda.wcp.module.system.appointment.dto.request.AppointmentBaseRequest;
@@ -28,9 +28,9 @@ import com.ruda.wcp.module.system.appointment.dto.request.AppointmentUpdateReque
 import com.ruda.wcp.module.system.appointment.dto.request.ConcurrentSearchRequest;
 import com.ruda.wcp.module.system.appointment.dto.response.AppointmentResponses;
 import com.ruda.wcp.module.system.appointment.mapper.AppointmentMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.log.AccessAction;
-import com.ruda.wcp.shared.log.LogRecorder;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.audit.AccessAction;
+import com.ruda.wcp.global.audit.LogRecorder;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -162,7 +162,7 @@ public class AppointmentService {
         if (request.getApplyDate().isAfter(DateTimeUtils.today())) {
             return created; // 미래 적용일 → 적용대기, 배치가 적용일에 반영
         }
-        applyWithFailureRecord(created.apptId(), loginId, false, null);
+        applyWithFailureRecord(created.apptId(), null, loginId, false, null);
         return new AppointmentResponses.Created(created.apptId(), created.apptNo(), ApptStatus.APPLIED);
     }
 
@@ -178,7 +178,8 @@ public class AppointmentService {
     public AppointmentResponses.BulkResult cancelBulk(AppointmentBulkRequest request) {
         String loginId = administratorChecker.requireAdministrator();
         List<AppointmentResponses.BulkItem> items = new ArrayList<>();
-        for (Long apptId : request.getApptIds().stream().distinct().toList()) {
+        for (AppointmentBulkRequest.Item selection : request.selections()) {
+            Long apptId = selection.apptId();
             CamelHashMap row = mapper.selectDetail(apptId).orElse(null);
             if (row == null) {
                 items.add(new AppointmentResponses.BulkItem(apptId, null, RESULT_FAILED, REASON_NOT_FOUND));
@@ -190,7 +191,7 @@ public class AppointmentService {
                 continue;
             }
             items.add(runOne(apptId, row.getString("apptNo"), REASON_CANCELED,
-                    () -> commandService.cancelOne(apptId, request.getReason(), loginId)));
+                    () -> commandService.cancelOne(apptId, selection.version(), request.getReason(), loginId)));
         }
         return toBulkResult(items);
     }
@@ -200,7 +201,8 @@ public class AppointmentService {
     public AppointmentResponses.BulkResult applyBulk(AppointmentBulkRequest request) {
         String loginId = administratorChecker.requireAdministrator();
         List<AppointmentResponses.BulkItem> items = new ArrayList<>();
-        for (Long apptId : request.getApptIds().stream().distinct().toList()) {
+        for (AppointmentBulkRequest.Item selection : request.selections()) {
+            Long apptId = selection.apptId();
             CamelHashMap row = mapper.selectDetail(apptId).orElse(null);
             if (row == null) {
                 items.add(new AppointmentResponses.BulkItem(apptId, null, RESULT_FAILED, REASON_NOT_FOUND));
@@ -213,7 +215,7 @@ public class AppointmentService {
                 continue;
             }
             items.add(runOne(apptId, row.getString("apptNo"), REASON_APPLIED,
-                    () -> applyWithFailureRecord(apptId, loginId, true, request.getReason())));
+                    () -> applyWithFailureRecord(apptId, selection.version(), loginId, true, request.getReason())));
         }
         return toBulkResult(items);
     }
@@ -231,7 +233,7 @@ public class AppointmentService {
         int failed = 0;
         for (Long apptId : mapper.selectDueIds(baseDate)) {
             try {
-                applyWithFailureRecord(apptId, AppointmentCommandService.SYSTEM_ACTOR, false, null);
+                applyWithFailureRecord(apptId, null, AppointmentCommandService.SYSTEM_ACTOR, false, null);
                 success++;
             } catch (RuntimeException error) {
                 failed++; // 실패 사유는 applyWithFailureRecord 가 이미 기록했다
@@ -263,22 +265,24 @@ public class AppointmentService {
     // ------------------------------------------------------------------ 내부 처리
 
     /** 적용 1건: 실패하면 적용 트랜잭션은 롤백되므로 별도 트랜잭션으로 적용실패와 사유를 남긴 뒤 예외를 다시 던진다. */
-    private void applyWithFailureRecord(Long apptId, String actor, boolean moveToToday, String reason) {
+    private void applyWithFailureRecord(Long apptId, Integer version, String actor, boolean moveToToday, String reason) {
         try {
-            commandService.applyOne(apptId, actor, moveToToday, reason);
+            commandService.applyOne(apptId, version, actor, moveToToday, reason);
         } catch (BusinessException error) {
-            recordFailure(apptId, actor, error.getErrorCode().getMessage());
+            if (error.getErrorCode() != AppointmentErrorCode.VERSION_CONFLICT) {
+                recordFailure(apptId, version, actor, error.getErrorCode().getMessage());
+            }
             throw error;
         } catch (RuntimeException error) {
             log.warn("[인사발령] 적용 오류: apptId={}, errorType={}", apptId, error.getClass().getSimpleName());
-            recordFailure(apptId, actor, AppointmentErrorCode.APPLY_FAILED.getMessage());
+            recordFailure(apptId, version, actor, AppointmentErrorCode.APPLY_FAILED.getMessage());
             throw new BusinessException(AppointmentErrorCode.APPLY_FAILED);
         }
     }
 
-    private void recordFailure(Long apptId, String actor, String failReason) {
+    private void recordFailure(Long apptId, Integer version, String actor, String failReason) {
         try {
-            commandService.markFailed(apptId, failReason, actor);
+            commandService.markFailed(apptId, version, failReason, actor);
         } catch (RuntimeException error) { // 실패 기록 자체가 실패해도 원래 오류를 우선한다
             log.warn("[인사발령] 실패 기록 오류: apptId={}, errorType={}", apptId, error.getClass().getSimpleName());
         }

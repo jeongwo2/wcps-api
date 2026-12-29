@@ -18,6 +18,7 @@
     <sql id="userHistoryUnion">
         SELECT CONCAT('H', h.change_his_id) AS row_key                 /* 이력 구분 키 (H: 변경, L: 접속) */
              , h.created_at AS changed_at                            /* 일시 */
+             , u.user_id                                            /* 대상 사용자 ID */
              , u.login_id AS login_id                                /* 로그인 ID */
              , COALESCE(ue.employee_nm, u.user_nm) AS user_nm        /* 이름 (응답에서 마스킹) */
              , h.action_code AS action_code                          /* 구분 */
@@ -31,6 +32,7 @@
          UNION ALL
         SELECT CONCAT('L', l.log_seq)
            , l.created_at                                      /* 기록 일시 */
+             , u.user_id
              , COALESCE(u.login_id, l.login_id)                      /* 미등록 계정 시도는 입력한 ID */
            , COALESCE(ue.employee_nm, u.user_nm)               /* 사용자 성명 */
              , 'LOGIN'
@@ -41,6 +43,14 @@
           LEFT JOIN tb_user u ON u.user_id = l.user_id               /* [사용자] */
           LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id /* [직원] */
          WHERE l.log_cat_cd = 'ACCESS' AND l.log_type_code = 'LOGIN'  /* 로그인 이벤트만 */
+         UNION ALL
+        SELECT CONCAT('A', a.user_author_his_id), a.created_at, a.user_id, u.login_id
+             , COALESCE(ue.employee_nm, u.user_nm), a.action_code
+             , COALESCE(g.author_grp_nm, '권한 변경'), a.created_by, NULL
+          FROM tb_user_author_his a                                 /* [사용자 권한 이력] */
+          JOIN tb_user u ON u.user_id = a.user_id
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id
+          LEFT JOIN tb_author_grp g ON g.author_grp_id = a.author_grp_id
     </sql>
 
     <sql id="userHistoryWhere">
@@ -48,9 +58,17 @@
             <if test="keyword != null and keyword != ''">
             AND t.login_id LIKE CONCAT('%', #{keyword}, '%')         /* 로그인 ID 부분 일치 */
             </if>
-            <if test="code != null and code != ''">
-            AND t.action_code = #{code}                              /* 구분 */
+            <if test="userId != null">
+            AND t.user_id = #{userId}                                /* 사용자 PK로 정확히 검색 */
             </if>
+            <if test="code != null and code != ''">
+            <if test='code != "ALL"'>AND t.action_code = #{code}</if>  /* 변경 유형 */
+            </if>
+            <choose>
+                <when test='category == "USER"'>AND t.row_key LIKE 'H%'</when>
+                <when test='category == "USER_AUTH" or category == "USER_AUTHOR"'>AND t.row_key LIKE 'A%'</when>
+                <when test='category == "ACCESS"'>AND t.row_key LIKE 'L%'</when>
+            </choose>
             <if test="fromDate != null">
             AND t.changed_at &gt;= #{fromDate}                             /* 조회 시작일 0시 이상 */
             </if>
@@ -60,7 +78,7 @@
         </where>
     </sql>
 
-    <select id="selectUserHistoryList" parameterType="com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest"
+    <select id="selectUserHistoryList" parameterType="com.ruda.wcp.module.operation.history.dto.request.AdminHistorySearchRequest"
             resultType="com.ruda.wcp.global.util.CamelHashMap">
         /* selectUserHistoryList: 사용자 변경·접속 이력 - 조건: keyword, code, 기간, page, size */
         SELECT t.row_key                                     /* 행 식별 키 */
@@ -77,7 +95,7 @@
          LIMIT #{size} OFFSET #{offset}
     </select>
 
-    <select id="countUserHistoryList" parameterType="com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest"
+    <select id="countUserHistoryList" parameterType="com.ruda.wcp.module.operation.history.dto.request.AdminHistorySearchRequest"
             resultType="long">
         /* countUserHistoryList: 사용자 변경·접속 이력 건수 - 조건: keyword, code, 기간 */
         SELECT COUNT(*)
@@ -88,11 +106,18 @@
     <sql id="deptHistoryWhere">
         <where>
             AND h.target_code = 'DEPT'                               /* 조직 개편 이력만 */
+            <if test="deptId != null">
+            AND (h.ref_id = #{deptId}
+                <if test='includeSub == "Y"'>
+                 OR EXISTS (SELECT 1 FROM tb_dept child JOIN tb_dept root ON root.dept_id = #{deptId}
+                             WHERE child.dept_id = h.ref_id AND child.dept_path LIKE CONCAT(root.dept_path, '%'))
+                </if>)
+            </if>
             <if test="keyword != null and keyword != ''">
             AND h.target_nm LIKE CONCAT('%', #{keyword}, '%')        /* 부서명 부분 일치 */
             </if>
             <if test="code != null and code != ''">
-            AND h.action_code = #{code}                              /* 구분 */
+            <if test='code != "ALL"'>AND h.action_code = #{code}</if>  /* 구분 */
             </if>
             <if test="fromDate != null">
             AND h.created_at &gt;= #{fromDate}                             /* 조회 시작일 0시 이상 */
@@ -103,7 +128,7 @@
         </where>
     </sql>
 
-    <select id="selectDeptHistoryList" parameterType="com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest"
+    <select id="selectDeptHistoryList" parameterType="com.ruda.wcp.module.operation.history.dto.request.AdminHistorySearchRequest"
             resultType="com.ruda.wcp.global.util.CamelHashMap">
         /* selectDeptHistoryList: 조직 개편 이력 - 조건: keyword, code, 기간, page, size */
         SELECT h.change_his_id AS dept_his_id                    /* 조직 개편 이력 ID(PK) */
@@ -121,13 +146,26 @@
          LIMIT #{size} OFFSET #{offset}
     </select>
 
-    <select id="countDeptHistoryList" parameterType="com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest"
+    <select id="countDeptHistoryList" parameterType="com.ruda.wcp.module.operation.history.dto.request.AdminHistorySearchRequest"
             resultType="long">
         /* countDeptHistoryList: 조직 개편 이력 건수 - 조건: keyword, code, 기간 */
         SELECT COUNT(*)
           FROM tb_master_change_his h                                /* [변경 이력 통합] */
         <include refid="deptHistoryWhere"/>
     </select>
+
+    <sql id="transferColumns">
+        t.transfer_id                                   /* 발령 ID(PK) */
+             , t.effective_date                                /* 시행일 */
+             , u.login_id                                      /* 로그인 계정 ID */
+             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm  /* 사용자 성명 */
+             , t.transfer_type_code                            /* 발령 구분(TRANSFER/CONCURRENT/DISPATCH) */
+           , fd.dept_nm AS from_dept                           /* 부서명 스냅샷 */
+           , td.dept_nm AS to_dept                             /* 부서명 스냅샷 */
+           , t.from_pos_nm                                     /* 이전 직급명 스냅샷 */
+           , t.to_pos_nm                                       /* 이동 후 직급명 스냅샷 */
+           , t.transfer_status_code                            /* 발령 상태(PLANNED/DONE) */
+    </sql>
 
     <sql id="transferFrom">
           FROM tb_user_transfer t                                    /* [부서 발령] */
@@ -154,16 +192,7 @@
     <select id="selectTransferList" parameterType="com.ruda.wcp.module.operation.history.dto.request.TransferSearchRequest"
             resultType="com.ruda.wcp.global.util.CamelHashMap">
         /* selectTransferList: 부서 발령·이동 이력 - 조건: userName, typeCode, statusCode, page, size */
-        SELECT t.transfer_id                                   /* 발령 ID(PK) */
-             , t.effective_date                                /* 시행일 */
-             , u.login_id                                      /* 로그인 계정 ID */
-             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm  /* 사용자 성명 */
-             , t.transfer_type_code                            /* 발령 구분(TRANSFER/CONCURRENT/DISPATCH) */
-           , fd.dept_nm AS from_dept                           /* 부서명 스냅샷 */
-           , td.dept_nm AS to_dept                             /* 부서명 스냅샷 */
-           , t.from_pos_nm                                     /* 이전 직급명 스냅샷 */
-           , t.to_pos_nm                                       /* 이동 후 직급명 스냅샷 */
-           , t.transfer_status_code                            /* 발령 상태(PLANNED/DONE) */
+        SELECT <include refid="transferColumns"/>
         <include refid="transferFrom"/>
         <include refid="transferWhere"/>
          ORDER BY t.effective_date DESC, t.transfer_id DESC          /* 시행일 최신순 고정 */
@@ -176,6 +205,52 @@
         SELECT COUNT(*)
         <include refid="transferFrom"/>
         <include refid="transferWhere"/>
+    </select>
+
+    <!-- 처리된 발령은 변경 이력으로 제공하고, 작성 중이거나 적용 실패한 건은 발령 관리에 남긴다. -->
+    <sql id="personnelHistoryWhere">
+        <where>
+            <choose>
+                <when test='includeCanceled == "Y"'>t.transfer_status_code IN ('DONE', 'CANCELED')</when>
+                <otherwise>t.transfer_status_code = 'DONE'</otherwise>
+            </choose>
+            <if test="userId != null">AND t.user_id = #{userId}</if>
+            <if test="deptId != null">
+                AND (t.from_dept_id = #{deptId} OR t.to_dept_id = #{deptId}
+                <if test='includeSub == "Y"'>
+                     OR EXISTS (SELECT 1 FROM tb_dept root WHERE root.dept_id = #{deptId}
+                                 AND (fd.dept_path LIKE CONCAT(root.dept_path, '%')
+                                      OR td.dept_path LIKE CONCAT(root.dept_path, '%')))
+                </if>)
+            </if>
+            <if test="fromDate != null">AND t.effective_date &gt;= #{fromDate}</if>
+            <if test="toDate != null">AND t.effective_date &lt;= #{toDate}</if>
+            <if test='apptType != null and apptType != "ALL"'>AND t.transfer_type_code = #{apptType}</if>
+            <if test='srcType == "HR" or srcType == "LOCAL"'>AND t.src_type_code = #{srcType}</if>
+            <!-- 현재 확정된 원천은 발령 행이다. EMP 조건에 발령 행이 섞이지 않도록 한다. -->
+            <if test='srcType == "EMP"'>AND 1 = 0</if>
+            <if test="keyword != null and keyword != ''">
+                AND (u.login_id LIKE CONCAT('%', #{keyword}, '%')
+                     OR COALESCE(ue.employee_nm, u.user_nm) LIKE CONCAT('%', #{keyword}, '%')
+                     OR t.appt_no LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <select id="countPersonnelHistoryList" resultType="long">
+        /* countPersonnelHistoryList: 처리 완료 발령 이력 건수 - 조건: 대상, 기간, 유형 */
+        SELECT COUNT(*)
+        <include refid="transferFrom"/>
+        <include refid="personnelHistoryWhere"/>
+    </select>
+
+    <select id="selectPersonnelHistoryList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPersonnelHistoryList: 처리 완료 발령 이력 목록 - 조건: 대상, 기간, 유형, 페이지 */
+        SELECT <include refid="transferColumns"/>
+        <include refid="transferFrom"/>
+        <include refid="personnelHistoryWhere"/>
+        ORDER BY t.effective_date DESC, t.transfer_id DESC
+        LIMIT #{size} OFFSET #{offset}
     </select>
 
     <sql id="masterChangeWhere">
@@ -208,6 +283,8 @@
              , h.after_val                                     /* 변경 후 값 */
            , h.created_by AS changed_by                        /* 기록 주체 ID */
            , h.restored_yn                                     /* 복원 처리 여부(Y/N) */
+           , h.change_reason                                   /* 변경 사유(없으면 NULL) */
+           , h.connect_ip                                      /* 처리 요청 IP(응답에서 마스킹) */
           FROM tb_master_change_his h                                /* [기준정보 변경 이력] */
         <include refid="masterChangeWhere"/>
          ORDER BY h.created_at DESC, h.change_his_id DESC            /* 최신순 고정 */

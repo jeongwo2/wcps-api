@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/global/security/AdminAccessMapper.xml
+    프로그램 목적: 로그인 사용자가 최고관리자(SYS_ADMIN, 시스템 WCP)인지 확인하는 SQL (권한그룹·사용자 관리 공통)
+    연결 Java   : com.ruda.wcp.global.security.AdminAccessMapper
+    책임        : 최고관리자 할당 여부 판단 SQL 단일 원본
+    허용 의존   : PlatformSql(wcpSysId·adminAuthorGrpCode), tb_user·tb_user_author·tb_author_grp
+    변경 영향   : AdministratorChecker 를 쓰는 모든 관리 API 의 403 판단
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.global.security.AdminAccessMapper">
+
+    <!--
+    .쿼리 Id : countAdminAssignments
+    .목적    : 로그인 ID 가 사용 중인 최고관리자 권한그룹에 할당되어 있는지 확인
+    .사용처  : AdministratorChecker.requireAdministrator / isAdministrator
+    .기능    : 사용자 use_yn = Y, 시스템 WCP 의 권한그룹 코드 SYS_ADMIN, 권한그룹 use_yn = Y 인 할당만 집계
+               (다른 시스템의 같은 코드 권한그룹은 이 플랫폼 관리자로 보지 않는다)
+    .Request : loginId (String)
+    .Response: int (1 이상이면 관리자)
+    -->
+    <!-- [변경 2026.11.12] 코드 SYSTEM_ADMIN → SYS_ADMIN, 시스템 WCP 소속 권한그룹만 인정 (tb_author_grp.sys_id 추가) -->
+    <select id="countAdminAssignments" resultType="int">
+        /* countAdminAssignments: 최고관리자 할당 건수 - 조건: loginId */
+        SELECT COUNT(*)
+          FROM tb_user u                                     /* [사용자] */
+          JOIN tb_user_author ua ON ua.user_id = u.user_id   /* [사용자별 권한] */
+          JOIN tb_author_grp ag ON ag.author_grp_id = ua.author_grp_id   /* [권한그룹] */
+         WHERE u.login_id = #{loginId}                       /* 로그인 ID */
+           AND u.use_yn = 'Y'                                /* 사용 중인 계정 */
+           AND ag.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND ag.author_grp_code = <include refid="com.ruda.wcp.global.code.PlatformSql.adminAuthorGrpCode"/>   /* 최고관리자 그룹 */
+           AND ag.use_yn = 'Y'                               /* 사용 중인 권한그룹 */
+           AND (ua.valid_from /* 유효 시작일 */ IS NULL OR ua.valid_from /* 유효 시작일 */ &lt;= CURRENT_DATE)
+           AND (ua.valid_to /* 유효 종료일 */ IS NULL OR ua.valid_to /* 유효 종료일 */ &gt;= CURRENT_DATE)
+    </select>
+
+    <select id="sessionVersion" resultType="long">
+        SELECT u.auth_version FROM tb_user u LEFT JOIN tb_employee e ON e.employee_id=u.employee_id
+         WHERE u.login_id=#{loginId} AND u.use_yn='Y' AND u.status_code='ACTIVE' AND u.lock_yn='N'
+           AND u.valid_from &lt;= CURRENT_DATE AND u.valid_to &gt;= CURRENT_DATE
+           AND (u.employee_id IS NULL OR (e.use_yn='Y' AND e.status_code='ACTIVE'))
+    </select>
+</mapper>

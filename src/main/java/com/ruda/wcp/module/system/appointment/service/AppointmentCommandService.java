@@ -2,6 +2,7 @@ package com.ruda.wcp.module.system.appointment.service;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -20,7 +21,7 @@ import com.ruda.wcp.module.system.appointment.dto.request.AppointmentUpdateReque
 import com.ruda.wcp.module.system.appointment.dto.response.AppointmentResponses;
 import com.ruda.wcp.module.system.appointment.mapper.AppointmentMapper;
 import com.ruda.wcp.module.system.appointment.model.Appointment;
-import com.ruda.wcp.shared.history.HistoryRecorder;
+import com.ruda.wcp.global.audit.HistoryRecorder;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -72,6 +73,8 @@ public class AppointmentCommandService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public AppointmentResponses.Created register(AppointmentCreateRequest request, String actor) {
+        // 같은 대상자의 등록과 적용을 직렬화해 앞선 요청이 저장한 발령까지 검증한다.
+        lockTargetUser(request.getUserId());
         AppointmentValidator.Result check = validator.validate(request, null, true);
         throwIfInvalid(check);
 
@@ -100,6 +103,7 @@ public class AppointmentCommandService {
         if (!request.getUserId().equals(row.getLong("userId"))) { // 대상자 변경은 허용하지 않는다(새 발령으로 등록)
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);
         }
+        lockTargetUser(request.getUserId());
         throwIfInvalid(validator.validate(request, apptId, true));
 
         Appointment model = request.toModel();
@@ -116,10 +120,11 @@ public class AppointmentCommandService {
      * @throws BusinessException 없음(APT_001), 이미 처리(APT_011), HR 원천(APT_012)
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void cancelOne(Long apptId, String reason, String actor) {
+    public void cancelOne(Long apptId, Integer version, String reason, String actor) {
         CamelHashMap row = mapper.selectApptForUpdate(apptId)
                 .orElseThrow(() -> new BusinessException(AppointmentErrorCode.NOT_FOUND));
         requireEditable(row);
+        requireVersion(row, version);
         if (mapper.updateCancel(apptId, reason, actor) == 0) {
             throw new BusinessException(AppointmentErrorCode.ALREADY_PROCESSED);
         }
@@ -137,15 +142,16 @@ public class AppointmentCommandService {
      * @throws BusinessException 없음(APT_001), 이미 처리(APT_011), 재검증 오류(APT_xxx)
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void applyOne(Long apptId, String actor, boolean moveToToday, String reason) {
+    public void applyOne(Long apptId, Integer version, String actor, boolean moveToToday, String reason) {
         CamelHashMap row = mapper.selectApptForUpdate(apptId)
                 .orElseThrow(() -> new BusinessException(AppointmentErrorCode.NOT_FOUND));
         ApptStatus status = ApptStatus.fromDbCode(row.getString("statusDbCode"));
         if (status != ApptStatus.RESERVED && status != ApptStatus.FAILED) { // 이미 적용·취소된 건은 건너뛴다
             throw new BusinessException(AppointmentErrorCode.ALREADY_PROCESSED);
         }
+        requireVersion(row, version);
         Long userId = row.getLong("userId");
-        mapper.lockUser(userId).orElseThrow(() -> new BusinessException(AppointmentErrorCode.USER_NOT_FOUND));
+        lockTargetUser(userId);
 
         LocalDate today = DateTimeUtils.today();
         if (moveToToday && row.getLocalDate("applyDate").isAfter(today)) {
@@ -172,8 +178,19 @@ public class AppointmentCommandService {
      * 하는 일  : [1 단계] 적용 실패를 별도 트랜잭션으로 기록한다(적용 트랜잭션은 이미 롤백된 상태).
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void markFailed(Long apptId, String failReason, String actor) {
-        mapper.updateFailed(apptId, failReason, actor);
+    public void markFailed(Long apptId, Integer version, String failReason, String actor) {
+        mapper.updateFailed(apptId, version, failReason, actor);
+    }
+
+    /** 발령 행을 잠근 이후 조회 버전을 확인해 그 사이에 저장된 수정 내용을 보호한다. */
+    private void requireVersion(CamelHashMap row, Integer version) {
+        if (version != null && !Objects.equals(version, row.getInteger("version"))) {
+            throw new BusinessException(AppointmentErrorCode.VERSION_CONFLICT);
+        }
+    }
+
+    private void lockTargetUser(Long userId) {
+        mapper.lockUser(userId).orElseThrow(() -> new BusinessException(AppointmentErrorCode.USER_NOT_FOUND));
     }
 
     /** 유형별 반영. 겸직 등록·해제는 반영된 겸직 ID 를 돌려주고 나머지는 null. */

@@ -14,8 +14,8 @@ import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.module.content.library.LibraryErrorCode;
 import com.ruda.wcp.module.content.library.dto.response.PortalLibraryResponse;
 import com.ruda.wcp.module.content.library.mapper.LibraryMapper;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
-import com.ruda.wcp.shared.auth.UserIdResolver;
+import com.ruda.wcp.global.security.CurrentUserProvider;
+import com.ruda.wcp.global.security.UserIdResolver;
 
 import lombok.extern.slf4j.Slf4j;
 

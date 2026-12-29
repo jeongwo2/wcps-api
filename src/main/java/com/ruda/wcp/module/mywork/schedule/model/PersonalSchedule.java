@@ -1,7 +1,7 @@
 package com.ruda.wcp.module.mywork.schedule.model;
 
 import java.time.LocalDate;
-import com.ruda.wcp.global.model.BaseAuditModel;
+import com.ruda.wcp.global.audit.BaseAuditModel;
 import lombok.Getter;
 import lombok.Setter;
 

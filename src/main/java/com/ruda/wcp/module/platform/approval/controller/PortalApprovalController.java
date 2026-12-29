@@ -1,6 +1,9 @@
 package com.ruda.wcp.module.platform.approval.controller;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +15,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.servlet.http.HttpServletRequest;
+import com.ruda.wcp.global.api.ExportFile;
+import com.ruda.wcp.global.util.SecureFileUtils;
+import com.ruda.wcp.global.util.WebRequestUtils;
+import java.util.List;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -19,7 +27,7 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.platform.approval.dto.request.PortalDraftRequest;
 import com.ruda.wcp.module.platform.approval.dto.response.ApprovalResponse;
 import com.ruda.wcp.module.platform.approval.dto.response.PortalDraftResponses;
@@ -55,9 +63,27 @@ public class PortalApprovalController {
         return CommonResponse.ok(service.list(box, scope, from, to, keyword, urgent, sort, page, size));
     }
 
+    @PostMapping("/export")
+    public ResponseEntity<byte[]> export(@Valid @RequestBody ExportRequest request, HttpServletRequest httpRequest) {
+        ExportFile file = service.exportMyDocuments(request.box(), request.ids(), request.sort(),
+                WebRequestUtils.getClientIp(httpRequest));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, SecureFileUtils.attachmentHeader(file.fileName()))
+                .body(file.content());
+    }
+
+    @GetMapping("/export-permission")
+    public CommonResponse<Boolean> exportPermission() {
+        return CommonResponse.ok(service.canExportMyDocuments());
+    }
+
     @GetMapping("/summary")
-    public CommonResponse<PortalDraftResponses.Summary> summary() {
-        return CommonResponse.ok(service.summary());
+    public CommonResponse<?> summary(@RequestParam(required = false) String box) {
+        if (box == null) return CommonResponse.ok(service.summary());
+        if ("WAIT".equals(box)) return CommonResponse.ok(service.waitSummary());
+        if ("DONE_TABS".equals(box)) return CommonResponse.ok(service.doneTabsSummary());
+        throw new BusinessException(CommonErrorCode.INVALID_INPUT);
     }
 
     @GetMapping("/{id}")
@@ -81,7 +107,8 @@ public class PortalApprovalController {
     @PutMapping("/forms/{formId}/favorite")
     public CommonResponse<FavoriteResult> favorite(@PathVariable @Positive Long formId,
             @Valid @RequestBody FavoriteRequest request) {
-        return CommonResponse.ok(new FavoriteResult(service.favorite(formId, "Y".equals(request.favYn()))));
+        boolean favorite = "Y".equals(request.favYn());
+        return CommonResponse.ok(new FavoriteResult(favorite, service.favorite(formId, favorite)));
     }
 
     @GetMapping("/line-suggest")
@@ -119,8 +146,14 @@ public class PortalApprovalController {
     @PostMapping("/{id}/actions")
     public CommonResponse<PortalDraftResponses.Action> action(@PathVariable @Positive Long id,
             @Valid @RequestBody ActionRequest request) {
-        if (!"WITHDRAW".equals(request.action())) throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-        return CommonResponse.ok(service.withdraw(id, request.version()));
+        if ("WITHDRAW".equals(request.action())) {
+            return CommonResponse.ok(service.withdraw(id, request.version()));
+        }
+        if (("APPROVE".equals(request.action()) || "REJECT".equals(request.action()))
+                && (request.comment() == null || request.comment().length() <= 500)) {
+            return CommonResponse.ok(service.decide(id, request.action(), request.comment(), request.version()));
+        }
+        throw new BusinessException(CommonErrorCode.INVALID_INPUT);
     }
 
     @PostMapping("/{id}/copy")
@@ -135,10 +168,11 @@ public class PortalApprovalController {
     public record FavoriteRequest(@jakarta.validation.constraints.NotNull
             @jakarta.validation.constraints.Pattern(regexp = "Y|N") String favYn) { }
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public record FavoriteResult(boolean favYn) { }
+    public record FavoriteResult(boolean favYn, int favCnt) { }
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record ActionRequest(String action, @jakarta.validation.constraints.NotNull
             @PositiveOrZero Long version, String comment) { }
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record CopyRequest(boolean includeFiles, boolean includeLines, boolean includeUrgent) { }
+    public record ExportRequest(String box, List<Long> ids, String sort) { }
 }

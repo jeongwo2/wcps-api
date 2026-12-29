@@ -1,7 +1,7 @@
 package com.ruda.wcp.module.system.position.dto.request;
 
 import java.time.LocalDate;
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import lombok.Getter;
 import lombok.Setter;
 

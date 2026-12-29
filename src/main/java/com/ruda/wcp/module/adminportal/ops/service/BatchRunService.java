@@ -6,12 +6,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.module.adminportal.AdminPortalErrorCode;
 import com.ruda.wcp.module.adminportal.ops.dto.OpsDtos;
 import com.ruda.wcp.module.adminportal.ops.mapper.AdminOpsMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,7 +25,7 @@ import lombok.extern.slf4j.Slf4j;
  * 주요 기능 : 1) 실행 이력 조회(작업·상태)  2) 실패 건 재처리 요청(중복 요청 방지)
  * 코딩 순서 : ① 최고관리자 확인 → ② 실행 이력 행 잠금 조회 → ③ 실패 상태·중복 요청 확인 → ④ 재처리 이력 등록 → ⑤ 작업 실행 요청 시각 기록
  *  - 책임      : 배치 재처리 요청 규칙 (SQL 은 AdminOpsMapper). 작업 등록·수동 실행은 기존 BatchJobService 가 맡는다.
- *  - 허용 의존 : global, shared.auth, module.adminportal 내부
+ *  - 허용 의존 : global, module.adminportal 내부
  * -----------------------------------------------------------------------
  * 변경이력 (최근 중요 3건)
  * -----------------------------------------------------------------------

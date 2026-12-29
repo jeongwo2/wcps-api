@@ -1,6 +1,6 @@
 package com.ruda.wcp.module.master.message.dto.request;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.validation.YesNo;
 
 import com.ruda.wcp.module.master.message.MessagePatterns;
@@ -33,4 +33,12 @@ public class MessageSearchRequest extends PageCondition {
 
     @YesNo
     private String useYn;
+
+    @YesNo
+    private String untranslatedYn;
+
+    public void setKeyword(String keyword) { this.text = keyword; }
+    public void setMessage_type(String type) { this.msgTypeCode = type; }
+    public void setUse_yn(String useYn) { this.useYn = useYn; }
+    public void setUntranslated_yn(String untranslatedYn) { this.untranslatedYn = untranslatedYn; }
 }

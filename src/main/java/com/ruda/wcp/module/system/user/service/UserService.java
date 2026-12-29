@@ -11,12 +11,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.AvailabilityResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.AvailabilityResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
-import com.ruda.wcp.global.response.ExportFile;
-import com.ruda.wcp.global.util.ExcelUtils;
-import com.ruda.wcp.global.util.ExcelUtils.ExcelColumn;
+import com.ruda.wcp.global.api.ExportFile;
+import com.ruda.wcp.global.excel.ExcelUtils;
+import com.ruda.wcp.global.excel.ExcelUtils.ExcelColumn;
 import com.ruda.wcp.global.util.ListUtils;
 import com.ruda.wcp.global.util.MaskingUtils;
 import com.ruda.wcp.global.util.SecureRandomUtils;
@@ -39,10 +39,10 @@ import com.ruda.wcp.module.system.user.dto.response.UserUnlockResponse.ResultTyp
 import com.ruda.wcp.module.system.user.dto.response.UserUpdateResponse;
 import com.ruda.wcp.module.system.user.mapper.UserMapper;
 import com.ruda.wcp.module.system.user.model.User;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.history.HistoryRecorder;
-import com.ruda.wcp.shared.log.AccessAction;
-import com.ruda.wcp.shared.log.LogRecorder;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.audit.HistoryRecorder;
+import com.ruda.wcp.global.audit.AccessAction;
+import com.ruda.wcp.global.audit.LogRecorder;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -6,14 +6,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.StringUtils;
 import com.ruda.wcp.module.adminportal.AdminPortalErrorCode;
 import com.ruda.wcp.module.adminportal.content.dto.ContentDtos;
 import com.ruda.wcp.module.adminportal.content.mapper.FaqMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.security.CurrentUserProvider;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,7 +25,7 @@ import lombok.RequiredArgsConstructor;
  * 주요 기능 : 1) 목록(분류·검색)  2) 상세(조회수 증가)  3) 등록·수정·삭제(관리자)
  * 코딩 순서 : ① 권한 확인(관리자 또는 로그인) → ② 조회·검증 → ③ 저장 → ④ 응답 변환
  *  - 책임      : FAQ 업무 규칙 (SQL 은 FaqMapper)
- *  - 허용 의존 : global, shared.auth, module.adminportal 내부
+ *  - 허용 의존 : global, module.adminportal 내부
  * -----------------------------------------------------------------------
  * 변경이력 (최근 중요 3건)
  * -----------------------------------------------------------------------

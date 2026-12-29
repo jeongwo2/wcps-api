@@ -7,7 +7,7 @@ import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.module.content.notice.dto.NoticeAdminRequests;
 

@@ -4,7 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.module.adminportal.dashboard.dto.StatisticsReport;
 import com.ruda.wcp.module.adminportal.dashboard.service.StatisticsReportService;

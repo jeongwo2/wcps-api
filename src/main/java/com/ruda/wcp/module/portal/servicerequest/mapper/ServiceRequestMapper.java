@@ -26,6 +26,9 @@ public interface ServiceRequestMapper {
      */
     List<CamelHashMap> selectMine(@Param("requesterId") Long requesterId, @Param("status") String status);
 
+    /** 로그인 사용자의 신청 1건. */
+    CamelHashMap selectMineById(@Param("requesterId") Long requesterId, @Param("svcReqId") Long svcReqId);
+
     /** 처리 대상 목록(관리자). status 가 없으면 접수·처리중. */
     List<CamelHashMap> selectOpen(@Param("status") String status);
 

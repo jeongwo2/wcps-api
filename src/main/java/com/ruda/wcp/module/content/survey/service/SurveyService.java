@@ -26,13 +26,14 @@ import com.ruda.wcp.module.content.survey.SurveyErrorCode;
 import com.ruda.wcp.module.content.survey.dto.request.SurveyAnswerRequest;
 import com.ruda.wcp.module.content.survey.dto.response.SurveyDetailResponse;
 import com.ruda.wcp.module.content.survey.dto.response.SurveyListResponse;
+import com.ruda.wcp.module.content.survey.dto.response.SurveyMyAnswerResponse;
 import com.ruda.wcp.module.content.survey.dto.response.SurveyResultResponse;
 import com.ruda.wcp.module.content.survey.dto.response.SurveyResultResponse.Item;
 import com.ruda.wcp.module.content.survey.dto.response.SurveyResultResponse.QuestionResult;
 import com.ruda.wcp.module.content.survey.dto.response.SurveySummaryResponse;
 import com.ruda.wcp.module.content.survey.mapper.SurveyMapper;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
-import com.ruda.wcp.shared.auth.UserIdResolver;
+import com.ruda.wcp.global.security.CurrentUserProvider;
+import com.ruda.wcp.global.security.UserIdResolver;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,7 +44,8 @@ import com.ruda.wcp.global.validation.YesNo;
  * 프로그램 목적: 일반 사용자 설문조사 - 목록(탭·필터), 참여 화면, 임시저장, 최종 제출, 결과 통계.
  * 주요 기능: 1) 대상 검증(전사 + 원소속·겸직 부서)  2) 문항별 응답 검증  3) 중복 참여 차단  4) 종료+결과 공개 설문의 익명 집계
  * 데이터: 설문 = tb_board_post(BRD_SURVEY, meta_json 에 문항·익명·결과 공개), 응답 = tb_survey_event_rsp(DRAFT/SUBMITTED).
- * 변경이력: 2026.11.23 신규 작성.
+ * 변경이력: 2026.12.28 실명 설문의 본인 제출 응답 조회와 임시 응답 삭제 추가.
+ * 2026.11.23 신규 작성.
  */
 @Slf4j
 @Service // 설문조사 업무 서비스
@@ -106,6 +108,23 @@ public class SurveyService {
         return new SurveyDetailResponse(summary, row.getString("postCntnt", ""), questions(row), myAnswers);
     }
 
+    /**
+     * [2 단계] 내가 볼 수 있는 설문에서 제출한 내 응답만 조회한다.
+     * 실명으로 확인되지 않거나 제출 이력이 없으면 같은 404를 반환한다.
+     * [사용처] SurveyController.myAnswer
+     */
+    public SurveyMyAnswerResponse myAnswer(Long surveyId) {
+        CamelHashMap row = visibleRow(surveyId);
+        requireNamedSurvey(row);
+        if (!SUBMITTED.equals(row.getString("myStatus"))) {
+            throw new BusinessException(SurveyErrorCode.NOT_FOUND);
+        }
+        List<SurveyMyAnswerResponse.Answer> answers = JsonUtils.toMap(row.getString("myAnswers")).entrySet().stream()
+                .map(entry -> new SurveyMyAnswerResponse.Answer(entry.getKey(), entry.getValue())).toList();
+        // 제출 후 수정 정책이 확정되기 전까지 현재 제출 완료 상태를 유지한다.
+        return new SurveyMyAnswerResponse(row.getLocalDateTime("myAt").atZone(DateTimeUtils.ZONE_SEOUL).toInstant(), answers, false);
+    }
+
     /** 종료 + 결과 공개 설문의 문항별 집계. 응답자 신원은 조회·응답하지 않는다(익명·실명 공통). */
     public SurveyResultResponse result(Long surveyId) {
         CamelHashMap row = visibleRow(surveyId);
@@ -156,6 +175,24 @@ public class SurveyService {
         return summary(visibleRow(surveyId), DateTimeUtils.today());
     }
 
+    /**
+     * [2 단계] 대상 범위와 실명 설정을 확인한 뒤 작성 중인 내 행만 제거한다.
+     * 동시에 제출이 먼저 완료되면 SQL의 DRAFT 조건으로 완료 응답을 보존한다.
+     * [사용처] SurveyController.deleteDraft
+     */
+    @Transactional // 공개·대상 확인과 조건부 삭제를 같은 업무 요청에서 처리한다.
+    public void deleteDraft(Long surveyId) {
+        Long userId = userIdResolver.requireUserId();
+        requireNamedSurvey(visibleRow(surveyId, userId));
+        mapper.deleteDraft(surveyId, userId);
+    }
+
+    private void requireNamedSurvey(CamelHashMap row) {
+        if (!YesNo.N.equals(meta(row).get("anonYn"))) {
+            throw new BusinessException(SurveyErrorCode.NOT_FOUND);
+        }
+    }
+
     /** 최종 제출: 필수 문항을 모두 검증하고 1인 1회만 허용한다. 제출 후에는 수정·취소할 수 없다. */
     @Transactional
     public SurveySummaryResponse submit(Long surveyId, SurveyAnswerRequest request) {
@@ -185,7 +222,10 @@ public class SurveyService {
     // ------------------------------------------------------------------------
 
     private CamelHashMap visibleRow(Long surveyId) {
-        Long userId = userIdResolver.requireUserId();
+        return visibleRow(surveyId, userIdResolver.requireUserId());
+    }
+
+    private CamelHashMap visibleRow(Long surveyId, Long userId) {
         return mapper.selectSurveys(userId, deptIds(userId, DateTimeUtils.today()), null, surveyId).stream().findFirst()
                 .orElseThrow(() -> new BusinessException(SurveyErrorCode.NOT_FOUND));
     }

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/content/notification/PortalMessageMapper.xml
+    프로그램 목적: 사용자 포털 알림함 조회·읽음·삭제와 유형별 수신 설정 SQL
+    연결 Java   : com.ruda.wcp.module.content.notification.mapper.PortalMessageMapper
+    ============================================================================
+    [작성 규칙] 파라미터는 #{} 만 사용. 모든 SQL 에 수신자(receiver_id/user_id) 본인 조건을 둔다.
+    화면 알림 = send_type_code PUSH + 성공(SUCCESS) 건만. SQL 주석에 물음표·세미콜론 표기를 넣지 않는다.
+-->
+<mapper namespace="com.ruda.wcp.module.content.notification.mapper.PortalMessageMapper">
+
+    <!--
+    .쿼리 Id : selectMessages
+    .목적    : 로그인 사용자의 화면 알림 목록
+    .사용처  : PortalMessageService.list
+    .Request : userId, type(선택), unreadOnly
+    .Response: CamelHashMap 목록(ntcnHisId, categoryCode, subject, body, readAt, receivedAt)
+    -->
+    <select id="selectMessages" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMessages: 본인 화면 알림 - 조건: 유형, 읽지 않은 알림만 */
+        SELECT h.ntcn_his_id                                         /* 알림 ID */
+             , h.category_code                                       /* 알림 유형 */
+             , h.subject_snapshot AS subject                         /* 제목 */
+             , h.content_snapshot AS body                            /* 내용 */
+             , h.read_at                                             /* 읽은 일시 */
+             , DATE_FORMAT(COALESCE(h.sent_at, h.created_at), '%Y-%m-%d %H:%i') AS received_at   /* 수신 일시 */
+          FROM tb_ntcn_his h                                         /* [알림 발송 이력] */
+         WHERE h.receiver_id = #{userId}                             /* 수신자 본인 */
+           AND h.send_type_code = 'PUSH'                             /* 화면 알림 */
+           AND h.send_status_code = 'SUCCESS'                        /* 발송 성공 건 */
+        <if test="type != null and type != ''">
+           AND COALESCE(h.category_code, 'SYSTEM') = #{type}
+        </if>
+        <if test="unreadOnly">
+           AND h.read_at IS NULL
+        </if>
+         ORDER BY COALESCE(h.sent_at, h.created_at) DESC, h.ntcn_his_id DESC
+         LIMIT 200
+    </select>
+
+    <update id="markRead">
+        /* markRead: 본인 화면 알림 읽음 처리 - 값: ids */
+        UPDATE tb_ntcn_his
+           SET read_at = CURRENT_TIMESTAMP(3)                        /* 읽은 일시 */
+             , updated_at = CURRENT_TIMESTAMP(3)
+             , updated_by = #{loginId}
+         WHERE receiver_id = #{userId}
+           AND send_type_code = 'PUSH'
+           AND read_at IS NULL
+           AND ntcn_his_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <delete id="deleteMessages">
+        /* deleteMessages: 본인 화면 알림 삭제 - 값: ids */
+        DELETE FROM tb_ntcn_his
+         WHERE receiver_id = #{userId}
+           AND send_type_code = 'PUSH'
+           AND ntcn_his_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <select id="selectSettings" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectSettings: 본인 알림 수신 설정 */
+        SELECT category_code, web_yn, mail_yn
+          FROM tb_user_ntcn_setting                                  /* [알림 수신 설정] */
+         WHERE user_id = #{userId}
+    </select>
+
+    <update id="updateSetting">
+        /* updateSetting: 유형별 수신 채널 수정 */
+        UPDATE tb_user_ntcn_setting
+           SET web_yn = #{webYn}, mail_yn = #{mailYn}
+             , updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE user_id = #{userId} AND category_code = #{category}
+    </update>
+
+    <insert id="insertSetting">
+        /* insertSetting: 유형별 수신 채널 최초 저장 */
+        INSERT INTO tb_user_ntcn_setting (user_id, category_code, use_yn, web_yn, mail_yn, created_by, updated_by)
+        VALUES (#{userId}, #{category}, 'Y', #{webYn}, #{mailYn}, #{loginId}, #{loginId})
+    </insert>
+</mapper>

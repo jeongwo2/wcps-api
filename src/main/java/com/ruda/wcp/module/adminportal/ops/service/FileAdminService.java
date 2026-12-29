@@ -6,12 +6,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.module.adminportal.AdminPortalErrorCode;
 import com.ruda.wcp.module.adminportal.ops.dto.OpsDtos;
 import com.ruda.wcp.module.adminportal.ops.mapper.AdminOpsMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,7 +24,7 @@ import lombok.RequiredArgsConstructor;
  * 주요 기능 : 1) 파일 목록(삭제 여부·대상 유형·파일명)  2) 논리 삭제  3) 저장 현황(건수·용량·유형별·확장자별)
  * 코딩 순서 : ① 최고관리자 확인 → ② 조회 또는 존재·상태 확인 → ③ 삭제 표시 → ④ 응답 변환
  *  - 책임      : 첨부파일 관리 업무 규칙 (SQL 은 AdminOpsMapper)
- *  - 허용 의존 : global, shared.auth, module.adminportal 내부
+ *  - 허용 의존 : global, module.adminportal 내부
  * -----------------------------------------------------------------------
  * 변경이력 (최근 중요 3건)
  * -----------------------------------------------------------------------
@@ -44,6 +44,15 @@ public class FileAdminService {
      * 하는 일  : 파일 목록을 최신 등록순으로 조회한다. 저장 경로는 응답에 포함하지 않는다.
      * <pre>[사용처] AdminOpsController.getFiles</pre>
      */
+    public OpsDtos.FileItem getFile(Long id) {
+        administratorChecker.requireAdministrator();
+        CamelHashMap row = mapper.selectFile(id);
+        if (row == null) {
+            throw new BusinessException(AdminPortalErrorCode.CONTENT_NOT_FOUND);
+        }
+        return OpsDtos.FileItem.from(row);
+    }
+
     public PageResponse<OpsDtos.FileItem> getFiles(OpsDtos.FileSearch condition) {
         administratorChecker.requireAdministrator();
         long total = mapper.countFiles(condition);

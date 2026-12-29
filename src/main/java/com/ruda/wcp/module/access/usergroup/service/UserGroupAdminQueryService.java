@@ -14,12 +14,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
-import com.ruda.wcp.global.response.ExportFile;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.ExportFile;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.DateTimeUtils;
-import com.ruda.wcp.global.util.ExcelUtils;
-import com.ruda.wcp.global.util.ExcelUtils.ExcelColumn;
+import com.ruda.wcp.global.excel.ExcelUtils;
+import com.ruda.wcp.global.excel.ExcelUtils.ExcelColumn;
 import com.ruda.wcp.global.util.JsonUtils;
 import com.ruda.wcp.global.validation.YesNo;
 import com.ruda.wcp.module.access.usergroup.UserGroupErrorCode;
@@ -29,9 +29,9 @@ import com.ruda.wcp.module.access.usergroup.dto.admin.GroupAdminResponses;
 import com.ruda.wcp.module.access.usergroup.dto.admin.GroupAdminResponses.GroupTypes;
 import com.ruda.wcp.module.access.usergroup.mapper.UserGroupAdminMapper;
 import com.ruda.wcp.module.access.usergroup.mapper.UserGroupMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.log.AccessAction;
-import com.ruda.wcp.shared.log.LogRecorder;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.audit.AccessAction;
+import com.ruda.wcp.global.audit.LogRecorder;
 
 import lombok.RequiredArgsConstructor;
 
@@ -127,8 +127,8 @@ public class UserGroupAdminQueryService {
         administratorChecker.requireAdministrator();
         guard.requireExists(groupId);
         LocalDate today = DateTimeUtils.today();
-        int members = adminMapper.countActiveMembers(groupId, today);
-        int roles = adminMapper.countActiveRoles(groupId, today);
+        int members = adminMapper.countUnexpiredMembers(groupId, today);
+        int roles = adminMapper.countUnexpiredRoles(groupId, today);
         return new GroupAdminResponses.DeleteCheck(members == 0 && roles == 0, members, roles);
     }
 

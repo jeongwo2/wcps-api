@@ -3,6 +3,7 @@ package com.ruda.wcp.module.master.securitypolicy.mapper;
 import java.util.Optional;
 
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import com.ruda.wcp.module.master.securitypolicy.model.SecurityPolicy;
 
@@ -26,7 +27,7 @@ public interface SecurityPolicyMapper {
      *  [사용처] SecurityPolicyService 에서 호출
      * </pre>
      */
-    Optional<SecurityPolicy> selectPolicy();
+    Optional<SecurityPolicy> selectPolicy(@Param("sysId") Long sysId, @Param("lock") boolean lock);
 
     /**
      * 메소드명 : updatePolicy
@@ -38,4 +39,7 @@ public interface SecurityPolicyMapper {
      * </pre>
      */
     int updatePolicy(SecurityPolicy policy);
+
+    /** 영향 미리보기용 사용자 수 집계(조회 전용). */
+    com.ruda.wcp.global.util.CamelHashMap selectImpactCounts(@Param("maxErrCnt") int maxErrCnt);
 }

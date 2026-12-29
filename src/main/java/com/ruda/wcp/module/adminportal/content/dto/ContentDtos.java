@@ -6,7 +6,7 @@ import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.util.CamelHashMap;
 
 import jakarta.validation.constraints.AssertTrue;
@@ -33,7 +33,7 @@ public final class ContentDtos {
     @Getter
     @Setter
     public static class FaqSearch extends PageCondition {
-        @Pattern(regexp = "^$|ACCOUNT|APPROVAL|ATTENDANCE|SYSTEM|ETC")
+        @Pattern(regexp = "^$|" + ContentPatterns.FAQ_CATEGORY)
         private String category;
 
         @Size(max = 50)
@@ -65,7 +65,7 @@ public final class ContentDtos {
 
     /** FAQ 등록·수정 입력. */
     public record FaqSave(
-            @NotNull @Pattern(regexp = "ACCOUNT|APPROVAL|ATTENDANCE|SYSTEM|ETC") String category,
+            @NotNull @Pattern(regexp = ContentPatterns.FAQ_CATEGORY) String category,
             @NotBlank @Size(max = 200) String question,
             @NotBlank @Size(max = 4000) String answer,
             @Min(0) @Max(9999) Integer sortOrder) {

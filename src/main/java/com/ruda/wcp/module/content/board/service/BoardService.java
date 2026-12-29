@@ -4,13 +4,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.content.board.BoardErrorCode;
 import com.ruda.wcp.module.content.board.dto.request.BoardPostSearchRequest;
 import com.ruda.wcp.module.content.board.dto.request.BoardPostStatusRequest;
 import com.ruda.wcp.module.content.board.dto.response.BoardPostResponse;
 import com.ruda.wcp.module.content.board.mapper.BoardMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

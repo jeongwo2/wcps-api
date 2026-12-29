@@ -21,8 +21,8 @@ import com.ruda.wcp.global.util.JsonUtils;
 import com.ruda.wcp.module.content.participation.EventErrorCode;
 import com.ruda.wcp.module.content.participation.dto.EventDtos;
 import com.ruda.wcp.module.content.participation.mapper.EventPortalMapper;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
-import com.ruda.wcp.shared.auth.UserIdResolver;
+import com.ruda.wcp.global.security.CurrentUserProvider;
+import com.ruda.wcp.global.security.UserIdResolver;
 import com.ruda.wcp.global.util.DateTimeUtils;
 import lombok.RequiredArgsConstructor;
 

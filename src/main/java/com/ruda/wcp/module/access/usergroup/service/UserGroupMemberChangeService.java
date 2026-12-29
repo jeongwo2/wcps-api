@@ -20,8 +20,8 @@ import com.ruda.wcp.module.access.usergroup.dto.admin.GroupAdminRequests.MemberU
 import com.ruda.wcp.module.access.usergroup.dto.admin.GroupAdminResponses;
 import com.ruda.wcp.module.access.usergroup.dto.admin.GroupAdminResponses.GroupTypes;
 import com.ruda.wcp.module.access.usergroup.mapper.UserGroupAdminMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.history.HistoryRecorder;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.audit.HistoryRecorder;
 
 import lombok.RequiredArgsConstructor;
 

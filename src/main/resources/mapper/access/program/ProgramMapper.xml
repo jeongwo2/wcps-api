@@ -38,7 +38,15 @@
 
     <sql id="programSearchWhere">
         <where>
-            AND p.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            AND p.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            <if test="keyword != null and keyword != ''">
+            AND (LOWER(p.prog_code) LIKE CONCAT('%', LOWER(#{keyword}), '%')
+                 OR LOWER(p.prog_nm) LIKE CONCAT('%', LOWER(#{keyword}), '%')
+                 OR LOWER(p.prog_url) LIKE CONCAT('%', LOWER(#{keyword}), '%'))
+            </if>
+            <if test="progType != null">AND p.prog_type_cd = #{progType}</if>
+            <if test="bizCd != null">AND p.biz_cd = #{bizCd}</if>
+            <if test="useYn != null">AND p.use_yn = #{useYn}</if>
             <if test="progCode != null and progCode != ''">
             AND p.prog_code LIKE CONCAT('%', #{progCode}, '%')       /* API 코드 부분 일치 */
             </if>
@@ -69,19 +77,44 @@
         <include refid="programSearchWhere"/>
     </select>
 
+    <!-- 화면과 동일한 조건으로 내려받으며 허용 상한 초과 여부를 한 행 더 조회해 검사한다. -->
+    <select id="selectProgramExport" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectProgramExport: 엑셀 목록 - 조건: 화면 검색 조건 */
+        SELECT <include refid="programColumns"/>
+          FROM tb_prog p
+        <include refid="programSearchWhere"/>
+         ORDER BY p.prog_code, p.prog_id
+         LIMIT 10001
+    </select>
+
     <select id="selectProgramSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
         /* selectProgramSummary: 프로그램·API 단건 - 조건: progId, 시스템 WCP */
         SELECT <include refid="programColumns"/>
           FROM tb_prog p                                             /* [프로그램·API] */
          WHERE p.prog_id = #{progId}                                 /* PK 조건 */
-           AND p.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND p.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+    </select>
+
+    <!-- 프로그램 변경과 연결 교체를 한 트랜잭션으로 처리하도록 대상 행을 잠근다. -->
+    <select id="lockProgram" resultType="com.ruda.wcp.global.util.CamelHashMap" flushCache="true">
+        /* lockProgram: 프로그램 수정 시각 확인 - 조건: progId, 시스템 WCP */
+        SELECT updated_at FROM tb_prog
+         WHERE prog_id = #{progId}
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
+         FOR UPDATE
+    </select>
+
+    <select id="countProgramLinks" resultType="int">
+        /* countProgramLinks: 연결된 메뉴와 API 권한 건수 - 조건: progId */
+        SELECT (SELECT COUNT(*) FROM tb_menu_prog WHERE prog_id = #{progId})
+             + (SELECT COUNT(*) FROM tb_author_prog WHERE prog_id = #{progId})
     </select>
 
     <select id="countProgramByCode" resultType="int">
         /* countProgramByCode: API 코드 중복 검사 - 조건: 시스템 WCP, progCode */
         SELECT COUNT(*)
           FROM tb_prog                                               /* [프로그램·API] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND prog_code = #{progCode}                               /* API 코드 */
     </select>
 
@@ -89,7 +122,7 @@
         /* selectMenuIdByCode: 메뉴 코드로 메뉴 PK 조회 (없으면 NULL) - 조건: 시스템 WCP, menuCode */
         SELECT MIN(menu_id)
           FROM tb_menu                                               /* [메뉴] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND menu_code = #{menuCode}                               /* 메뉴 코드 */
     </select>
 
@@ -114,7 +147,7 @@
              , created_by                                      /* 최초 생성자 ID */
              , updated_by                                      /* 최종 수정자 ID */
         ) VALUES (
-               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
+               <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
                #{progCode}                                     /* 프로그램·API 코드 */
              , #{progNm}                                       /* 프로그램·API명 */
              , #{progUrl}                                      /* 요청 경로(URL) */
@@ -151,14 +184,14 @@
              , updated_at  = CURRENT_TIMESTAMP(3)                    /* 변경 일시 */
              , updated_by  = #{updatedBy}                            /* 변경자 */
          WHERE prog_id = #{progId}                                   /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </update>
 
     <delete id="deleteProgram">
         /* deleteProgram: 프로그램·API 삭제 - 조건: progId, 시스템 WCP */
         DELETE FROM tb_prog                                          /* [프로그램·API] */
          WHERE prog_id = #{progId}                                   /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </delete>
 
     <delete id="deleteMenuLinks">
@@ -214,7 +247,7 @@
         SELECT COUNT(*)
           FROM tb_author_grp                                         /* [권한그룹] */
          WHERE author_grp_id = #{authorGrpId}                        /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </select>
 
     <!--
@@ -232,7 +265,7 @@
              , COALESCE(ap.access_yn, 'N') AS access_yn              /* 허용 여부 (기록 없으면 N) */
           FROM tb_prog p                                             /* [프로그램·API] */
           LEFT JOIN tb_author_prog ap ON ap.prog_id = p.prog_id AND ap.author_grp_id = #{authorGrpId}   /* [권한그룹·API 매핑] */
-         WHERE p.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE p.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND p.use_yn = 'Y'                                        /* 사용 중인 API 만 */
            AND p.prog_type_cd = 'API'                                /* 화면·배치는 API 호출 허용 대상이 아님 */
          ORDER BY p.http_method, p.prog_url, p.prog_id
@@ -242,7 +275,7 @@
         /* countUsablePrograms: 사용 중인 프로그램 수 - 조건: progIds, 시스템 WCP */
         SELECT COUNT(*)
           FROM tb_prog                                               /* [프로그램·API] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND use_yn = 'Y'                                          /* 사용 중인 API 만 */
            AND prog_type_cd = 'API'                                  /* 화면·배치 제외 */
            AND prog_id IN
@@ -266,4 +299,31 @@
         </foreach>
     </insert>
 
+    <select id="selectApiCatalog" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT p.http_method, p.prog_url, p.prog_nm, MIN(owner.prog_code) AS owner_program_code
+        FROM tb_prog p
+        LEFT JOIN tb_prog_api_map ap ON ap.http_method = p.http_method AND ap.api_path = p.prog_url
+        LEFT JOIN tb_prog owner ON owner.prog_id = ap.prog_id AND owner.sys_id = p.sys_id
+        WHERE p.sys_id = #{sysId} AND p.prog_type_cd = 'API' AND p.use_yn = 'Y'
+        <if test="method != null">AND p.http_method = #{method}</if>
+        <if test="path != null">AND p.prog_url LIKE CONCAT('%', #{path}, '%')</if>
+        GROUP BY p.prog_id, p.http_method, p.prog_url, p.prog_nm
+        <if test="unmappedOnly">HAVING COUNT(owner.prog_id) = 0</if>
+        ORDER BY p.prog_url, p.http_method, p.prog_id LIMIT 200
+    </select>
+
+    <select id="selectRouteOwner" resultType="string">
+        SELECT MIN(p.prog_code)
+        FROM tb_prog p JOIN tb_prog_api_map ap ON ap.prog_id = p.prog_id
+        WHERE p.sys_id = #{sysId} AND ap.http_method = #{method} AND ap.api_path = #{path}
+        <if test="excludeId != null">AND p.prog_id &lt;&gt; #{excludeId}</if>
+    </select>
+
+    <select id="selectLinkedMenus" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT m.menu_id, m.menu_code, m.menu_nm, m.sys_id, m.use_yn,
+               (SELECT COUNT(DISTINCT a.author_grp_id) FROM tb_author_menu a WHERE a.menu_id = m.menu_id) AS role_count
+        FROM tb_menu_prog mp JOIN tb_menu m ON m.menu_id = mp.menu_id
+        WHERE mp.prog_id = #{progId}
+        ORDER BY m.sys_id, m.menu_id
+    </select>
 </mapper>

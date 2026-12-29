@@ -20,15 +20,15 @@
     <!-- 사용자 + 부서명 + 상태명 조인 (목록·건수·엑셀·상세 공통) -->
     <sql id="userFromJoin">
           FROM tb_user u                                     /* [사용자] */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userProfileJoin"/>
           LEFT JOIN tb_dept d                                /* [부서] 부서 미지정 사용자 포함 */
             ON d.dept_id /* 부서 ID(PK) */ = COALESCE(ue.dept_id, u.dept_id) /* 직원 연결 시 직원 부서 */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameJoins"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userCodeNameJoins"/>
           LEFT JOIN tb_cmmn_code sc                          /* [공통코드] 계정 상태명 */
             ON sc.code_val /* 상세코드 값 */ = u.status_code /* 계정 상태 코드 */
            AND sc.code_grp_id /* 공통코드 그룹 ID(PK) */ = (SELECT g.code_grp_id /* 공통코드 그룹 ID(PK) */
                                    FROM tb_cmmn_code_grp /* [공통코드 그룹] */ g
-                                  WHERE g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 코드그룹은 시스템별로 존재 */
+                                  WHERE g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 코드그룹은 시스템별로 존재 */
                                     AND g.code_grp_code /* 코드그룹 코드 */ = 'USER_STATUS')
     </sql>
 
@@ -44,7 +44,7 @@
       , d.dept_nm                                            /* 부서명 */
       , COALESCE(ue.position_code, u.position_code) AS position_code   /* 직급 코드 */
       , COALESCE(ue.duty_code, u.duty_code) AS duty_code     /* 직책 코드 */
-      , <include refid="com.ruda.wcp.shared.code.PlatformSql.userCodeNameColumns"/>
+      , <include refid="com.ruda.wcp.global.code.PlatformSql.userCodeNameColumns"/>
       , u.status_code                                        /* 계정 상태 코드 */
       , sc.code_nm AS status_nm                              /* 계정 상태명 (CamelHashMap 키: statusNm) */
       , u.lock_yn                                            /* 잠금 여부 */
@@ -120,7 +120,7 @@
         /* countUserList: 사용자 목록 건수 - 조건: keyword, deptId, authorGrpId, statusCode, lockYn, useYn */
         SELECT COUNT(*)
           FROM tb_user u                                     /* [사용자] */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>                                           <!-- 검색 조건이 직원 값을 쓴다 -->
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userProfileJoin"/>                                           <!-- 검색 조건이 직원 값을 쓴다 -->
         <include refid="userSearchWhere"/>
     </select>
 
@@ -183,6 +183,24 @@
              , u.updated_by                                  /* 최종 변경자 */
         <include refid="userFromJoin"/>
          WHERE u.user_id = #{userId}                         /* PK */
+    </select>
+
+    <!-- 본인 프로필: 설계상 미확정인 휴대전화 인증·사진·겸직 컬럼은 조회하지 않는다. -->
+    <select id="selectMyProfile" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT u.user_id, u.login_id, u.auth_type_code, u.last_login_at, u.updated_at,
+               COALESCE(ue.employee_no, u.external_no) AS emp_no,
+               COALESCE(ue.employee_nm, u.user_nm) AS user_nm,
+               COALESCE(ue.dept_id, u.dept_id) AS main_dept_id,
+               d.dept_nm AS main_dept_nm,
+               COALESCE(pc.code_nm, ue.position_code, u.position_code) AS rank_nm,
+               COALESCE(dc.code_nm, ue.duty_code, u.duty_code) AS duty_nm,
+               COALESCE(ue.email, u.email) AS email,
+               COALESCE(ue.mobile_no, u.mobile_no) AS mobile_no
+          FROM tb_user u
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userProfileJoin"/>
+          LEFT JOIN tb_dept d ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userCodeNameJoins"/>
+         WHERE u.user_id = #{userId} AND u.use_yn = 'Y'
     </select>
 
     <!--
@@ -414,6 +432,6 @@
     <select id="recentChanges" resultType="com.ruda.wcp.global.util.CamelHashMap">SELECT action_code,created_at FROM tb_master_change_his WHERE target_code='USER' AND ref_id=#{id} ORDER BY created_at DESC,change_his_id DESC LIMIT 20</select>
     <select id="concurrentPosts" resultType="com.ruda.wcp.global.util.CamelHashMap">SELECT d.dept_nm,c.duty_code,c.start_date,c.end_date FROM tb_user_concurrent_post c JOIN tb_dept d ON d.dept_id=c.dept_id WHERE c.user_id=#{id} AND c.use_yn='Y' ORDER BY c.start_date DESC LIMIT 100</select>
     <select id="availableStaffNumber" resultType="int">SELECT COUNT(*) FROM tb_employee e WHERE e.employee_no=#{number} AND e.use_yn='Y' AND e.status_code='ACTIVE'
-      AND e.sys_id=<include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+      AND e.sys_id=<include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
       AND NOT EXISTS(SELECT 1 FROM tb_user u WHERE u.employee_id=e.employee_id <if test="exclude != null">AND u.user_id != #{exclude}</if>)</select>
 </mapper>

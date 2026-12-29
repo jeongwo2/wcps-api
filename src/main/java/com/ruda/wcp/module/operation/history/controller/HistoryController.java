@@ -14,9 +14,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.operation.log.dto.request.LogSearchRequest;
+import com.ruda.wcp.module.operation.history.dto.request.AdminHistorySearchRequest;
 import com.ruda.wcp.module.operation.history.dto.request.TransferSearchRequest;
 import com.ruda.wcp.module.operation.history.dto.response.DeptHistoryResponse;
 import com.ruda.wcp.module.operation.history.dto.response.MasterChangeResponse;
@@ -42,7 +43,7 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "변경 이력")
 @Slf4j
 @RestController
-@RequestMapping("/api/operation")
+@RequestMapping("/api")
 @RequiredArgsConstructor
 public class HistoryController {
 
@@ -58,8 +59,8 @@ public class HistoryController {
      * </pre>
      */
     @Operation(summary = "사용자 변경·접속 이력 조회 (keyword: 로그인 ID, code: REGISTER/MODIFY/LOCK/UNLOCK/LOGIN)")
-    @GetMapping("/user-histories")
-    public CommonResponse<PageResponse<UserHistoryResponse>> getUserHistories(@Valid @ModelAttribute LogSearchRequest condition) {
+    @GetMapping("/operation/user-histories")
+    public CommonResponse<PageResponse<UserHistoryResponse>> getUserHistories(@Valid @ModelAttribute AdminHistorySearchRequest condition) {
         log.info("[Controller] HistoryController.getUserHistories request");
         return CommonResponse.ok(historyService.getUserHistories(condition));
     }
@@ -74,8 +75,8 @@ public class HistoryController {
      * </pre>
      */
     @Operation(summary = "조직 개편 이력 조회 (keyword: 부서명, code: CREATE/RENAME/MOVE/CLOSE)")
-    @GetMapping("/dept-histories")
-    public CommonResponse<PageResponse<DeptHistoryResponse>> getDeptHistories(@Valid @ModelAttribute LogSearchRequest condition) {
+    @GetMapping("/operation/dept-histories")
+    public CommonResponse<PageResponse<DeptHistoryResponse>> getDeptHistories(@Valid @ModelAttribute AdminHistorySearchRequest condition) {
         log.info("[Controller] HistoryController.getDeptHistories request");
         return CommonResponse.ok(historyService.getDeptHistories(condition));
     }
@@ -90,10 +91,42 @@ public class HistoryController {
      * </pre>
      */
     @Operation(summary = "부서 발령·이동 이력 조회")
-    @GetMapping("/user-transfers")
+    @GetMapping("/operation/user-transfers")
     public CommonResponse<PageResponse<TransferResponse>> getTransfers(@Valid @ModelAttribute TransferSearchRequest condition) {
         log.info("[Controller] HistoryController.getTransfers request");
         return CommonResponse.ok(historyService.getTransfers(condition));
+    }
+
+    @GetMapping("/admin/users/histories")
+    public CommonResponse<PageResponse<UserHistoryResponse>> searchUserHistories(
+            @Valid @ModelAttribute AdminHistorySearchRequest condition) {
+        return CommonResponse.ok(historyService.searchUserHistories(condition));
+    }
+
+    @GetMapping("/admin/departments/histories")
+    public CommonResponse<PageResponse<DeptHistoryResponse>> searchDeptHistories(
+            @Valid @ModelAttribute AdminHistorySearchRequest condition) {
+        return CommonResponse.ok(historyService.searchDeptHistories(condition));
+    }
+
+    @GetMapping("/admin/users/{userId}/histories")
+    public CommonResponse<PageResponse<UserHistoryResponse>> getHistoriesByUser(
+            @PathVariable @Positive Long userId, @Valid @ModelAttribute AdminHistorySearchRequest condition) {
+        condition.setUserId(userId);
+        return CommonResponse.ok(historyService.searchUserHistories(condition));
+    }
+
+    @GetMapping("/admin/departments/{deptId}/histories")
+    public CommonResponse<PageResponse<DeptHistoryResponse>> getHistoriesByDepartment(
+            @PathVariable @Positive Long deptId, @Valid @ModelAttribute AdminHistorySearchRequest condition) {
+        condition.setDeptId(deptId);
+        return CommonResponse.ok(historyService.searchDeptHistories(condition));
+    }
+
+    @GetMapping("/admin/personnel-histories")
+    public CommonResponse<PageResponse<TransferResponse>> getPersonnelHistories(
+            @Valid @ModelAttribute AdminHistorySearchRequest condition) {
+        return CommonResponse.ok(historyService.getPersonnelHistories(condition));
     }
 
     /**
@@ -106,7 +139,7 @@ public class HistoryController {
      * </pre>
      */
     @Operation(summary = "기준정보 변경 이력 조회 (keyword: 기준 키, code: CODE/POSITION/ORG)")
-    @GetMapping("/master-change-histories")
+    @GetMapping("/operation/master-change-histories")
     public CommonResponse<PageResponse<MasterChangeResponse>> getMasterChanges(@Valid @ModelAttribute LogSearchRequest condition) {
         log.info("[Controller] HistoryController.getMasterChanges request");
         return CommonResponse.ok(historyService.getMasterChanges(condition));
@@ -122,7 +155,7 @@ public class HistoryController {
      * </pre>
      */
     @Operation(summary = "기준정보 변경 복원 (공통코드 수정 이력을 이전 값으로)")
-    @PostMapping("/master-change-histories/{changeHisId}/restore")
+    @PostMapping("/operation/master-change-histories/{changeHisId}/restore")
     public CommonResponse<Void> restoreMasterChange(@PathVariable @Positive Long changeHisId) {
         log.info("[Controller] HistoryController.restoreMasterChange request");
         historyService.restoreMasterChange(changeHisId);

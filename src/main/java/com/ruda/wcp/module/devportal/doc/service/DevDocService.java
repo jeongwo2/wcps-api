@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.module.devportal.DevPortalErrorCode;
 import com.ruda.wcp.module.devportal.doc.dto.DevDocResponse;
@@ -16,7 +16,7 @@ import com.ruda.wcp.module.devportal.doc.dto.DevDocSaveRequest;
 import com.ruda.wcp.module.devportal.doc.dto.DevDocSearchRequest;
 import com.ruda.wcp.module.devportal.doc.mapper.DevDocMapper;
 import com.ruda.wcp.module.devportal.support.DeveloperChecker;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
 
@@ -30,7 +30,7 @@ import lombok.RequiredArgsConstructor;
  * 주요 기능 : 1) 문서 목록(유형·검색)·상세  2) 등록·수정·논리 삭제(최고관리자)
  * 코딩 순서 : ① 권한 확인 → ② 중복(유형+코드) 검증 → ③ 저장 → ④ 응답 변환
  *  - 책임      : 개발 문서 업무 규칙 (SQL 은 DevDocMapper)
- *  - 허용 의존 : global, shared.auth, module.devportal 내부
+ *  - 허용 의존 : global, module.devportal 내부
  * -----------------------------------------------------------------------
  * 변경이력 (최근 중요 3건)
  * -----------------------------------------------------------------------
@@ -57,7 +57,16 @@ public class DevDocService {
      * <pre>[사용처] DevDocController.getDocs</pre>
      */
     public PageResponse<DevDocResponse> getDocs(DevDocSearchRequest condition) {
-        developerChecker.requireDeveloper();
+        String loginId = developerChecker.requireDeveloper();
+        var menus = developerChecker.availableMenus(loginId);
+        if (condition.getType() != null && !menus.contains(menuOf(condition.getType()))) {
+            throw new BusinessException(com.ruda.wcp.global.exception.CommonErrorCode.FORBIDDEN);
+        }
+        var types = List.of("FUNC", "IF", "UI_KIT", "GUIDE").stream().filter(type -> menus.contains(menuOf(type))).toList();
+        if (types.isEmpty()) {
+            throw new BusinessException(com.ruda.wcp.global.exception.CommonErrorCode.FORBIDDEN);
+        }
+        condition.restrictTo(types);
         long total = mapper.count(condition);
         if (total == 0) {
             return PageResponse.of(List.of(), 0, condition);
@@ -72,9 +81,27 @@ public class DevDocService {
      * @throws BusinessException DVP_009 문서 없음
      * <pre>[사용처] DevDocController.getDoc</pre>
      */
+    public DevDocResponse getGuide(Long docId, boolean forEdit) {
+        if (forEdit) {
+            administratorChecker.requireAdministrator();
+        }
+        return getTypedDocument(docId, "GUIDE");
+    }
+
+    public DevDocResponse getTypedDocument(Long docId, String type) {
+        developerChecker.requireDeveloper(menuOf(type));
+        CamelHashMap row = findOrThrow(docId);
+        if (!type.equals(row.getString("docTypeCode"))) {
+            throw new BusinessException(DevPortalErrorCode.DOC_NOT_FOUND);
+        }
+        return DevDocResponse.from(row, true);
+    }
+
     public DevDocResponse getDoc(Long docId) {
-        developerChecker.requireDeveloper();
-        return DevDocResponse.from(findOrThrow(docId), true);
+        String loginId = developerChecker.requireDeveloper();
+        CamelHashMap row = findOrThrow(docId);
+        developerChecker.requireMenu(loginId, menuOf(row.getString("docTypeCode")));
+        return DevDocResponse.from(row, true);
     }
 
     /**
@@ -86,6 +113,7 @@ public class DevDocService {
     @Transactional
     public DevDocResponse createDoc(DevDocSaveRequest request) {
         String loginId = administratorChecker.requireAdministrator();
+        developerChecker.requireMenu(loginId, menuOf(request.type()));
         if (mapper.countByCode(request.type(), request.code(), 0L) > 0) {
             throw new BusinessException(DevPortalErrorCode.DOC_DUPLICATED);
         }
@@ -108,7 +136,8 @@ public class DevDocService {
     @Transactional
     public DevDocResponse updateDoc(Long docId, DevDocSaveRequest request) {
         String loginId = administratorChecker.requireAdministrator();
-        findOrThrow(docId);
+        CamelHashMap current = findOrThrow(docId);
+        developerChecker.requireMenu(loginId, menuOf(current.getString("docTypeCode")));
         CamelHashMap values = values(request, loginId).set("docId", docId);
         if (mapper.update(values) == 0) {
             throw new BusinessException(DevPortalErrorCode.DOC_NOT_FOUND);
@@ -126,6 +155,7 @@ public class DevDocService {
     @Transactional
     public void deleteDoc(Long docId) {
         String loginId = administratorChecker.requireAdministrator();
+        developerChecker.requireMenu(loginId, menuOf(findOrThrow(docId).getString("docTypeCode")));
         if (mapper.disable(docId, loginId) == 0) {
             throw new BusinessException(DevPortalErrorCode.DOC_NOT_FOUND);
         }
@@ -145,6 +175,15 @@ public class DevDocService {
      *  [사용처] 문서 수정·삭제
      * </pre>
      */
+    private String menuOf(String type) {
+        return switch (type) {
+            case "FUNC" -> "DVP_FUNC_DOC";
+            case "IF" -> "DVP_IF_DOC";
+            case "UI_KIT" -> "DVP_UI_KIT";
+            default -> "DVP_GUIDE";
+        };
+    }
+
     private CamelHashMap findOrThrow(Long docId) {
         CamelHashMap row = mapper.selectOne(docId);
         if (row == null) {

@@ -17,9 +17,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.AvailabilityResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.AvailabilityResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.global.util.WebRequestUtils;
 import com.ruda.wcp.module.system.user.dto.request.UserCreateRequest;
@@ -29,7 +29,7 @@ import com.ruda.wcp.module.system.user.dto.request.UserUnlockRequest;
 import com.ruda.wcp.module.system.user.dto.request.UserUpdateRequest;
 import com.ruda.wcp.module.system.user.dto.response.UserCreateResponse;
 import com.ruda.wcp.module.system.user.dto.response.UserDetailResponse;
-import com.ruda.wcp.global.response.ExportFile;
+import com.ruda.wcp.global.api.ExportFile;
 import com.ruda.wcp.module.system.user.dto.response.UserResponse;
 import com.ruda.wcp.module.system.user.dto.response.UserUnlockResponse;
 import com.ruda.wcp.module.system.user.dto.response.UserUpdateResponse;
@@ -71,31 +71,33 @@ public class UserController {
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
     /** 사용자 관리 기본 경로 (/api/system/users) */
+    // 관리자 화면 경로도 같은 서비스와 권한 검사를 사용한다.
     private static final String USERS = "/system/users";
+    private static final String ADMIN_USERS = "/admin/users";
 
     private final UserService userService;
-    @GetMapping(USERS + "/summary")
+    @GetMapping({ USERS + "/summary", ADMIN_USERS + "/summary" })
     public CommonResponse<com.ruda.wcp.module.system.user.dto.response.UserWorkspace.Summary> summary(
             @Valid @ModelAttribute UserSearchRequest condition) {
         log.info("[Controller] UserController.summary request"); return CommonResponse.ok(userService.summary(condition)); }
-    @GetMapping(USERS + "/management-number-availability")
+    @GetMapping({ USERS + "/management-number-availability", ADMIN_USERS + "/management-number-availability" })
     public CommonResponse<AvailabilityResponse> managementNumber(@RequestParam @Pattern(regexp="[A-Za-z0-9_-]{1,30}") String number,
             @RequestParam(required=false) @Positive Long exclude) {
         log.info("[Controller] UserController.managementNumber request"); return CommonResponse.ok(userService.managementNumber(number,exclude)); }
-    @GetMapping(USERS + "/staff-number-availability")
+    @GetMapping({ USERS + "/staff-number-availability", ADMIN_USERS + "/staff-number-availability" })
     public CommonResponse<AvailabilityResponse> staffNumber(@RequestParam @Size(min=1,max=30) String number,
             @RequestParam(required=false) @Positive Long exclude) {
         log.info("[Controller] UserController.staffNumber request"); return CommonResponse.ok(userService.staffNumber(number,exclude)); }
-    @GetMapping(USERS + "/{userId}/activity")
+    @GetMapping({ USERS + "/{userId}/activity", ADMIN_USERS + "/{userId}/activity" })
     public CommonResponse<com.ruda.wcp.module.system.user.dto.response.UserWorkspace.Activity> activity(@PathVariable @Positive long userId) {
         log.info("[Controller] UserController.activity request"); return CommonResponse.ok(userService.activity(userId)); }
-    @PostMapping(USERS + "/{userId}/reset-password")
+    @PostMapping({ USERS + "/{userId}/reset-password", ADMIN_USERS + "/{userId}/reset-password", ADMIN_USERS + "/{userId}/password-reset" })
     public ResponseEntity<CommonResponse<UserCreateResponse>> reset(@PathVariable @Positive long userId,
             @Valid @RequestBody com.ruda.wcp.module.system.user.dto.request.UserSecurityAction action, HttpServletRequest request) {
         log.info("[Controller] UserController.reset request");
         return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(CommonResponse.ok(userService.resetPassword(userId,action,WebRequestUtils.getClientIp(request))));
     }
-    @PostMapping(USERS + "/{userId}/disable")
+    @PostMapping({ USERS + "/{userId}/disable", ADMIN_USERS + "/{userId}/disable" })
     public CommonResponse<Void> disable(@PathVariable @Positive long userId,
             @Valid @RequestBody com.ruda.wcp.module.system.user.dto.request.UserSecurityAction action, HttpServletRequest request) {
         log.info("[Controller] UserController.disable request");
@@ -112,7 +114,7 @@ public class UserController {
      * </pre>
      */
     @Operation(summary = "사용자 목록 조회")
-    @GetMapping(USERS)
+    @GetMapping({ USERS, ADMIN_USERS + "/accounts", "/admin/users/histories/targets", "/admin/appointments/targets" })
     public CommonResponse<PageResponse<UserResponse>> getUsers(@Valid @ModelAttribute UserSearchRequest condition) {
         log.info("[Controller] UserController.getUsers request");
         return CommonResponse.ok(userService.getUsers(condition));
@@ -138,7 +140,7 @@ public class UserController {
      * </pre>
      */
     @Operation(summary = "로그인 ID 사용 가능 여부 확인")
-    @GetMapping(USERS + "/login-id-availability") // 고정 경로가 /{userId} 보다 우선 매칭된다
+    @GetMapping({ USERS + "/login-id-availability", ADMIN_USERS + "/login-id-availability" }) // 고정 경로가 /{userId} 보다 우선 매칭된다
     public CommonResponse<AvailabilityResponse> checkLoginId(
             @RequestParam @NotBlank @Size(max = 50) @Pattern(regexp = UserCreateRequest.LOGIN_ID_REGEXP) String loginId) {
         log.info("[Controller] UserController.checkLoginId request");
@@ -155,7 +157,7 @@ public class UserController {
      * </pre>
      */
     @Operation(summary = "사용자 상세 조회(기본정보·부서·권한·잠금 상태)")
-    @GetMapping(USERS + "/{userId}")
+    @GetMapping({ USERS + "/{userId}", ADMIN_USERS + "/{userId}" })
     public CommonResponse<UserDetailResponse> getUser(@PathVariable @Positive Long userId) {
         log.info("[Controller] UserController.getUser request");
         return CommonResponse.ok(userService.getUser(userId));
@@ -171,7 +173,7 @@ public class UserController {
      * </pre>
      */
     @Operation(summary = "사용자 등록(임시 비밀번호 발급)")
-    @PostMapping(USERS)
+    @PostMapping({ USERS, ADMIN_USERS })
     @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<CommonResponse<UserCreateResponse>> createUser(@Valid @RequestBody UserCreateRequest request) {
         log.info("[Controller] UserController.createUser request");
@@ -189,7 +191,7 @@ public class UserController {
      * </pre>
      */
     @Operation(summary = "사용자 수정(버전값 필수)")
-    @PutMapping(USERS + "/{userId}")
+    @PutMapping({ USERS + "/{userId}", ADMIN_USERS + "/{userId}" })
     public CommonResponse<UserUpdateResponse> updateUser(
             @PathVariable @Positive Long userId,
             @Valid @RequestBody UserUpdateRequest request) {
@@ -208,7 +210,7 @@ public class UserController {
      * </pre>
      */
     @Operation(summary = "계정 잠금 일괄 해제")
-    @PostMapping(USERS + "/unlock")
+    @PostMapping({ USERS + "/unlock", ADMIN_USERS + "/unlock" })
     public CommonResponse<UserUnlockResponse> unlockUsers(
             @Valid @RequestBody UserUnlockRequest request, HttpServletRequest httpRequest) {
         log.info("[Controller] UserController.unlockUsers request");
@@ -226,7 +228,7 @@ public class UserController {
      * </pre>
      */
     @Operation(summary = "사용자 엑셀 다운로드(마스킹·다운로드 이력)")
-    @PostMapping(USERS + "/export")
+    @PostMapping({ USERS + "/export", ADMIN_USERS + "/export" })
     public ResponseEntity<byte[]> exportUsers(
             @Valid @RequestBody UserExportRequest request, HttpServletRequest httpRequest) {
         log.info("[Controller] UserController.exportUsers request");

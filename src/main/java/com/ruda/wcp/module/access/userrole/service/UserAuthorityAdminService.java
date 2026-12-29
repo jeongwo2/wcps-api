@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.ExportFile;
+import com.ruda.wcp.global.api.ExportFile;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.DateTimeUtils;
 import com.ruda.wcp.module.access.userrole.UserAuthorityErrorCode;
@@ -29,9 +29,9 @@ import com.ruda.wcp.module.access.userrole.mapper.UserAuthorityAdminMapper;
 import com.ruda.wcp.module.access.userrole.mapper.UserAuthorityMapper;
 import com.ruda.wcp.module.access.userrole.model.UserAuthority;
 import com.ruda.wcp.module.access.userrole.model.UserAuthorityHistory;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.log.AccessAction;
-import com.ruda.wcp.shared.log.LogRecorder;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.audit.AccessAction;
+import com.ruda.wcp.global.audit.LogRecorder;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

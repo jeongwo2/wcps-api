@@ -24,6 +24,15 @@ public interface PersonalScheduleMapper {
      * </pre>
      */
     List<PersonalSchedule> list(@Param("userId") Long userId, @Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    long countTodos(@Param("userId") Long userId, @Param("status") String status,
+            @Param("dueFrom") LocalDate dueFrom, @Param("dueTo") LocalDate dueTo,
+            @Param("keyword") String keyword);
+
+    List<PersonalSchedule> listTodos(@Param("userId") Long userId, @Param("status") String status,
+            @Param("dueFrom") LocalDate dueFrom, @Param("dueTo") LocalDate dueTo,
+            @Param("keyword") String keyword, @Param("sort") String sort,
+            @Param("size") int size, @Param("offset") long offset);
     /**
      * 메소드명 : find
      * 하는 일  : 조회 쿼리. 같은 id 의 XML SQL(#{} 바인딩)과 연결된다.

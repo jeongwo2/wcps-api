@@ -28,7 +28,7 @@
 
     <sql id="jobSearchWhere">
         <where>
-            AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
             <if test="jobName != null and jobName != ''">
             AND job_name LIKE CONCAT('%', #{jobName}, '%')           /* 작업명 부분 일치 */
             </if>
@@ -61,14 +61,14 @@
         SELECT <include refid="jobColumns"/>
           FROM tb_batch_job                                          /* [배치 작업] */
          WHERE job_id = #{jobId}                                     /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </select>
 
     <select id="countJobByName" resultType="int">
         /* countJobByName: 작업명 중복 검사 - 조건: 시스템 WCP, jobName */
         SELECT COUNT(*)
           FROM tb_batch_job                                          /* [배치 작업] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND job_name = #{jobName}                                 /* 작업명 */
     </select>
 
@@ -84,7 +84,7 @@
              , created_by                                      /* 최초 생성자 ID */
              , updated_by                                      /* 최종 수정자 ID */
         ) VALUES (
-               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
+               <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
                #{jobName}                                      /* 작업명(업무 키) */
              , #{cronExpr}                                     /* 실행 주기(크론식 5칸) */
              , #{jobDesc}                                      /* 작업 설명 */
@@ -103,14 +103,14 @@
              , updated_at = CURRENT_TIMESTAMP(3)                     /* 변경 일시 */
              , updated_by = #{updatedBy}                             /* 변경자 */
          WHERE job_id = #{jobId}                                     /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </update>
 
     <delete id="deleteJob">
         /* deleteJob: 배치 작업 삭제 - 조건: jobId, 시스템 WCP */
         DELETE FROM tb_batch_job                                     /* [배치 작업] */
          WHERE job_id = #{jobId}                                     /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND use_yn = 'N'                                          /* 미사용 배치만 삭제 */
     </delete>
 
@@ -121,7 +121,7 @@
              , updated_at       = CURRENT_TIMESTAMP(3)               /* 변경 일시 */
              , updated_by       = #{updatedBy}                       /* 요청자 */
          WHERE job_id = #{jobId}                                     /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND use_yn = 'Y'                                          /* 사용 중인 작업만 */
     </update>
 
@@ -129,7 +129,7 @@
         UPDATE tb_batch_job SET run_requested_at = CURRENT_TIMESTAMP(3), updated_by = #{updatedBy}
         WHERE job_id = #{jobId} AND use_yn = 'Y' AND run_requested_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM tb_batch_run r WHERE r.job_id = #{jobId} AND r.status_code = 'RUNNING')
-          AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+          AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
     </update>
     <select id="countRunning" resultType="int">
         SELECT COUNT(*) FROM tb_batch_run WHERE job_id = #{jobId} AND status_code = 'RUNNING'
@@ -152,10 +152,10 @@
     </insert>
     <insert id="insertLegalHoliday">
         INSERT INTO tb_biz_calendar (sys_id, cal_type_code, cal_nm, start_date, end_date, repeat_yn, created_by, updated_by)
-        SELECT <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, 'LEGAL_HOLIDAY', #{name}, #{date}, #{date}, 'N', #{user}, #{user}
+        SELECT <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>, 'LEGAL_HOLIDAY', #{name}, #{date}, #{date}, 'N', #{user}, #{user}
         WHERE NOT EXISTS (
             SELECT 1 FROM tb_biz_calendar
-             WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+             WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
                AND cal_type_code = 'LEGAL_HOLIDAY' AND start_date = #{date} AND end_date = #{date} AND cal_nm = #{name}
         )
     </insert>

@@ -7,11 +7,13 @@ import com.ruda.wcp.module.platform.approval.dto.response.ApprovalFormResponse;
 import com.ruda.wcp.global.util.JsonUtils;
 import com.ruda.wcp.global.util.CamelHashMap;
 
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.context.ApplicationEventPublisher;
@@ -27,12 +29,14 @@ import com.ruda.wcp.module.platform.approval.dto.request.ApprovalSubmitRequest;
 import com.ruda.wcp.module.platform.approval.dto.response.ApprovalResponse;
 import com.ruda.wcp.module.platform.approval.dto.response.ApprovalSubmitResponse;
 import com.ruda.wcp.module.platform.approval.dto.response.ApproverResponse;
+import com.ruda.wcp.module.platform.approval.dto.response.WaitingApprovalResponse;
 import com.ruda.wcp.module.platform.approval.event.ApprovalCompletedEvent;
 import com.ruda.wcp.module.platform.approval.mapper.ApprovalMapper;
+import com.ruda.wcp.module.platform.approval.mapper.MyLineMapper;
 import com.ruda.wcp.module.platform.approval.model.ApprovalDocument;
 import com.ruda.wcp.module.platform.approval.model.ApprovalLine;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
-import com.ruda.wcp.shared.auth.UserIdResolver;
+import com.ruda.wcp.global.security.CurrentUserProvider;
+import com.ruda.wcp.global.security.UserIdResolver;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,7 +49,7 @@ import lombok.extern.slf4j.Slf4j;
  * 주요 기능 : 1) 기안·임시저장(submit)  2) 승인·반려(decide)  3) 회수(withdraw)  4) 대기함·내 문서 조회
  * 코딩 순서 : ① 로그인 사용자 → ② 문서·결재선 검증 → ③ 상태 전이(낙관적 잠금 version) → ④ 결과 반환
  *  - 책임      : 결재 상태 전이 규칙 (DRAFT·PROGRESS → APPROVED | REJECTED, 기안자가 회수)
- *  - 허용 의존 : global, shared.auth, module.platform.approval 내부 / 다른 module 참조 금지
+ *  - 허용 의존 : global, module.platform.approval 내부 / 다른 module 참조 금지
  *  - 변경 영향 : /api/platform/approvals, tb_aprv_doc·tb_aprv_line
  * -----------------------------------------------------------------------
  * 변경이력 (최근 중요 3건)
@@ -61,6 +65,9 @@ import lombok.extern.slf4j.Slf4j;
 public class ApprovalService {
 
     /** 결재 문서 상태 (tb_aprv_doc.status_code). */
+    private static final String LINE_AGREE = "AGREE"; // 대기함 구분: 합의
+    private static final String LINE_APPROVAL = "APPROVAL"; // 대기함 구분: 결재(검토 포함)
+    private static final int DELAYED_DAYS = 4; // 기안 후 이 일수가 지나면 지연
     private static final String STATUS_DRAFT = "DRAFT";
     private static final String STATUS_PROGRESS = "PROGRESS";
     private static final String STATUS_APPROVED = "APPROVED";
@@ -78,6 +85,7 @@ public class ApprovalService {
     private static final int FORM_DATA_MAX_LENGTH = 4000;
 
     private final ApprovalMapper approvalMapper;
+    private final MyLineMapper myLineMapper;
     private final CurrentUserProvider currentUserProvider;
     private final UserIdResolver userIdResolver; // 로그인 사용자 PK 조회(공통)
     private final ApplicationEventPublisher eventPublisher; // 최종 승인·반려를 업무 모듈에 알리는 이벤트 발행(같은 트랜잭션)
@@ -111,8 +119,19 @@ public class ApprovalService {
      * 하는 일  : 결재 대기함. 현재 내 순서가 된 진행 중 문서와 결재선을 반환한다.
      * <pre>[사용처] ApprovalController.getWaiting</pre>
      */
-    public List<ApprovalResponse> getWaiting() {
-        return approvalMapper.selectWaitingDocuments(currentUserId()).stream().map(this::withLines).toList();
+    public List<WaitingApprovalResponse> getWaiting() {
+        Long userId = currentUserId();
+        Map<Long, CamelHashMap> meta = approvalMapper.selectWaitingLineMeta(userId).stream()
+                .collect(Collectors.toMap(row -> row.getLong("aprvDocId"), row -> row, (first, second) -> first));
+        LocalDate delayedBefore = DateTimeUtils.today().minusDays(DELAYED_DAYS - 1L); // 기안 후 N일째부터 지연
+        return approvalMapper.selectWaitingDocuments(userId).stream().map(document -> {
+            CamelHashMap line = meta.get(document.getAprvDocId());
+            boolean agree = line != null && LINE_AGREE.equals(line.getString("apprTypeCode"));
+            boolean proxy = line != null && "Y".equals(line.getString("proxyYn"));
+            boolean delayed = !document.getCreatedAt().toLocalDate().isAfter(delayedBefore);
+            return new WaitingApprovalResponse(withLines(document), agree ? LINE_AGREE : LINE_APPROVAL, proxy, delayed,
+                    proxy ? line.getLong("approverId") : null);
+        }).toList();
     }
 
     /**
@@ -146,7 +165,10 @@ public class ApprovalService {
         document.markCreatedBy(loginId);
         approvalMapper.insertDocument(document);
         saveLines(document.getAprvDocId(), draft.specs(), loginId, request.isDraft());
-        if (!request.isDraft()) publishSubmitted(document);
+        if (!request.isDraft()) {
+            markLineUsed(drafterId, request.getMyLineId());
+            publishSubmitted(document);
+        }
         log.info("[결재] {} 완료: aprvDocId={}, status={}", request.isDraft() ? "임시저장" : "상신", document.getAprvDocId(), document.getStatusCode());
         return new ApprovalSubmitResponse(document.getAprvDocId(), document.getStatusCode(), document.getVersion());
     }
@@ -174,12 +196,20 @@ public class ApprovalService {
         }
         approvalMapper.deleteLines(aprvDocId);
         saveLines(aprvDocId, draft.specs(), loginId, request.isDraft());
-        if (!request.isDraft()) publishSubmitted(document);
+        if (!request.isDraft()) {
+            markLineUsed(drafterId, request.getMyLineId());
+            publishSubmitted(document);
+        }
         log.info("[결재] 임시저장 {} 완료: aprvDocId={}", request.isDraft() ? "수정" : "상신 전환", aprvDocId);
         return new ApprovalSubmitResponse(aprvDocId, document.getStatusCode(), version + 1);
     }
 
     /** 포털 임시저장함에서 본인 문서만 버전 확인 후 삭제한다. 상신 문서는 삭제할 수 없다. */
+    // 임시저장은 세지 않는다. 소유 조건은 SQL 에 있다
+    private void markLineUsed(Long drafterId, Long myLineId) {
+        if (myLineId != null) myLineMapper.markUsed(drafterId, myLineId);
+    }
+
     @Transactional
     public void deleteDraft(Long aprvDocId, Long version) {
         Long drafterId = currentUserId();
@@ -209,7 +239,9 @@ public class ApprovalService {
         List<ApprovalLine> lines = approvalMapper.selectLines(aprvDocId);
         boolean drafter = userId.equals(document.getDrafterId());
         boolean member = !STATUS_DRAFT.equals(document.getStatusCode()) && lines.stream().anyMatch(line -> userId.equals(line.getApproverId()));
-        if (!drafter && !member) {
+        boolean deputy = STATUS_PROGRESS.equals(document.getStatusCode())
+                && approvalMapper.selectCurrentLine(aprvDocId).map(line -> canActFor(line, userId)).orElse(false);
+        if (!drafter && !member && !deputy) {
             throw new BusinessException(ApprovalErrorCode.DOCUMENT_NOT_FOUND);
         }
         return ApprovalResponse.from(document, lines);
@@ -239,7 +271,11 @@ public class ApprovalService {
         ApprovalLine current = requireCurrentApprover(aprvDocId, approverId);
 
         // [3 단계] 결재선 결정 기록 → 문서 상태 전이. 영향 행이 0 이면 다른 사용자가 먼저 처리한 것
-        if (approvalMapper.updateLineDecision(current.getAprvLineId(), approverId, request.decision(), comment) == 0) {
+        int changed = approverId.equals(current.getApproverId())
+                ? approvalMapper.updateLineDecision(current.getAprvLineId(), approverId, request.decision(), comment)
+                : approvalMapper.updateDeputyDecision(current.getAprvLineId(), current.getApproverId(), approverId,
+                        request.decision(), comment);
+        if (changed == 0) {
             throw new BusinessException(ApprovalErrorCode.CONCURRENT_MODIFICATION);
         }
         if (!reject && YesNo.Y.equals(current.getDelegateYn())) {
@@ -306,14 +342,18 @@ public class ApprovalService {
         }
     }
 
-    /** 지금 결재 순서(WAIT)의 결재자가 로그인 사용자 본인인지 확인하고 그 결재선 행을 돌려준다. */
+    /** 현재 결재선의 원결재자와 유효한 대결자의 처리 권한을 판정한다. */
     private ApprovalLine requireCurrentApprover(Long aprvDocId, Long approverId) {
         ApprovalLine current = approvalMapper.selectCurrentLine(aprvDocId)
                 .orElseThrow(() -> new BusinessException(ApprovalErrorCode.INVALID_STATE));
-        if (!approverId.equals(current.getApproverId())) {
+        if (!approverId.equals(current.getApproverId()) && !canActFor(current, approverId)) {
             throw new BusinessException(ApprovalErrorCode.NOT_CURRENT_APPROVER);
         }
         return current;
+    }
+
+    private boolean canActFor(ApprovalLine line, Long actorId) {
+        return approvalMapper.isActiveDeputy(line.getAprvDocId(), line.getApproverId(), actorId);
     }
 
     /** 승인·반려로 끝난 최종 상태인지(원천 업무에 알려야 하는 상태). */

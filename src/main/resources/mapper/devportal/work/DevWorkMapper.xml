@@ -113,4 +113,87 @@
          WHERE assignee_id = #{assigneeId} AND status_code &lt;&gt; 'DONE' AND task_type_code = #{type}
     </select>
 
+    <!-- 화면 탭과 마감 조건은 항상 로그인 사용자 조건 안에서 적용한다. -->
+    <sql id="taskPageWhere">
+        WHERE assignee_id = #{assigneeId}
+        <choose>
+            <when test="f.tab == 'TASK'">AND task_type_code IN ('TASK', 'DEFECT')</when>
+            <when test="f.tab == 'PR'">AND task_type_code = 'PR_REVIEW'</when>
+            <when test="f.tab == 'STD'">AND task_type_code = 'STD_SUPPLEMENT'</when>
+        </choose>
+        <if test="f.page.type != null">AND task_type_code = #{f.page.type}</if>
+        <choose>
+            <when test="f.page.status == null or f.page.status == 'OPEN'">AND status_code &lt;&gt; 'DONE'</when>
+            <when test="f.page.status != 'ALL'">AND status_code = #{f.page.status}</when>
+        </choose>
+        <choose>
+            <when test="f.page.due == 'today'">AND due_date = #{f.today}</when>
+            <when test="f.page.due == 'overdue'">AND due_date &lt; #{f.today} AND status_code &lt;&gt; 'DONE'</when>
+            <when test="f.page.due == 'week'">AND due_date BETWEEN #{f.today} AND #{f.weekEnd}</when>
+            <when test="f.page.due == 'none'">AND due_date IS NULL</when>
+            <otherwise>
+                AND (due_date BETWEEN #{f.from} AND #{f.to} OR due_date IS NULL
+                <if test='f.page.includeOverdue == "Y"'>
+                    OR (due_date &lt; #{f.today} AND status_code &lt;&gt; 'DONE')
+                </if>
+                )
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="selectTaskPage" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT <include refid="taskColumns"/> FROM tb_dev_task
+        <include refid="taskPageWhere"/>
+        ORDER BY CASE WHEN status_code = 'DONE' THEN 1 ELSE 0 END,
+                 CASE WHEN due_date IS NULL THEN 1 ELSE 0 END, due_date, task_id
+        LIMIT #{f.page.size} OFFSET #{f.page.offset}
+    </select>
+
+    <select id="countTaskPage" resultType="int">
+        SELECT COUNT(*) FROM tb_dev_task
+        <include refid="taskPageWhere"/>
+    </select>
+
+    <sql id="buildFilter">
+        <where>
+            <if test="c.status != null and c.status != ''">status_code = #{c.status}</if>
+            <!-- 기존 수동 등록 행에는 브랜치 정보가 없으므로 브랜치 검색에 포함하지 않는다. -->
+            <if test="c.branch != null and c.branch != ''">AND 1 = 0</if>
+        </where>
+    </sql>
+
+    <select id="selectBuildPage" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT build_id, project_name, build_no, status_code, finished_at
+        FROM tb_dev_build
+        <include refid="buildFilter"/>
+        ORDER BY CASE WHEN finished_at IS NULL THEN 1 ELSE 0 END, finished_at DESC, build_id DESC
+        LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="countBuilds" resultType="long">
+        SELECT COUNT(*) FROM tb_dev_build
+        <include refid="buildFilter"/>
+    </select>
+
+    <select id="selectHomeTaskCounts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT COUNT(CASE WHEN due_date = #{today} THEN 1 END) AS today_due_cnt,
+               COUNT(CASE WHEN due_date &lt; #{today} THEN 1 END) AS overdue_cnt,
+               COUNT(CASE WHEN due_date BETWEEN #{today} AND #{weekEnd} THEN 1 END) AS week_due_cnt,
+               COUNT(CASE WHEN due_date IS NULL THEN 1 END) AS no_due_cnt
+          FROM tb_dev_task
+         WHERE assignee_id = #{assigneeId} AND status_code &lt;&gt; 'DONE' AND task_type_code IN ('TASK', 'DEFECT')
+    </select>
+
+    <select id="selectHomeStandardCounts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT COUNT(CASE WHEN status_code = 'SUPPLEMENT' THEN 1 END) AS supp_cnt,
+               COUNT(CASE WHEN status_code = 'REQUESTED' THEN 1 END) AS review_cnt
+          FROM tb_std_request WHERE requester_id = #{assigneeId}
+    </select>
+
+    <select id="selectLatestSupplement" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT review_comment, reviewed_at FROM tb_std_request
+         WHERE requester_id = #{assigneeId} AND status_code = 'SUPPLEMENT'
+         ORDER BY reviewed_at DESC, req_id DESC
+         LIMIT 1
+    </select>
 </mapper>

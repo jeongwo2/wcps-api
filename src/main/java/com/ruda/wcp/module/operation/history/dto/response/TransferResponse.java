@@ -38,7 +38,7 @@ public record TransferResponse(
      */
     public static TransferResponse from(CamelHashMap row) {
         return new TransferResponse(row.getLong("transferId"), row.getLocalDate("effectiveDate"), row.getString("loginId"),
-                MaskingUtils.maskName(row.getString("userName")), row.getString("transferTypeCode"), row.getString("fromDept"),
+                MaskingUtils.maskName(row.getString("userNm")), row.getString("transferTypeCode"), row.getString("fromDept"),
                 row.getString("toDept"), row.getString("fromPosNm"), row.getString("toPosNm"), row.getString("transferStatusCode"));
     }
 }

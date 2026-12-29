@@ -16,7 +16,7 @@ import com.ruda.wcp.module.platform.approval.model.PortalBoxQuery;
 /* ============================================================================
  * 파일명: com.ruda.wcp.module.platform.approval.mapper.ApprovalMapper
  * 프로그램 목적: 전자결재 SQL 연결 인터페이스 (SQL: resources/mapper/platform/approval/ApprovalMapper.xml)
- *  - 사용처    : ApprovalService 만 호출한다.
+ *  - 사용처    : ApprovalService, DraftSubmissionService, PortalApprovalDirectoryService.
  *  - 규칙      : 영향 행 수(int)를 돌려주는 update 는 0 이면 "다른 사용자가 먼저 처리함"으로 해석한다.
  * -----------------------------------------------------------------------
  * 변경이력
@@ -26,11 +26,21 @@ import com.ruda.wcp.module.platform.approval.model.PortalBoxQuery;
  */
 @Mapper
 public interface ApprovalMapper {
+    /** 대결 기간과 해당 문서의 중복 결재선 여부를 함께 확인한다. */
+    boolean isActiveDeputy(@Param("docId") Long docId, @Param("ownerId") Long ownerId, @Param("actorId") Long actorId);
     List<Long> selectDefaultDepartmentHeads(@Param("userId") long userId, @Param("today") LocalDate today);
     List<Long> selectDepartmentHeadsForDraft(@Param("userId") long userId,
             @Param("deptId") Long deptId, @Param("today") LocalDate today);
     /** 결재자 후보(사용 중인 사용자, 본인 제외). 조인 결과라 CamelHashMap 로 받는다. */
     List<CamelHashMap> selectApprovers(@Param("excludeUserId") Long excludeUserId);
+    long countPortalDirectory(@Param("excludeUserId") Long excludeUserId,
+            @Param("keyword") String keyword, @Param("deptId") Long deptId);
+    List<CamelHashMap> selectPortalDirectory(@Param("excludeUserId") Long excludeUserId,
+            @Param("keyword") String keyword, @Param("deptId") Long deptId,
+            @Param("size") Integer size, @Param("offset") long offset);
+    long countRecentMyDone(@Param("userId") Long userId,
+            @Param("fromAt") java.time.LocalDateTime fromAt,
+            @Param("toExclusive") java.time.LocalDateTime toExclusive);
     /** 결재선 사용자 중 사용 중인 사람 수 (입력 수와 같아야 유효). */
     int countActiveUsers(@Param("userIds") List<Long> userIds);
     /** 결재 문서 등록 (생성된 PK 가 document 에 채워진다). */
@@ -43,17 +53,34 @@ public interface ApprovalMapper {
     List<ApprovalLine> selectLines(@Param("aprvDocId") Long aprvDocId);
     /** 결재 대기함: 내가 현재 결재 순서인 진행 중 문서. */
     List<ApprovalDocument> selectWaitingDocuments(@Param("approverId") Long approverId);
+
+    /**
+     * 메소드명 : selectWaitingLineMeta
+     * 하는 일  : 결재 대기 문서에서 본인 결재선의 구분(결재·합의)과 대결 여부를 조회한다.
+     * @param approverId 로그인 사용자 PK
+     * @return 목록(aprv_doc_id, appr_type_code, proxy_yn)
+     * <pre>[사용처] ApprovalService.getWaiting</pre>
+     */
+    List<com.ruda.wcp.global.util.CamelHashMap> selectWaitingLineMeta(@Param("approverId") Long approverId);
     /** 내가 기안한 문서 (status·keyword 가 null 이면 조건 없음). */
     List<ApprovalDocument> selectMyDocuments(@Param("drafterId") Long drafterId,
             @Param("status") String status, @Param("keyword") String keyword);
     List<ApprovalDocument> selectPortalBoxDocuments(@Param("q") PortalBoxQuery query);
     long countPortalBoxDocuments(@Param("q") PortalBoxQuery query);
+    int countApprovalExportPermission(@Param("userId") Long userId);
+    List<com.ruda.wcp.global.util.CamelHashMap> selectMyExportDocuments(
+            @Param("userId") Long userId, @Param("box") String box,
+            @Param("ids") List<Long> ids, @Param("sort") String sort);
     /** 아직 결정하지 않은 첫 결재선(현재 순서). 모두 끝났으면 빈 값. */
     Optional<ApprovalLine> selectCurrentLine(@Param("aprvDocId") Long aprvDocId);
 
     int updateLineStatus(@Param("aprvLineId") Long aprvLineId, @Param("statCode") String statCode);
     /** 결재선 결정 기록. 이미 결정됐거나 본인 순서가 아니면 0. */
     int updateLineDecision(@Param("aprvLineId") Long aprvLineId, @Param("approverId") Long approverId,
+            @Param("decision") String decision, @Param("comment") String comment);
+    /** 처리 시점까지 유효한 대결인지 SQL에서 다시 확인한다. */
+    int updateDeputyDecision(@Param("aprvLineId") Long aprvLineId, @Param("approverId") Long approverId,
+            @Param("actorId") Long actorId,
             @Param("decision") String decision, @Param("comment") String comment);
     /** 문서 상태 전이. version 이 다르면 0 (낙관적 잠금). */
     int updateDocumentStatus(@Param("aprvDocId") Long aprvDocId, @Param("status") String status,

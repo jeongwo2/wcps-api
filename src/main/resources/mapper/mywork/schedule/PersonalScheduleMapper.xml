@@ -11,6 +11,29 @@
         WHERE user_id = #{userId} AND schedule_date &gt;= #{start} AND schedule_date &lt;= #{end}
         ORDER BY schedule_date, schedule_time, schedule_id
     </select>
+    <sql id="todoWhere">
+        WHERE user_id = #{userId} AND kind = 'TODO'
+        <if test="status == 'OPEN'">AND done_yn = 'N'</if>
+        <if test="status == 'DONE'">AND done_yn = 'Y'</if>
+        <if test="dueFrom != null">AND schedule_date &gt;= #{dueFrom}</if>
+        <if test="dueTo != null">AND schedule_date &lt;= #{dueTo}</if>
+        <if test="keyword != null and keyword != ''">AND title LIKE CONCAT('%', #{keyword}, '%')</if>
+    </sql>
+    <select id="countTodos" resultType="long">
+        /* countTodos: 본인 할 일 검색 건수 */
+        SELECT COUNT(*) FROM tb_personal_schedule
+        <include refid="todoWhere"/>
+    </select>
+    <select id="listTodos" resultType="com.ruda.wcp.module.mywork.schedule.model.PersonalSchedule">
+        /* listTodos: 본인 할 일 목록 */
+        SELECT <include refid="columns"/> FROM tb_personal_schedule
+        <include refid="todoWhere"/>
+        <choose>
+            <when test="sort == 'due_date,desc'">ORDER BY schedule_date DESC, schedule_id DESC</when>
+            <otherwise>ORDER BY schedule_date ASC, schedule_id ASC</otherwise>
+        </choose>
+        LIMIT #{size} OFFSET #{offset}
+    </select>
     <!-- .쿼리 Id: find / .목적: 본인 일정 조회 / .사용처: 완료 전환·이동 / .Request: userId, id / .Response: 일정 -->
     <select id="find" resultType="com.ruda.wcp.module.mywork.schedule.model.PersonalSchedule">
         /* find: 본인 일정 조회 - 조건: userId, id */

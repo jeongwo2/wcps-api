@@ -1,6 +1,8 @@
 package com.ruda.wcp.module.portal.favorite.service;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +14,7 @@ import com.ruda.wcp.module.portal.PortalErrorCode;
 import com.ruda.wcp.module.portal.PortalUserResolver;
 import com.ruda.wcp.module.portal.dto.PortalDtos;
 import com.ruda.wcp.module.portal.favorite.mapper.FavoriteMapper;
+import com.ruda.wcp.module.auth.service.AuthService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -37,6 +40,7 @@ public class FavoriteService {
 
     private final FavoriteMapper mapper;
     private final PortalUserResolver userResolver;
+    private final AuthService authService;
 
     /**
      * 메소드명 : list
@@ -44,7 +48,9 @@ public class FavoriteService {
      * <pre>[사용처] FavoriteController.list, PortalHomeService.getHome</pre>
      */
     public List<PortalDtos.Favorite> list() {
-        return mapper.selectFavorites(userResolver.requireUserId()).stream().map(PortalDtos.Favorite::from).toList();
+        Set<Long> permitted = accessibleMenuIds();
+        return mapper.selectFavorites(userResolver.requireUserId()).stream()
+                .map(PortalDtos.Favorite::from).filter(item -> permitted.contains(item.menuId())).toList();
     }
 
     /**
@@ -59,6 +65,7 @@ public class FavoriteService {
         // ListUtils.distinctBy는 첫 등장 순서를 유지해 요청 배열의 표시 순서가 그대로 저장된다.
         List<Long> menuIds = ListUtils.distinctBy(request.menuIds(), id -> id);
         if (menuIds.size() > PortalConstants.FAVORITE_MAX
+                || !accessibleMenuIds().containsAll(menuIds)
                 || (!menuIds.isEmpty() && mapper.countAvailableMenus(menuIds) != menuIds.size())) {
             throw new BusinessException(PortalErrorCode.FAVORITE_MENU_INVALID);
         }
@@ -68,6 +75,12 @@ public class FavoriteService {
             mapper.insert(userId, menuIds.get(i), i + 1, loginId);
         }
         return list();
+    }
+
+    /** 로그인 프로필과 동일한 서버 메뉴 권한으로 즐겨찾기 읽기·저장을 제한한다. */
+    private Set<Long> accessibleMenuIds() {
+        return authService.currentProfile(userResolver.loginId()).menuItems().stream()
+                .map(item -> item.menuId()).collect(Collectors.toSet());
     }
 }
 

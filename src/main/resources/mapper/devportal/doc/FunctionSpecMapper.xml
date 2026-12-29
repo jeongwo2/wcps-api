@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.devportal.doc.mapper.FunctionSpecMapper">
+    <!-- 화면 프로그램을 기준으로 명세 문서가 없는 화면도 조회한다. -->
+    <sql id="programAndDoc">
+        FROM tb_prog p
+        LEFT JOIN tb_dev_doc d ON d.doc_id = (
+            SELECT MIN(candidate.doc_id)
+              FROM tb_dev_doc candidate
+             WHERE candidate.doc_type_code = 'FUNC' AND candidate.use_yn = 'Y'
+               AND (candidate.screen_code = p.prog_code OR candidate.doc_code = p.prog_code)
+        )
+        WHERE p.prog_type_cd = 'SCR'
+          AND p.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
+    </sql>
+
+    <sql id="conditions">
+        <if test="!includeInactive">AND p.use_yn = 'Y'</if>
+        <if test="biz != null and biz != ''">AND p.biz_cd = #{biz}</if>
+        <if test="q != null">
+            AND (LOWER(p.prog_code) LIKE #{q} OR LOWER(p.prog_nm) LIKE #{q}
+                 OR LOWER(p.prog_url) LIKE #{q} OR LOWER(d.title) LIKE #{q})
+        </if>
+    </sql>
+
+    <sql id="columns">
+        p.prog_id, p.prog_code, p.prog_nm, p.prog_url, p.biz_cd, p.use_yn,
+        d.doc_id, d.doc_code, d.title, d.summary, d.source_path, d.updated_at
+    </sql>
+
+    <select id="selectFunctions" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT <include refid="columns"/>
+        <include refid="programAndDoc"/>
+        <include refid="conditions"/>
+        ORDER BY p.biz_cd, p.prog_code, p.prog_id
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countFunctions" resultType="long">
+        SELECT COUNT(*) <include refid="programAndDoc"/> <include refid="conditions"/>
+    </select>
+
+    <!--
+    .쿼리 Id : selectTraceRows
+    .목적    : 추적표의 화면·소스 정보와 실제 연관 API·테이블 수를 구한다.
+    .사용처  : FunctionSpecService.export
+    .Request : 검색어, 모듈, 미사용/명세 없음 포함 여부, 최대 행 수
+    .Response: List<CamelHashMap>
+    -->
+    <select id="selectTraceRows" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectTraceRows: 추적표 데이터 - 조건: 검색어, 모듈, 포함 설정, 조회 상한 */
+        SELECT <include refid="columns"/>,
+               (SELECT COUNT(*) FROM tb_prog_api_map api WHERE api.prog_id = p.prog_id) AS api_count,
+               (SELECT COUNT(*) FROM tb_dev_doc_table doc_table WHERE doc_table.doc_id = d.doc_id) AS table_count
+        <include refid="programAndDoc"/>
+        <include refid="conditions"/>
+        <if test="!includeNone">AND d.doc_id IS NOT NULL</if>
+        ORDER BY p.biz_cd, p.prog_code, p.prog_id
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectFunction" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT <include refid="columns"/>, d.content
+        <include refid="programAndDoc"/>
+        AND p.prog_id = #{id}
+    </select>
+
+    <select id="selectTables" resultType="string">
+        SELECT tbl_nm FROM tb_dev_doc_table
+         WHERE doc_id = #{docId}
+         ORDER BY sort_ordr, tbl_nm
+    </select>
+    <select id="selectTableUsages" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT DISTINCT p.prog_id, p.prog_code, p.prog_nm, p.prog_url
+          FROM tb_dev_doc_table link
+          JOIN tb_dev_doc d ON d.doc_id = link.doc_id AND d.doc_type_code = 'FUNC' AND d.use_yn = 'Y'
+          JOIN tb_prog p ON (p.prog_code = d.screen_code OR p.prog_code = d.doc_code)
+         WHERE link.tbl_nm = #{name} AND p.prog_type_cd = 'SCR' AND p.use_yn = 'Y'
+           AND p.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
+         ORDER BY p.prog_code, p.prog_id
+    </select>
+</mapper>
+<!--
+    [코드 리뷰] 화면 목록과 추적표는 화면 검색 조건을 공유한다. API·테이블 연결 건수를 별도 테이블에서 각각 읽는다.
+    [핵심 개념] 1) 하위 테이블을 각각 집계해야 서로의 행 수를 곱하지 않는다. 2) LIMIT으로 엑셀 대상의 상한을 확인한다.
+-->

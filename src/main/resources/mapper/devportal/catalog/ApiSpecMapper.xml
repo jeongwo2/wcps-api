@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.devportal.catalog.mapper.ApiSpecMapper">
+    <select id="selectRoutes" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT link.map_id, link.http_method, link.api_path, link.action_cd,
+               p.prog_id, p.prog_code, p.prog_nm, p.biz_cd, p.use_yn
+          FROM tb_prog_api_map link
+          JOIN tb_prog p ON p.prog_id = link.prog_id
+         WHERE p.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
+         ORDER BY link.api_path, link.http_method, link.map_id
+    </select>
+</mapper>

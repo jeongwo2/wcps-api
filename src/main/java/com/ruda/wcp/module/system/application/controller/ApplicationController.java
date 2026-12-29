@@ -20,16 +20,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.AvailabilityResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.AvailabilityResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.global.validation.UpperSnakeCode;
 import com.ruda.wcp.global.validation.YesNo;
 import com.ruda.wcp.module.system.application.dto.request.SystemBaseRequest;
 import com.ruda.wcp.module.system.application.dto.request.SystemSearchRequest;
 import com.ruda.wcp.module.system.application.dto.request.SystemUpdateRequest;
-import com.ruda.wcp.global.response.ExportFile;
+import com.ruda.wcp.global.api.ExportFile;
 import com.ruda.wcp.module.system.application.dto.response.SystemOperationSummaryResponse;
 import com.ruda.wcp.module.system.application.dto.response.SystemResponse;
 import com.ruda.wcp.module.system.application.service.ApplicationService;
@@ -95,7 +95,7 @@ public class ApplicationController {
      * </pre>
      */
     @Operation(summary = "시스템 목록 조회 (키워드·사용여부 + 페이징)")
-    @GetMapping("/systems")
+    @GetMapping({ "/systems", "/com/systems" })
     public CommonResponse<PageResponse<SystemResponse>> getSystems(
             @Valid @ModelAttribute SystemSearchRequest request) {
         log.info("[Controller] ApplicationController.getSystems request");
@@ -113,7 +113,7 @@ public class ApplicationController {
      * </pre>
      */
     @Operation(summary = "시스템 코드 사용 가능 여부 확인")
-    @GetMapping({ "/systems/code-availability", "/system/applications/code-availability" })
+    @GetMapping({ "/systems/code-availability", "/system/applications/code-availability", "/com/systems/code-availability" })
     public CommonResponse<AvailabilityResponse> checkSysCode(
             @RequestParam @NotBlank @Size(max = 20) @UpperSnakeCode String sysCode,
             @RequestParam(required = false) @Positive Long excludeSysId) {
@@ -131,7 +131,7 @@ public class ApplicationController {
      * </pre>
      */
     @Operation(summary = "시스템 목록 엑셀 다운로드 (목록과 같은 검색 조건)")
-    @GetMapping({ "/systems/export", "/system/applications/export" })
+    @GetMapping({ "/systems/export", "/system/applications/export", "/com/systems/export" })
     public ResponseEntity<byte[]> exportSystems(@Valid @ModelAttribute SystemSearchRequest request) {
         log.info("[Controller] ApplicationController.exportSystems request");
         ExportFile file = applicationService.exportSystems(request);
@@ -152,7 +152,7 @@ public class ApplicationController {
      * </pre>
      */
     @Operation(summary = "시스템 상세 조회")
-    @GetMapping({ "/systems/{sysId}", "/system/applications/{sysId}" })
+    @GetMapping({ "/systems/{sysId}", "/system/applications/{sysId}", "/com/systems/{sysId}" })
     public CommonResponse<SystemResponse> getSystem(@PathVariable @Positive Long sysId) {
         log.info("[Controller] ApplicationController.getSystem request");
         return CommonResponse.ok(applicationService.getSystem(sysId));
@@ -168,7 +168,7 @@ public class ApplicationController {
      * </pre>
      */
     @Operation(summary = "시스템 운영 기준 현황 (보안정책·시스템설정·권한그룹 사용 중 건수)")
-    @GetMapping({ "/systems/{sysId}/operation-summary", "/system/applications/{sysId}/operation-summary" })
+    @GetMapping({ "/systems/{sysId}/operation-summary", "/system/applications/{sysId}/operation-summary", "/com/systems/{sysId}/operation-summary" })
     public CommonResponse<SystemOperationSummaryResponse> getOperationSummary(@PathVariable @Positive Long sysId) {
         log.info("[Controller] ApplicationController.getOperationSummary request");
         return CommonResponse.ok(applicationService.getOperationSummary(sysId));
@@ -184,7 +184,7 @@ public class ApplicationController {
      * </pre>
      */
     @Operation(summary = "시스템 등록")
-    @PostMapping({ "/systems", "/system/applications" })
+    @PostMapping({ "/systems", "/system/applications", "/com/systems" })
     @ResponseStatus(HttpStatus.CREATED) // 201 Created
     public CommonResponse<SystemResponse> createSystem(@Valid @RequestBody SystemBaseRequest request) {
         log.info("[Controller] ApplicationController.createSystem request");
@@ -202,7 +202,7 @@ public class ApplicationController {
      * </pre>
      */
     @Operation(summary = "시스템 수정 (version 으로 동시 수정 확인)")
-    @PutMapping({ "/systems/{sysId}", "/system/applications/{sysId}" })
+    @PutMapping({ "/systems/{sysId}", "/system/applications/{sysId}", "/com/systems/{sysId}" })
     public CommonResponse<SystemResponse> updateSystem(@PathVariable @Positive Long sysId,
             @Valid @RequestBody SystemUpdateRequest request) {
         log.info("[Controller] ApplicationController.updateSystem request");

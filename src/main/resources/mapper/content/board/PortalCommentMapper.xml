@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    파일명      : PortalCommentMapper.xml
+    프로그램 목적: 게시글 댓글·답글
+    변경이력    : 2026.12.29 WCPS 게시판 포털 설계 구현
+-->
+<mapper namespace="com.ruda.wcp.module.content.board.mapper.PortalCommentMapper">
+
+    <!--
+    .쿼리 Id : selectComments
+    .목적    : 댓글 목록(삭제 댓글은 답글이 있을 때만)
+    .사용처  : PortalCommentService.list
+    .Request : postId, cursor, limit
+    .Response: CamelHashMap 목록
+    -->
+    <select id="selectComments" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectComments: 댓글 목록 - 조건: postId, cursor, limit */
+        SELECT c.comment_id, c.parent_comment_id, c.author_id, COALESCE(ue.employee_nm, u.user_nm) AS author_name
+             , c.comment_cntnt AS body, c.anon_yn, c.use_yn, c.hide_yn, c.created_at, c.updated_at
+          FROM tb_board_comment c                                    /* [댓글] */
+          JOIN tb_user u ON u.user_id = c.author_id                  /* [사용자] */
+          LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id /* [직원] */
+         WHERE c.post_id = #{postId}
+           AND (c.use_yn = 'Y' OR EXISTS (SELECT 1 FROM tb_board_comment r WHERE r.parent_comment_id = c.comment_id AND r.use_yn = 'Y'))
+        <if test="cursor != null">
+           AND c.comment_id &gt; #{cursor}
+        </if>
+         ORDER BY c.comment_id
+         LIMIT #{limit}
+    </select>
+    <select id="countComments" resultType="int">
+        /* countComments: 댓글 수 - 조건: postId, 정상 */
+        SELECT COUNT(*) FROM tb_board_comment WHERE post_id = #{postId} AND use_yn = 'Y'
+    </select>
+    <select id="selectAnonymousAuthorIds" resultType="long">
+        /* selectAnonymousAuthorIds: 익명 댓글 작성자(첫 댓글 순) - 조건: postId */
+        SELECT author_id FROM tb_board_comment
+         WHERE post_id = #{postId} AND anon_yn = 'Y'
+         GROUP BY author_id
+         ORDER BY MIN(comment_id)
+    </select>
+    <select id="selectComment" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectComment: 댓글 1건 - 조건: commentId, 정상 */
+        SELECT comment_id, post_id, parent_comment_id, author_id, anon_yn, hide_yn, created_at, updated_at
+          FROM tb_board_comment
+         WHERE comment_id = #{commentId} AND use_yn = 'Y'
+    </select>
+    <select id="countRecentComments" resultType="int">
+        /* countRecentComments: 최근 10초 댓글 수(도배 방지) - 조건: 작성자 */
+        SELECT COUNT(*) FROM tb_board_comment
+         WHERE author_id = #{userId} AND created_at &gt; CURRENT_TIMESTAMP(3) - INTERVAL '10' SECOND
+    </select>
+
+    <!--
+    .쿼리 Id : insertComment
+    .목적    : 댓글·답글 등록
+    .사용처  : PortalCommentService.add
+    .Request : PortalBoardComment
+    .Response: 생성 PK
+    -->
+    <insert id="insertComment" useGeneratedKeys="true" keyProperty="commentId" keyColumn="comment_id">
+        /* insertComment: 댓글 등록 - 값: 모델 */
+        INSERT INTO tb_board_comment (post_id, author_id, parent_comment_id, anon_yn, comment_cntnt, created_by, updated_by)
+        VALUES (#{postId}, #{authorId}, #{parentCommentId}, #{anonYn}, #{body}, #{createdBy}, #{updatedBy})
+    </insert>
+    <update id="updateComment">
+        /* updateComment: 본인 댓글 수정 - 조건: commentId, 작성자 */
+        UPDATE tb_board_comment
+           SET comment_cntnt = #{body}, updated_at = CURRENT_TIMESTAMP(3), updated_by = #{updatedBy}
+         WHERE comment_id = #{commentId} AND author_id = #{authorId} AND use_yn = 'Y' AND hide_yn = 'N'
+    </update>
+    <update id="softDeleteComment">
+        /* softDeleteComment: 본인 댓글 논리 삭제 - 조건: commentId, 작성자 */
+        UPDATE tb_board_comment
+           SET use_yn = 'N', updated_at = CURRENT_TIMESTAMP(3), updated_by = #{loginId}
+         WHERE comment_id = #{commentId} AND author_id = #{userId} AND use_yn = 'Y'
+    </update>
+</mapper>
+
+<!--
+[코드 리뷰]
+- 기능: 커서 목록·논리 삭제. 데이터 흐름: postId → 댓글.
+[초보자 핵심 개념]
+1) 논리 삭제 : use_yn 을 N 으로 바꿔 답글 구조를 지킨다.
+2) GROUP BY + MIN : 사람별 첫 댓글 순서를 구한다.
+-->

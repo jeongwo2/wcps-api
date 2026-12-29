@@ -18,6 +18,7 @@ public record MessageResponse(
         String msgTypeCode,
         String msgKo,
         String msgEn,
+        String msgJa,
         String useYn,
         LocalDateTime updatedAt) {
 
@@ -36,6 +37,7 @@ public record MessageResponse(
                 row.getString("msgTypeCode"),
                 row.getString("msgKo"),
                 row.getString("msgEn"),
+                row.getString("msgJa"),
                 row.getString("useYn"),
                 row.getLocalDateTime("updatedAt"));
     }

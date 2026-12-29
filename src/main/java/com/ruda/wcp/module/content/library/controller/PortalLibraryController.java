@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.module.content.library.dto.response.PortalLibraryResponse;
 import com.ruda.wcp.module.content.library.service.PortalLibraryService;

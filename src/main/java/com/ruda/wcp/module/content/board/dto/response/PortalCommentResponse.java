@@ -1,23 +1,30 @@
+/* ============================================================================
+ * 파일명: com.ruda.wcp.module.content.board.dto.response.PortalCommentResponse
+ * 프로그램 목적: 댓글 1건.
+ * -----------------------------------------------------------------------
+ * 주요 기능 : 1) 답글 관계 2) 삭제·숨김 표시 3) 익명 이름
+ * 코딩 순서 : record 선언
+ * -----------------------------------------------------------------------
+ * 변경이력 (최근 중요 3건)
+ * -----------------------------------------------------------------------
+ * 2026.12.29  WCPS    게시판·공지 포털 설계 구현
+ * ============================================================================
+ */
 package com.ruda.wcp.module.content.board.dto.response;
 
 import java.time.LocalDateTime;
-import com.ruda.wcp.global.util.CamelHashMap;
-import com.ruda.wcp.global.util.MaskingUtils;
 
-/** 댓글 내용과 본인 여부. 사용자 ID는 노출하지 않는다. */
-public record PortalCommentResponse(Long id, String authorName, boolean mine, String body, LocalDateTime createdAt) {
-    /**
-     * 메소드명 : from
-     * 하는 일  : 조회 행·모델을 응답 DTO(PortalCommentResponse)로 변환한다. 화면에 필요한 값만 담고 내부 컬럼은 노출하지 않는다.
-     * @param row 입력값
-     * @param userId 입력값
-     * @return 응답 DTO
-     * <pre>
-     *  [사용처] Service 의 조회 결과 변환
-     * </pre>
-     */
-    public static PortalCommentResponse from(CamelHashMap row, Long userId) {
-        return new PortalCommentResponse(row.getLong("commentId"), MaskingUtils.maskName(row.getString("authorName")),
-                userId.equals(row.getLong("authorId")), row.getString("body"), row.getLocalDateTime("createdAt"));
-    }
+/** [주의] 익명 댓글에도 작성자 ID 필드를 두지 않는다(직렬화로 새는 것을 방지). */
+public record PortalCommentResponse(Long id, Long parentId, String authorName, boolean mine, boolean removed,
+        String body, LocalDateTime createdAt, LocalDateTime version) {
 }
+
+/* ============================================================================
+ * [코드 리뷰]
+ * - 기능: 댓글 표시 데이터. 데이터 흐름: Service 에서 가공.
+ *
+ * [초보자 핵심 개념]
+ * 1) 가공 응답 : 삭제·숨김 댓글은 본문 대신 안내 문구를 보낸다.
+ * 2) 버전 : 수정할 때 다시 보내 동시 수정을 확인한다.
+ * ============================================================================
+ */

@@ -1,5 +1,6 @@
 package com.ruda.wcp.module.devportal.standard.service;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
@@ -9,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.DateTimeUtils;
 import com.ruda.wcp.module.devportal.DevPortalErrorCode;
@@ -18,28 +19,33 @@ import com.ruda.wcp.module.devportal.catalog.service.DbCatalogService;
 import com.ruda.wcp.module.devportal.standard.dto.request.StandardRequestSaveRequest;
 import com.ruda.wcp.module.devportal.standard.dto.request.StandardReviewRequest;
 import com.ruda.wcp.module.devportal.standard.dto.request.StandardSearchRequest;
+import com.ruda.wcp.module.devportal.standard.dto.request.StandardReviewQuery;
 import com.ruda.wcp.module.devportal.standard.dto.response.StandardResponses;
+import com.ruda.wcp.module.devportal.standard.dto.response.StandardReviewViews;
 import com.ruda.wcp.module.devportal.standard.mapper.StandardMapper;
 import com.ruda.wcp.module.devportal.support.DeveloperChecker;
+import com.ruda.wcp.module.devportal.support.DevPage;
+import com.ruda.wcp.module.devportal.standard.dto.request.StandardRequestSearch;
 import com.ruda.wcp.module.devportal.work.mapper.DevWorkMapper;
 
 import lombok.RequiredArgsConstructor;
-import com.ruda.wcp.shared.auth.UserIdResolver;
+import com.ruda.wcp.global.security.UserIdResolver;
 
 /* ============================================================================
  * 파일명: com.ruda.wcp.module.devportal.standard.service.StandardService
  * 프로그램 목적: 개발자 포털 "데이터 표준 조회"(DVP_STD_INQ)와 "내 표준 신청 목록"(DVP_STD_REQ), 업무 담당자 검토를 처리한다.
- *  - 업무 설명: 표준 용어·단어·도메인·코드를 조회하고, 없는 용어·도메인은 등록 신청한다. 업무 담당자(최고관리자)가 승인하면 표준으로 등록되고,
+ *  - 업무 설명: 표준 용어·단어·도메인·코드를 조회하고, 없는 용어·도메인은 등록 신청한다. 표준 담당자 또는 최고관리자가 승인하면 표준으로 등록되고,
  *               보완 요청이면 신청자에게 "표준 신청 보완" 할 일이 생기며 수정해 다시 신청할 수 있다.
  * -----------------------------------------------------------------------
  * 주요 기능 : 1) 표준 조회(용어·단어·도메인·코드·사용처)  2) 신청·재신청·내 신청 목록  3) 검토(승인·보완 요청·반려)
  * 코딩 순서 : ① 권한 확인 → ② 입력·중복 검증 → ③ 행 잠금 조회(검토) → ④ 상태 전이 → ⑤ 승인 시 표준 등록, 보완 시 할 일 등록
  *  - 상태 전이 : REQUESTED →(승인) APPROVED / →(보완 요청) SUPPLEMENT →(수정·재신청) REQUESTED / →(반려) REJECTED →(재신청) REQUESTED
  *  - 책임      : 표준 신청·검토 업무 규칙 (SQL 은 StandardMapper)
- *  - 허용 의존 : global, shared.auth, module.devportal 내부(할 일은 DevWorkMapper)
+ *  - 허용 의존 : global, module.devportal 내부(할 일은 DevWorkMapper)
  * -----------------------------------------------------------------------
  * 변경이력 (최근 중요 3건)
  * -----------------------------------------------------------------------
+ * 2026.12.28  검토 탭 목록·요약·상세에 동일한 담당 범위 적용
  * 2026.11.20  WCPS    최초작성
  * ============================================================================
  */
@@ -74,25 +80,25 @@ public class StandardService {
 
     /** 표준 용어 목록(검색어: 용어·컬럼명·정의). */
     public PageResponse<StandardResponses.Term> getTerms(StandardSearchRequest condition) {
-        developerChecker.requireDeveloper();
+        developerChecker.requireDeveloper("DVP_STD_INQ");
         return page(condition, mapper.countTerms(condition), () -> mapper.selectTerms(condition), StandardResponses.Term::from);
     }
 
     /** 표준 단어 목록(검색어: 단어·영문명·약어). */
     public PageResponse<StandardResponses.Word> getWords(StandardSearchRequest condition) {
-        developerChecker.requireDeveloper();
+        developerChecker.requireDeveloper("DVP_STD_INQ");
         return page(condition, mapper.countWords(condition), () -> mapper.selectWords(condition), StandardResponses.Word::from);
     }
 
     /** 표준 도메인 목록(검색어: 도메인명·설명). */
     public PageResponse<StandardResponses.Domain> getDomains(StandardSearchRequest condition) {
-        developerChecker.requireDeveloper();
+        developerChecker.requireDeveloper("DVP_STD_INQ");
         return page(condition, mapper.countDomains(condition), () -> mapper.selectDomains(condition), StandardResponses.Domain::from);
     }
 
     /** 표준 코드 목록(공통코드 그룹·상세). */
     public PageResponse<StandardResponses.Code> getCodes(StandardSearchRequest condition) {
-        developerChecker.requireDeveloper();
+        developerChecker.requireDeveloper("DVP_STD_INQ");
         return page(condition, mapper.countCodes(condition), () -> mapper.selectCodes(condition), StandardResponses.Code::from);
     }
 
@@ -103,7 +109,7 @@ public class StandardService {
      * <pre>[사용처] StandardController.getTermUsages</pre>
      */
     public List<ColumnUsage> getTermUsages(Long termId) {
-        developerChecker.requireDeveloper();
+        developerChecker.requireDeveloper("DVP_STD_INQ");
         CamelHashMap term = mapper.selectTerm(termId);
         if (term == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND);
@@ -113,7 +119,7 @@ public class StandardService {
 
     /** 등록된 조합만 순서대로 반환하며 기존 용어를 임의로 분해하지 않는다. */
     public List<StandardResponses.Word> getTermWords(Long termId) {
-        developerChecker.requireDeveloper();
+        developerChecker.requireDeveloper("DVP_STD_INQ");
         if (mapper.selectTerm(termId) == null) throw new BusinessException(CommonErrorCode.NOT_FOUND);
         return mapper.selectTermWords(termId).stream().map(StandardResponses.Word::from).toList();
     }
@@ -130,7 +136,7 @@ public class StandardService {
      */
     @Transactional
     public StandardResponses.Request createRequest(StandardRequestSaveRequest request) {
-        String loginId = developerChecker.requireDeveloper();
+        String loginId = developerChecker.requireDeveloper("DVP_STD_INQ");
         Long userId = userIdResolver.requireUserId(loginId);
         validateRequest(request, 0L);
         CamelHashMap values = requestValues(request, loginId).set("requesterId", userId);
@@ -146,7 +152,7 @@ public class StandardService {
      */
     @Transactional
     public StandardResponses.Request resubmitRequest(Long reqId, StandardRequestSaveRequest request) {
-        String loginId = developerChecker.requireDeveloper();
+        String loginId = developerChecker.requireDeveloper("DVP_STD_INQ");
         Long userId = userIdResolver.requireUserId(loginId);
         CamelHashMap current = mapper.lockRequest(reqId);
         if (current == null || !userId.equals(current.getLong("requesterId"))) {
@@ -172,26 +178,123 @@ public class StandardService {
      * <pre>[사용처] StandardController.getMyRequests</pre>
      */
     public List<StandardResponses.Request> getMyRequests(String status) {
-        String loginId = developerChecker.requireDeveloper();
+        String loginId = developerChecker.requireDeveloper("DVP_STD_INQ");
         return mapper.selectMyRequests(userIdResolver.requireUserId(loginId), StringUtils.trimToNull(status)).stream()
                 .map(StandardResponses.Request::from).toList();
     }
 
-    // ------------------------------------------------------------------------
-    // [검토] 업무 담당자(최고관리자)
-    // ------------------------------------------------------------------------
+    /** [2 단계] 요청의 검색 조건은 로그인 사용자의 신청 범위 안에서만 적용한다. */
+    public DevPage<StandardResponses.Request> getOwnedRequests(StandardRequestSearch query) {
+        String loginId = developerChecker.requireDeveloper("DVP_STD_INQ");
+        if (query.getTo() != null && (query.getTo().getYear() > 9999 || query.getFrom() != null
+                && query.getFrom().isAfter(query.getTo()))) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        Long userId = userIdResolver.requireUserId(loginId);
+        long count = mapper.countOwnedRequests(userId, query);
+        List<StandardResponses.Request> rows = count <= query.getOffset() ? List.of()
+                : mapper.selectOwnedRequests(userId, query).stream().map(StandardResponses.Request::from).toList();
+        return new DevPage<>(rows, count);
+    }
 
-    /**
-     * 메소드명 : getReviewList
-     * 하는 일  : 검토 대상(기본 REQUESTED) 신청 목록. 데이터 표준 담당자(STD_STEWARD)·최고관리자만 조회한다.
-     *            담당자는 내게 지정됐거나 담당자가 지정되지 않은 신청만 보고, 최고관리자는 전체를 본다.
-     * @throws BusinessException COM_403 권한 없음
-     * <pre>[사용처] StandardController.getReviewList</pre>
-     */
-    public List<StandardResponses.Request> getReviewList(String status) {
+    public StandardResponses.RequestSummary getOwnedRequestSummary() {
+        String loginId = developerChecker.requireDeveloper("DVP_STD_INQ");
+        var rows = mapper.countOwnedByStatus(userIdResolver.requireUserId(loginId));
+        long pending = 0;
+        long reviewing = 0;
+        long supplements = 0;
+        long approved = 0;
+        long rejected = 0;
+        long total = 0;
+        for (CamelHashMap row : rows) {
+            long count = row.getLong("statusCount");
+            total += count;
+            switch (row.getString("statusCode")) {
+                case STATUS_REQUESTED -> {
+                    reviewing = row.getLong("assignedCount");
+                    pending = count - reviewing;
+                }
+                case STATUS_SUPPLEMENT -> supplements = count;
+                case STATUS_APPROVED -> approved = count;
+                case STATUS_REJECTED -> rejected = count;
+                default -> { }
+            }
+        }
+        return new StandardResponses.RequestSummary(pending, reviewing, supplements, approved, rejected, total);
+    }
+
+    public StandardResponses.Request getMyRequest(Long id) {
+        String loginId = developerChecker.requireDeveloper("DVP_STD_INQ");
+        return StandardResponses.Request.from(findMine(userIdResolver.requireUserId(loginId), id));
+    }
+
+    public StandardResponses.Suggestion suggest(String koreanName, String type) {
+        developerChecker.requireDeveloper("DVP_STD_INQ");
+        String normalized = java.text.Normalizer.normalize(koreanName, java.text.Normalizer.Form.NFKC).strip();
+        if (normalized.isEmpty() || normalized.length() > 100) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        List<String> parts = List.of(normalized.split("(?U)\\s+"));
+        if (parts.size() > 16) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        var dictionary = new java.util.HashMap<String, StandardResponses.Word>();
+        var words = new java.util.ArrayList<StandardResponses.Word>();
+        var unknown = new java.util.ArrayList<String>();
+        for (CamelHashMap row : mapper.selectWordsByNames(parts.stream().distinct().toList())) {
+            var word = StandardResponses.Word.from(row);
+            dictionary.putIfAbsent(word.name(), word);
+        }
+        for (String part : parts) {
+            var word = dictionary.get(part);
+            if (word == null) {
+                unknown.add(part);
+            } else {
+                words.add(word);
+            }
+        }
+        String abbreviation = unknown.isEmpty() && words.stream().noneMatch(word -> StringUtils.isBlank(word.abbr()))
+                ? words.stream().map(StandardResponses.Word::abbr).collect(java.util.stream.Collectors.joining("_")) : null;
+        boolean duplicate = "WORD".equals(type) ? dictionary.containsKey(normalized)
+                : mapper.countStandardByName(type, normalized, abbreviation) > 0;
+        return new StandardResponses.Suggestion(words, unknown, abbreviation, duplicate);
+    }
+
+    public StandardResponses.Term getTerm(Long id) {
+        developerChecker.requireDeveloper("DVP_STD_INQ");
+        CamelHashMap row = mapper.selectTerm(id);
+        if (row == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND);
+        }
+        return StandardResponses.Term.from(row);
+    }
+
+    public StandardResponses.Domain getDomain(Long id) {
+        developerChecker.requireDeveloper("DVP_STD_INQ");
+        CamelHashMap row = mapper.selectDomain(id);
+        if (row == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND);
+        }
+        return StandardResponses.Domain.from(row);
+    }
+
+    public List<StandardResponses.Code> getCodeGroup(String group) {
+        developerChecker.requireDeveloper("DVP_STD_INQ");
+        return mapper.selectCodeGroup(group).stream().map(StandardResponses.Code::from).toList();
+    }
+
+    /** 검토 탭에는 개발자 역할과 별개인 표준 담당 역할과 검토 메뉴 권한을 적용한다. */
+    private String requireReviewer() {
         String loginId = developerChecker.requireStandardReviewer();
+        developerChecker.requireMenu(loginId, "DVP_STD_REVIEW");
+        return loginId;
+    }
+
+    /** [2 단계] 기존 status 기반 호출에는 기존 응답 목록 형식을 제공한다. */
+    public List<StandardResponses.Request> getReviewList(String status) {
+        ReviewScope scope = reviewScope();
         String target = StringUtils.defaultIfBlank(status, STATUS_REQUESTED);
-        return mapper.selectReviewList(target, userIdResolver.requireUserId(loginId), developerChecker.isAdministrator(loginId)).stream()
+        return mapper.selectReviewList(target, scope.reviewerId(), scope.admin()).stream()
                 .map(StandardResponses.Request::from).toList();
     }
 
@@ -202,9 +305,9 @@ public class StandardService {
      * @throws BusinessException DVP_005 신청 없음, DVP_007 처리 불가 상태, DVP_008 의견 없음, DVP_003 승인 시 중복, DVP_012 다른 담당자 지정
      * <pre>[사용처] StandardController.review</pre>
      */
-    @Transactional
+    @Transactional // 상태 전이와 표준 등록·보완 할 일을 함께 반영한다.
     public StandardResponses.Request review(Long reqId, StandardReviewRequest request) {
-        String loginId = developerChecker.requireStandardReviewer();
+        String loginId = requireReviewer();
         CamelHashMap current = mapper.lockRequest(reqId);
         if (current == null) {
             throw new BusinessException(DevPortalErrorCode.REQUEST_NOT_FOUND);
@@ -243,7 +346,7 @@ public class StandardService {
      */
     @Transactional
     public StandardResponses.Request assign(Long reqId, Long assigneeId) {
-        String loginId = developerChecker.requireStandardReviewer();
+        String loginId = requireReviewer();
         CamelHashMap current = mapper.lockRequest(reqId);
         if (current == null) {
             throw new BusinessException(DevPortalErrorCode.REQUEST_NOT_FOUND);
@@ -260,6 +363,42 @@ public class StandardService {
         }
         mapper.updateAssignee(reqId, assigneeId, loginId);
         return StandardResponses.Request.from(mapper.lockRequest(reqId));
+    }
+
+    /** [2 단계] 화면 검색 조건과 담당 범위를 같은 SQL에 넣어 페이징한다. */
+    public DevPage<StandardReviewViews.Row> getReviewPage(StandardReviewQuery query) {
+        ReviewScope scope = reviewScope();
+        LocalDate today = DateTimeUtils.today();
+        LocalDate tomorrow = today.plusDays(1);
+        return DevPage.from(PageResponse.ofLoaded(
+                mapper.countReviewPage(query, scope.reviewerId(), scope.admin(), today, tomorrow), query,
+                () -> mapper.selectReviewPage(query, scope.reviewerId(), scope.admin(), today, tomorrow).stream()
+                        .map(StandardReviewViews.Row::from).toList()));
+    }
+
+    /** [2 단계] 서울 기준 오늘 처리 건을 계산하며 기존 검토 가시 범위를 적용한다. */
+    public StandardReviewViews.Summary getReviewSummary() {
+        ReviewScope scope = reviewScope();
+        LocalDate today = DateTimeUtils.today();
+        return StandardReviewViews.Summary.from(mapper.selectReviewSummary(scope.reviewerId(), scope.admin(), today, today.plusDays(1)));
+    }
+
+    /** [2 단계] 담당 범위 밖 신청은 상세에서 식별자의 존재가 드러나지 않게 404로 처리한다. */
+    public StandardReviewViews.Detail getReviewDetail(Long id) {
+        ReviewScope scope = reviewScope();
+        CamelHashMap row = mapper.selectReviewDetail(id, scope.reviewerId(), scope.admin());
+        if (row == null) {
+            throw new BusinessException(DevPortalErrorCode.REQUEST_NOT_FOUND);
+        }
+        return new StandardReviewViews.Detail(StandardReviewViews.Row.from(row), StandardResponses.Request.from(row));
+    }
+
+    private ReviewScope reviewScope() {
+        String loginId = requireReviewer();
+        return new ReviewScope(userIdResolver.requireUserId(loginId), developerChecker.isAdministrator(loginId));
+    }
+
+    private record ReviewScope(Long reviewerId, boolean admin) {
     }
 
     // ------------------------------------------------------------------------

@@ -6,11 +6,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
+import com.ruda.wcp.global.api.ExportFile;
+import com.ruda.wcp.global.excel.ExcelUtils;
+import com.ruda.wcp.global.excel.ExcelUtils.ExcelColumn;
 import com.ruda.wcp.module.master.commoncode.CommonCodeErrorCode;
 import com.ruda.wcp.global.exception.CommonErrorCode;
 import com.ruda.wcp.module.master.commoncode.dto.request.CodeBulkRequest;
 import com.ruda.wcp.module.master.commoncode.dto.request.CodeSaveRequest;
+import com.ruda.wcp.module.master.commoncode.dto.request.CodeBatchSaveRequest;
 import com.ruda.wcp.module.master.commoncode.dto.response.CodeResponse;
 import com.ruda.wcp.module.master.commoncode.model.Code;
 import com.ruda.wcp.module.master.commoncode.dto.request.CodeGroupCreateRequest;
@@ -20,10 +24,10 @@ import com.ruda.wcp.module.master.commoncode.dto.response.CodeGroupDetailRespons
 import com.ruda.wcp.module.master.commoncode.dto.response.CodeGroupResponse;
 import com.ruda.wcp.module.master.commoncode.mapper.CommonCodeMapper;
 import com.ruda.wcp.module.master.commoncode.model.CodeGroup;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.code.CodeProvider;
-import com.ruda.wcp.shared.history.HistoryRecorder;
+import com.ruda.wcp.global.security.CurrentUserProvider;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.code.CodeProvider;
+import com.ruda.wcp.global.audit.HistoryRecorder;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -97,6 +101,33 @@ public class CommonCodeService {
     public CodeGroupDetailResponse getCodeGroup(Long codeGrpId) {
         CodeGroup codeGroup = findCodeGroup(codeGrpId);
         return CodeGroupDetailResponse.of(codeGroup, commonCodeMapper.selectCodeList(codeGrpId));
+    }
+
+    public List<CodeResponse> getAdminCodes(Long groupId) {
+        administratorChecker.requireAdministrator();
+        return getCodeGroup(groupId).codes();
+    }
+
+    public CodeResponse getAdminCode(Long groupId, Long codeId) {
+        administratorChecker.requireAdministrator();
+        return commonCodeMapper.selectCode(groupId, codeId).map(CodeResponse::from)
+                .orElseThrow(() -> new BusinessException(CommonCodeErrorCode.CODE_NOT_FOUND));
+    }
+
+    public ExportFile exportCodes(Long groupId) {
+        List<CodeResponse> rows = getAdminCodes(groupId);
+        if (rows.size() > 10_000) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        return ExcelUtils.toExportFile("common-codes.xlsx", "공통코드", List.of(
+                new ExcelColumn<>("코드", CodeResponse::codeVal),
+                new ExcelColumn<>("코드명", CodeResponse::codeNm),
+                new ExcelColumn<>("사용 여부", CodeResponse::useYn)), rows);
+    }
+
+    public void refreshCache() {
+        administratorChecker.requireAdministrator();
+        codeProvider.refresh();
     }
 
     /** 신규 상세코드 입력 시 같은 그룹의 코드값 중복을 확인한다. */
@@ -222,6 +253,30 @@ public class CommonCodeService {
         historyRecorder.recordMasterChange(HistoryRecorder.TARGET_CODE, codeKey(codeGrpId, code.getCodeVal()), code.getCmmnCodeId(),
                 HistoryRecorder.MASTER_CREATE, null, snapshot(code));
         return CodeResponse.from(findCode(codeGrpId, code.getCmmnCodeId()));
+    }
+
+    /** [3 단계] 셀 편집 결과를 한 번에 저장한다. 어느 행이든 실패하면 모든 코드와 이력을 되돌린다. */
+    @Transactional
+    public List<CodeResponse> saveCodes(Long codeGrpId, CodeBatchSaveRequest request) {
+        administratorChecker.requireAdministrator();
+        java.util.Set<Long> requestedIds = new java.util.HashSet<>();
+        for (CodeBatchSaveRequest.Item item : request.items()) {
+            if (item.codeId() != null && !requestedIds.add(item.codeId())) {
+                throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+            }
+        }
+        // 여러 요청이 같은 코드를 편집해도 잠금 순서를 통일하고, 쓰기 전에 조회 버전을 모두 확인한다.
+        request.items().stream().filter(item -> item.codeId() != null)
+                .sorted(java.util.Comparator.comparing(CodeBatchSaveRequest.Item::codeId)).forEach(item -> {
+                    Code current = commonCodeMapper.lockCode(codeGrpId, item.codeId())
+                            .orElseThrow(() -> new BusinessException(CommonCodeErrorCode.CODE_NOT_FOUND));
+                    if (item.version() == null || !item.version().equals(current.getUpdatedAt())) {
+                        throw new BusinessException(CommonErrorCode.CONFLICT);
+                    }
+                });
+        return request.items().stream()
+                .map(item -> item.codeId() == null ? createCode(codeGrpId, item.value()) : updateCode(codeGrpId, item.codeId(), item.value()))
+                .toList();
     }
 
     /**

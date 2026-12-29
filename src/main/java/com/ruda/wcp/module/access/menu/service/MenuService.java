@@ -14,8 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.SaveResponse;
-import com.ruda.wcp.global.response.AvailabilityResponse;
+import com.ruda.wcp.global.api.SaveResponse;
+import com.ruda.wcp.global.api.AvailabilityResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.ListUtils;
 import com.ruda.wcp.module.access.menu.MenuErrorCode;
@@ -29,7 +29,7 @@ import com.ruda.wcp.module.access.menu.dto.response.MenuTreeResponse;
 import com.ruda.wcp.module.access.menu.mapper.MenuMapper;
 import com.ruda.wcp.module.access.menu.model.Menu;
 import com.ruda.wcp.module.system.application.service.ApplicationService;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

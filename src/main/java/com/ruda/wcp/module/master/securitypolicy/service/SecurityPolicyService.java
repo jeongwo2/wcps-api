@@ -1,15 +1,28 @@
 package com.ruda.wcp.module.master.securitypolicy.service;
 
+import java.util.List;
+import java.util.Objects;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
+import com.ruda.wcp.global.exception.CommonErrorCode;
+import com.ruda.wcp.global.util.JsonUtils;
 import com.ruda.wcp.module.master.securitypolicy.SecurityPolicyErrorCode;
 import com.ruda.wcp.module.master.securitypolicy.dto.request.SecurityPolicyUpdateRequest;
 import com.ruda.wcp.module.master.securitypolicy.dto.response.SecurityPolicyResponse;
 import com.ruda.wcp.module.master.securitypolicy.mapper.SecurityPolicyMapper;
 import com.ruda.wcp.module.master.securitypolicy.model.SecurityPolicy;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.api.PageCondition;
+import com.ruda.wcp.global.api.PageResponse;
+import com.ruda.wcp.global.audit.HistoryMapper;
+import com.ruda.wcp.global.audit.HistoryRecorder;
+import com.ruda.wcp.module.system.application.service.ApplicationService;
+import com.ruda.wcp.module.master.securitypolicy.dto.response.SecurityPolicyChange;
+import com.ruda.wcp.module.master.securitypolicy.dto.response.SecurityPolicyImpactCounts;
+import com.ruda.wcp.global.util.CamelHashMap;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +45,16 @@ public class SecurityPolicyService {
 
     private final SecurityPolicyMapper securityPolicyMapper;
     private final AdministratorChecker administratorChecker;
+    private final ApplicationService applicationService;
+    private final HistoryRecorder historyRecorder;
+    private final HistoryMapper historyMapper;
+
+    public PageResponse<CamelHashMap> getHistories(Long sysId, PageCondition page) {
+        requirePolicyAccess(sysId);
+        Long policyId = findPolicy(sysId, false).getPolicyId();
+        return PageResponse.ofLoaded(historyMapper.countResourceHistory("SEC_POLICY", policyId, null), page,
+                () -> historyMapper.selectResourceHistory("SEC_POLICY", policyId, null, page));
+    }
 
     /**
      * 메소드명 : getPolicy
@@ -43,8 +66,35 @@ public class SecurityPolicyService {
      * </pre>
      */
     public SecurityPolicyResponse getPolicy() {
-        administratorChecker.requireAdministrator();
-        return SecurityPolicyResponse.from(findPolicy());
+        return getPolicy(null);
+    }
+
+    public SecurityPolicyResponse getPolicy(Long sysId) {
+        requirePolicyAccess(sysId);
+        return SecurityPolicyResponse.from(findPolicy(sysId, false));
+    }
+
+    /** [2 단계] 현재 값과 입력값의 차이만 반환하여 저장 전에 확인할 수 있다. */
+    public List<SecurityPolicyChange> preview(Long sysId, SecurityPolicyUpdateRequest request) {
+        requirePolicyAccess(sysId);
+        return changes(findPolicy(sysId, false), request.toModel());
+    }
+
+    /** 변경 예정 정책 기준의 사용자 수 집계(조회 전용, 건수만 반환). */
+    public SecurityPolicyImpactCounts impactCounts(Long sysId, SecurityPolicyUpdateRequest request) {
+        requirePolicyAccess(sysId);
+        CamelHashMap row = securityPolicyMapper.selectImpactCounts(request.getMaxErrCnt());
+        return new SecurityPolicyImpactCounts(row.getLong("localUserCnt"), row.getLong("ssoOnlyCnt"),
+                row.getLong("lockNextFailCnt"), row.getLong("lockNowCnt"));
+    }
+
+    private List<SecurityPolicyChange> changes(SecurityPolicy before, SecurityPolicy after) {
+        return List.of(
+                new SecurityPolicyChange("maxErrCnt", before.getMaxErrCnt(), after.getMaxErrCnt()),
+                new SecurityPolicyChange("sessionTimeoutMin", before.getSessionTimeoutMin(), after.getSessionTimeoutMin()),
+                new SecurityPolicyChange("passwordMinLength", before.getPasswordMinLength(), after.getPasswordMinLength()),
+                new SecurityPolicyChange("passwordChangeCycle", before.getPasswordChangeCycle(), after.getPasswordChangeCycle()))
+                .stream().filter(change -> !Objects.equals(change.previous(), change.proposed())).toList();
     }
 
     /**
@@ -59,14 +109,30 @@ public class SecurityPolicyService {
      */
     @Transactional
     public SecurityPolicyResponse updatePolicy(SecurityPolicyUpdateRequest request) {
-        String loginId = administratorChecker.requireAdministrator();
+        return updatePolicy(null, request);
+    }
+
+    @Transactional
+    public SecurityPolicyResponse updatePolicy(Long sysId, SecurityPolicyUpdateRequest request) {
+        String loginId = requirePolicyAccess(sysId);
+        SecurityPolicy before = findPolicy(sysId, true);
+        if (request.getVersion() != null && !request.getVersion().equals(before.getUpdatedAt())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT);
+        }
         SecurityPolicy policy = request.toModel();
+        List<SecurityPolicyChange> changes = changes(before, policy);
+        if (changes.isEmpty()) {
+            return SecurityPolicyResponse.from(before);
+        }
+        policy.setPolicyId(before.getPolicyId());
         policy.markUpdatedBy(loginId);
         if (securityPolicyMapper.updatePolicy(policy) == 0) {
             throw new BusinessException(SecurityPolicyErrorCode.POLICY_NOT_FOUND);
         }
+        historyRecorder.recordMasterChange("SEC_POLICY", String.valueOf(before.getPolicyId()), "로그인 보안 정책",
+                before.getPolicyId(), HistoryRecorder.MASTER_UPDATE, null, JsonUtils.toJson(changes), request.getChangeReason());
         log.info("[보안정책] 수정 완료");
-        return SecurityPolicyResponse.from(findPolicy());
+        return SecurityPolicyResponse.from(findPolicy(sysId, false));
     }
 
     /**
@@ -78,8 +144,16 @@ public class SecurityPolicyService {
      *  [사용처] getPolicy, updatePolicy
      * </pre>
      */
-    private SecurityPolicy findPolicy() {
-        return securityPolicyMapper.selectPolicy()
+    private String requirePolicyAccess(Long sysId) {
+        String actor = administratorChecker.requireAdministrator();
+        if (sysId != null) {
+            applicationService.requireSystem(sysId);
+        }
+        return actor;
+    }
+
+    private SecurityPolicy findPolicy(Long sysId, boolean lock) {
+        return securityPolicyMapper.selectPolicy(sysId, lock)
                 .orElseThrow(() -> new BusinessException(SecurityPolicyErrorCode.POLICY_NOT_FOUND));
     }
 }

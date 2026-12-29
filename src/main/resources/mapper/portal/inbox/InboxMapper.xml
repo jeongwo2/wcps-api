@@ -36,6 +36,46 @@
          LIMIT #{size} OFFSET #{offset}
     </select>
 
+    <!-- 공통 목록은 기존 본인·PUSH·수신설정 조건을 그대로 사용한다. -->
+    <sql id="commonInboxWhere">
+        <include refid="inboxWhere"/>
+        <if test="filter.categories != null">
+            AND h.category_code IN
+            <foreach collection="filter.categories" item="category" open="(" separator="," close=")">#{category}</foreach>
+        </if>
+        <if test="filter.fromAt != null">AND h.created_at &gt;= #{filter.fromAt}</if>
+        <if test="filter.toExclusive != null">AND h.created_at &lt; #{filter.toExclusive}</if>
+        <if test="filter.readYn == 'Y'">AND h.read_at IS NOT NULL</if>
+        <if test="filter.readYn == 'N'">AND h.read_at IS NULL</if>
+        <if test="filter.keyword != null">
+            AND (h.subject_snapshot LIKE CONCAT('%', #{filter.keyword}, '%')
+                 OR h.content_snapshot LIKE CONCAT('%', #{filter.keyword}, '%'))
+        </if>
+    </sql>
+
+    <select id="countCommonInbox" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM tb_ntcn_his h
+        <include refid="commonInboxWhere"/>
+    </select>
+
+    <select id="selectCommonInbox" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT h.ntcn_his_id, h.category_code, h.subject_snapshot, h.read_at, h.created_at
+          FROM tb_ntcn_his h
+        <include refid="commonInboxWhere"/>
+         ORDER BY h.created_at
+         <choose><when test="filter.sort == 'received_at,asc'">ASC, h.ntcn_his_id ASC</when>
+                 <otherwise>DESC, h.ntcn_his_id DESC</otherwise></choose>
+         LIMIT #{filter.size} OFFSET #{filter.offset}
+    </select>
+
+    <select id="selectInboxItem" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectInboxItem: 로그인 사용자에게 보이는 PUSH 알림 1건 */
+        SELECT h.ntcn_his_id, h.category_code, h.subject_snapshot, h.content_snapshot, h.link_path, h.read_at, h.created_at
+          FROM tb_ntcn_his h
+        <include refid="inboxWhere"/>
+           AND h.ntcn_his_id = #{id}
+    </select>
+
     <update id="markRead">
         /* markRead: 선택 알림 읽음 처리 - 조건: userId(본인), ids, 미확인만 */
         UPDATE tb_ntcn_his   /* [알림 발송 이력] */

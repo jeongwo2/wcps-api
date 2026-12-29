@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.operation.batch.dto.BatchAdminRequests;
 import com.ruda.wcp.module.operation.batch.dto.BatchAdminResponses;
 import com.ruda.wcp.module.operation.batch.service.BatchAdminService;

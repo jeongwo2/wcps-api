@@ -11,8 +11,8 @@ import com.ruda.wcp.module.platform.approval.dto.request.ApprovalDecisionRequest
 import com.ruda.wcp.module.platform.approval.dto.response.ApprovalResponse;
 import com.ruda.wcp.module.platform.approval.dto.response.ApprovalSubmitResponse;
 import com.ruda.wcp.module.platform.approval.service.ApprovalService;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
-import com.ruda.wcp.shared.auth.UserIdResolver;
+import com.ruda.wcp.global.security.CurrentUserProvider;
+import com.ruda.wcp.global.security.UserIdResolver;
 
 import lombok.RequiredArgsConstructor;
 

@@ -14,7 +14,7 @@ import com.ruda.wcp.module.portal.PortalUserResolver;
 import com.ruda.wcp.module.portal.dto.PortalDtos;
 import com.ruda.wcp.module.portal.inbox.service.InboxService;
 import com.ruda.wcp.module.portal.servicerequest.mapper.ServiceRequestMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
 
@@ -62,6 +62,13 @@ public class ServiceRequestService {
     public List<PortalDtos.ServiceRequest> listMine(String status) {
         return mapper.selectMine(userResolver.requireUserId(), StringUtils.trimToNull(status)).stream()
                 .map(PortalDtos.ServiceRequest::from).toList();
+    }
+
+    /** 본인 신청의 현재 저장값을 조회한다. */
+    public PortalDtos.ServiceRequest detailMine(Long svcReqId) {
+        CamelHashMap row = mapper.selectMineById(userResolver.requireUserId(), svcReqId);
+        if (row == null) throw new BusinessException(PortalErrorCode.SERVICE_NOT_FOUND);
+        return PortalDtos.ServiceRequest.from(row);
     }
 
     /**

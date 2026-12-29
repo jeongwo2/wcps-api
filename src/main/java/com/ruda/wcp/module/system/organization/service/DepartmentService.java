@@ -1,9 +1,9 @@
 package com.ruda.wcp.module.system.organization.service;
 
-import com.ruda.wcp.global.response.ExportFile;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.ExportFile;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.DateTimeUtils;
-import com.ruda.wcp.global.util.ExcelUtils;
+import com.ruda.wcp.global.excel.ExcelUtils;
 import com.ruda.wcp.module.system.organization.dto.request.DepartmentMemberSearch;
 import com.ruda.wcp.module.system.organization.dto.request.DepartmentAdminSearchRequest;
 import com.ruda.wcp.module.system.organization.dto.request.DepartmentOrderRequest;
@@ -24,20 +24,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.AvailabilityResponse;
+import com.ruda.wcp.global.api.AvailabilityResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.ListUtils;
 import com.ruda.wcp.global.validation.YesNo;
 import com.ruda.wcp.module.system.organization.DepartmentErrorCode;
 import com.ruda.wcp.module.system.organization.dto.request.DepartmentBaseRequest;
 import com.ruda.wcp.module.system.organization.dto.request.DepartmentUpdateRequest;
+import com.ruda.wcp.module.system.organization.dto.response.DepartmentDeactivationResponse;
 import com.ruda.wcp.module.system.organization.dto.response.DepartmentDetailResponse;
 import com.ruda.wcp.module.system.organization.dto.response.DepartmentOptionResponse;
 import com.ruda.wcp.module.system.organization.dto.response.DepartmentTreeResponse;
 import com.ruda.wcp.module.system.organization.mapper.DepartmentMapper;
 import com.ruda.wcp.module.system.organization.model.Department;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.history.HistoryRecorder;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.audit.HistoryRecorder;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -217,6 +218,7 @@ public class DepartmentService {
         // [2] 상위가 바뀌면 자신과 모든 하위 부서의 경로·깊이가 달라진다 → 같은 트랜잭션에서 재계산
         refreshPaths(deptId);
         recordReorganization(before, department);
+        recordClosure(before, department.getUseYn());
         log.info("[부서] 수정 완료: deptId={}", deptId);
         return DepartmentDetailResponse.from(findDepartment(deptId));
     }
@@ -256,12 +258,16 @@ public class DepartmentService {
         }
         departmentMapper.updateUseYn(deptId, useYn, loginId);
         log.info("[부서] 사용 여부 변경: deptId={}, useYn={}", deptId, useYn);
-        if (YesNo.N.equals(useYn) && YesNo.Y.equals(existing.getString("useYn"))) {
-            // 사용 → 미사용 전환은 폐지로 기록한다 (재사용 전환은 이력 구분이 없어 남기지 않는다)
-            historyRecorder.recordDept(deptId, existing.getString("deptCode"), existing.getString("deptNm"),
-                    HistoryRecorder.ACTION_DEPT_CLOSE, existing.getString("deptNm"), "폐지(미사용)");
-        }
+        recordClosure(existing, useYn);
         return DepartmentDetailResponse.from(findDepartment(deptId));
+    }
+
+    /** 상세 수정과 상태 변경에서 실제로 폐지된 경우에만 같은 트랜잭션에 이력을 남긴다. */
+    private void recordClosure(CamelHashMap before, String useYn) {
+        if (YesNo.N.equals(useYn) && YesNo.Y.equals(before.getString("useYn"))) {
+            historyRecorder.recordDept(before.getLong("deptId"), before.getString("deptCode"), before.getString("deptNm"),
+                    HistoryRecorder.ACTION_DEPT_CLOSE, before.getString("deptNm"), "폐지(미사용)");
+        }
     }
 
     /**
@@ -315,6 +321,18 @@ public class DepartmentService {
                 && ListUtils.ancestorIds(byId, parentId, row -> row.getLong("parentId")).contains(department.getDeptId())) {
             throw new BusinessException(DepartmentErrorCode.DEPARTMENT_CYCLE_DETECTED);
         }
+    }
+
+    /** [2 단계] 저장에 쓰는 차단 조건으로 사전점검한다. 저장 요청은 최신 상태를 다시 조회한다. */
+    public DepartmentDeactivationResponse checkDeactivation(Long deptId) {
+        administratorChecker.requireAdministrator();
+        CamelHashMap department = findDepartment(deptId);
+        int children = departmentMapper.countChildDepartments(deptId, true);
+        int members = departmentMapper.countDepartmentUsers(deptId);
+        int assignments = departmentMapper.activeAssignments(deptId, DateTimeUtils.today());
+        boolean allowed = !"HR".equals(department.getString("sourceCode"))
+                && children == 0 && members == 0 && assignments == 0;
+        return new DepartmentDeactivationResponse(children, members, assignments, allowed ? YesNo.Y : YesNo.N);
     }
 
     /** 미사용으로 바꾸려면 사용 중인 하위 부서가 없어야 한다 (트리에서 하위가 고아로 보이는 것 방지). */

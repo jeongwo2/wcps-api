@@ -131,7 +131,7 @@ public class ApiCatalogService {
      * <pre>[사용처] CatalogController.getSwagger</pre>
      */
     public SwaggerInfo getSwagger() {
-        developerChecker.requireDeveloper();
+        developerChecker.requireDeveloper("DVP_API_DOC");
         return new SwaggerInfo(swaggerEnabled, contextPath + swaggerPath);
     }
 
@@ -148,7 +148,7 @@ public class ApiCatalogService {
      * </pre>
      */
     private void requireAccess() {
-        developerChecker.requireDeveloper();
+        developerChecker.requireDeveloper("DVP_API_DOC");
         if (!catalogEnabled) {
             throw new BusinessException(DevPortalErrorCode.CATALOG_DISABLED);
         }

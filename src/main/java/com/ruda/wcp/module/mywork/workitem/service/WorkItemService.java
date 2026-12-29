@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.mywork.workitem.WorkItemErrorCode;
 import com.ruda.wcp.module.mywork.workitem.dto.request.WorkItemApproveRequest;
 import com.ruda.wcp.module.mywork.workitem.dto.request.WorkItemBatchRequest;
@@ -24,8 +24,8 @@ import com.ruda.wcp.module.mywork.workitem.mapper.WorkItemMapper;
 import com.ruda.wcp.module.platform.approval.dto.response.ApprovalResponse;
 import com.ruda.wcp.module.platform.approval.service.ApprovalService;
 import com.ruda.wcp.global.util.CamelHashMap;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
-import com.ruda.wcp.shared.auth.UserIdResolver;
+import com.ruda.wcp.global.security.CurrentUserProvider;
+import com.ruda.wcp.global.security.UserIdResolver;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

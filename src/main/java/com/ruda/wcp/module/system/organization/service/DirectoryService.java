@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.DateTimeUtils;
 import com.ruda.wcp.global.util.ListUtils;
@@ -21,9 +21,12 @@ import com.ruda.wcp.module.system.organization.dto.request.DirectorySearchReques
 import com.ruda.wcp.module.system.organization.dto.response.DirectoryDepartmentResponse;
 import com.ruda.wcp.module.system.organization.dto.response.DirectoryEmployeeResponse;
 import com.ruda.wcp.module.system.organization.mapper.DepartmentMapper;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
-import com.ruda.wcp.shared.log.AccessAction;
-import com.ruda.wcp.shared.log.LogRecorder;
+import com.ruda.wcp.module.system.position.dto.request.PositionApplyStatus;
+import com.ruda.wcp.module.system.position.dto.request.PositionSearchRequest;
+import com.ruda.wcp.module.system.position.mapper.PositionMapper;
+import com.ruda.wcp.global.security.CurrentUserProvider;
+import com.ruda.wcp.global.audit.AccessAction;
+import com.ruda.wcp.global.audit.LogRecorder;
 
 import lombok.RequiredArgsConstructor;
 import com.ruda.wcp.global.validation.YesNo;
@@ -31,9 +34,10 @@ import com.ruda.wcp.global.validation.YesNo;
 /**
  * 파일명: DirectoryService
  * 프로그램 목적: 로그인 사용자에게 권한이 부여된 조직도와 업무 연락처 검색을 제공한다.
- * 주요 기능: 메뉴 권한 확인, 공개 조직 트리 구성, 디렉터리 개인정보 접근 기록
+ * 주요 기능: 메뉴 권한 확인, 공개 조직 트리 구성, 디렉터리 검색과 유효 직급·직책 필터 제공
  * 코딩 순서: ① 로그인 사용자·메뉴 권한 확인 → ② 검색·변환 → ③ 접근 이력 기록
- * 변경이력: 2026.11.21 WCPS 신규 작성
+ * 변경이력: 2026.12.28 포털 디렉터리 직급·직책 후보 조회 추가
+ * 2026.11.21 WCPS 신규 작성
  */
 @Service // 업무 로직 Bean
 @RequiredArgsConstructor
@@ -41,9 +45,12 @@ import com.ruda.wcp.global.validation.YesNo;
 public class DirectoryService {
 
     private static final Set<String> DIRECTORY_MENU_CODES = Set.of("CDV_ORG_DIR", "CDV_ORG_ADDR", "USR_ORG_ADDR");
+    private static final Set<String> PORTAL_ORG_MENU_CODES = Set.of(
+            "APR_REQ_SUB", "APR_LINE_MGT", "CDV_ORG_DIR", "CDV_ORG_ADDR", "USR_ORG_ADDR");
     private static final String LOG_TARGET_TYPE = "EMPLOYEE";
 
     private final DepartmentMapper departmentMapper;
+    private final PositionMapper positionMapper;
     private final AuthMapper authMapper;
     private final CurrentUserProvider currentUserProvider;
     private final LogRecorder logRecorder;
@@ -58,6 +65,33 @@ public class DirectoryService {
      */
     public List<DirectoryDepartmentResponse> getDepartments(String keyword) {
         requireDirectoryPermission();
+        return visibleDepartmentTree(keyword);
+    }
+
+    /** 기존 조직 메뉴 또는 기안 메뉴 권한으로 공개 부서 트리만 조회한다. 직원 검색 권한은 확장하지 않는다. */
+    public List<DirectoryDepartmentResponse> getApprovalDepartments() {
+        requireMenuPermission(PORTAL_ORG_MENU_CODES);
+        return visibleDepartmentTree(null);
+    }
+
+    /** [2 단계] 사용자 디렉터리 메뉴 확인 후 현재 적용 중인 필터 선택값만 조회한다. */
+    public List<PositionOption> getPositions(PositionSearchRequest.AdminPositionType type) {
+        requireDirectoryPermission();
+        PositionSearchRequest condition = new PositionSearchRequest();
+        condition.setStdType(type.toStandardType());
+        condition.setUseYn(YesNo.Y);
+        condition.setApplyStatus(PositionApplyStatus.ACTIVE);
+        condition.setBaseDate(DateTimeUtils.today());
+        return positionMapper.selectDirectoryPositions(condition).stream()
+                .map(row -> new PositionOption(row.getLong("positionId"), row.getString("positionNm"))).toList();
+    }
+
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(
+            com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record PositionOption(Long positionId, String positionNm) {
+    }
+
+    private List<DirectoryDepartmentResponse> visibleDepartmentTree(String keyword) {
         LocalDate today = DateTimeUtils.today();
         List<CamelHashMap> visibleRows = visibleDepartments(today);
         if (StringUtils.isNotBlank(keyword)) {
@@ -110,9 +144,13 @@ public class DirectoryService {
      * [사용처] getDepartments(), searchEmployees()
      */
     private String requireDirectoryPermission() {
+        return requireMenuPermission(DIRECTORY_MENU_CODES);
+    }
+
+    private String requireMenuPermission(Set<String> menuCodes) {
         String loginId = currentUserProvider.getLoginId();
         boolean allowed = authMapper.selectAccessibleMenus(loginId).stream()
-                .anyMatch(menu -> DIRECTORY_MENU_CODES.contains(menu.getString("menuCode")));
+                .anyMatch(menu -> menuCodes.contains(menu.getString("menuCode")));
         if (!allowed) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }

@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.master.commoncode.dto.request.CodeBulkRequest;
 import com.ruda.wcp.module.master.commoncode.dto.request.CodeSaveRequest;
 import com.ruda.wcp.module.master.commoncode.dto.response.CodeResponse;
@@ -49,7 +49,7 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "공통코드 관리") // Swagger(OpenAPI) 문서의 API 묶음 이름
 @Slf4j
 @RestController // REST API 컨트롤러 Bean 등록, 반환 객체를 JSON 으로 변환해 응답
-@RequestMapping("/api/master/code-groups") // 이 클래스 모든 API 의 공통 URL 앞부분
+@RequestMapping({ "/api/master/code-groups", "/api/com/code-groups" }) // 이 클래스 모든 API 의 공통 URL 앞부분
 @RequiredArgsConstructor // final 필드 생성자 자동 생성 → Service 생성자 주입
 public class CommonCodeController {
 
@@ -135,6 +135,12 @@ public class CommonCodeController {
      * @return 201 + 등록 결과 / 그룹 없음 404(CMC_001), 코드값 중복 409(CMC_005)
      */
     @Operation(summary = "상세 코드 등록")
+    @PostMapping("/{codeGrpId}/codes/batch")
+    public CommonResponse<java.util.List<CodeResponse>> saveCodes(@PathVariable @Positive Long codeGrpId,
+            @Valid @RequestBody com.ruda.wcp.module.master.commoncode.dto.request.CodeBatchSaveRequest request) {
+        return CommonResponse.ok(commonCodeService.saveCodes(codeGrpId, request));
+    }
+
     @PostMapping("/{codeGrpId}/codes")
     @ResponseStatus(HttpStatus.CREATED)
     public CommonResponse<CodeResponse> createCode(@PathVariable @Positive Long codeGrpId,

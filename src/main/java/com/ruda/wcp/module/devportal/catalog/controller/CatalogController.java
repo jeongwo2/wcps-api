@@ -11,12 +11,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.ApiEndpoint;
 import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.DbTable;
 import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.DbTableDetail;
-import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.ErrorCodeInfo;
-import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.SwaggerInfo;
+
+
 import com.ruda.wcp.module.devportal.catalog.service.ApiCatalogService;
 import com.ruda.wcp.module.devportal.catalog.service.DbCatalogService;
 
@@ -47,6 +47,7 @@ public class CatalogController {
 
     private final DbCatalogService dbCatalogService;
     private final ApiCatalogService apiCatalogService;
+    private final com.ruda.wcp.module.devportal.support.DevEnvironment environment;
 
     /**
      * 메소드명 : getTables
@@ -75,7 +76,9 @@ public class CatalogController {
      */
     @Operation(summary = "DB 테이블 상세(컬럼·기본키·인덱스)")
     @GetMapping("/tables/{tableName}")
-    public CommonResponse<DbTableDetail> getTable(@PathVariable @Pattern(regexp = "[A-Za-z0-9_]{1,64}") String tableName) {
+    public CommonResponse<DbTableDetail> getTable(@PathVariable @Pattern(regexp = "[A-Za-z0-9_]{1,64}") String tableName,
+            @RequestParam(required = false) @Pattern(regexp = "DEV|STG") String env) {
+        environment.requireCurrent(env);
         log.info("[Controller] CatalogController.getTable request");
         return CommonResponse.ok(dbCatalogService.getTable(tableName));
     }
@@ -98,43 +101,4 @@ public class CatalogController {
         return CommonResponse.ok(apiCatalogService.getApis(keyword, method));
     }
 
-    /**
-     * 메소드명 : getErrorCodes
-     * 하는 일  : GET /api/dev/catalog/error-codes 요청을 받아 apiCatalogService.getErrorCodes 를 호출해 결과를 공통 응답(CommonResponse)으로 돌려준다.
-     * @return 공통 응답(CommonResponse) - List<ErrorCodeInfo>
-     * <pre>
-     *  [사용처] 화면(프런트)에서 GET /api/dev/catalog/error-codes 호출
-     * </pre>
-     */
-    @Operation(summary = "오류 코드 목록")
-    @GetMapping("/error-codes")
-    public CommonResponse<List<ErrorCodeInfo>> getErrorCodes() {
-        log.info("[Controller] CatalogController.getErrorCodes request");
-        return CommonResponse.ok(apiCatalogService.getErrorCodes());
-    }
-
-    /**
-     * 메소드명 : getSwagger
-     * 하는 일  : GET /api/dev/catalog/swagger 요청을 받아 apiCatalogService.getSwagger 를 호출해 결과를 공통 응답(CommonResponse)으로 돌려준다.
-     * @return 공통 응답(CommonResponse) - SwaggerInfo
-     * <pre>
-     *  [사용처] 화면(프런트)에서 GET /api/dev/catalog/swagger 호출
-     * </pre>
-     */
-    @Operation(summary = "Swagger UI 연결 정보")
-    @GetMapping("/swagger")
-    public CommonResponse<SwaggerInfo> getSwagger() {
-        log.info("[Controller] CatalogController.getSwagger request");
-        return CommonResponse.ok(apiCatalogService.getSwagger());
-    }
 }
-
-/* ============================================================================
- * [코드 리뷰] 명세 조회 컨트롤러. 데이터 흐름: 요청 → 검증 → DbCatalogService / ApiCatalogService → CommonResponse.
- * - 모두 GET(읽기 전용)이라 CSRF 영향이 없다. 테이블명은 영문·숫자·밑줄만 받는다.
- *
- * [초보자 핵심 개념 2가지]
- * 1) @Pattern: 입력 형식을 정규식으로 제한해 이상한 값이 Service 까지 가지 못하게 한다.
- * 2) 읽기 전용 API: 데이터를 바꾸지 않아 위험이 낮지만, 구조 정보도 보안상 중요하므로 권한 확인은 반드시 한다.
- * ============================================================================
- */

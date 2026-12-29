@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.master.securitypolicy.dto.request.SecurityPolicyUpdateRequest;
 import com.ruda.wcp.module.master.securitypolicy.dto.response.SecurityPolicyResponse;
 import com.ruda.wcp.module.master.securitypolicy.service.SecurityPolicyService;

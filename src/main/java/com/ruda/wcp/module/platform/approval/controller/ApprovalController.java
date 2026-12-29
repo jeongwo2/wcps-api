@@ -16,11 +16,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.platform.approval.dto.request.ApprovalDecisionRequest;
 import com.ruda.wcp.module.platform.approval.dto.request.ApprovalSubmitRequest;
 import com.ruda.wcp.module.platform.approval.dto.response.ApprovalFormResponse;
 import com.ruda.wcp.module.platform.approval.dto.response.ApprovalResponse;
+import com.ruda.wcp.module.platform.approval.dto.response.WaitingApprovalResponse;
 import com.ruda.wcp.module.platform.approval.dto.response.ApprovalSubmitResponse;
 import com.ruda.wcp.module.platform.approval.dto.response.ApproverResponse;
 import com.ruda.wcp.module.platform.approval.service.ApprovalService;
@@ -91,7 +92,7 @@ public class ApprovalController {
 
     /** 결재 대기함: 내 순서가 된 문서. */
     @GetMapping("/waiting")
-    public CommonResponse<List<ApprovalResponse>> getWaiting() {
+    public CommonResponse<List<WaitingApprovalResponse>> getWaiting() {
         log.info("[Controller] ApprovalController.getWaiting request");
         return CommonResponse.ok(approvalService.getWaiting());
     }

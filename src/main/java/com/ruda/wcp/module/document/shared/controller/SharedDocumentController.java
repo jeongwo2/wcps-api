@@ -7,7 +7,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.module.document.shared.dto.*;
 import com.ruda.wcp.module.document.shared.service.SharedDocumentService;
@@ -40,6 +40,11 @@ public class SharedDocumentController {
     @GetMapping("/shared")
     public CommonResponse<List<DocumentResponse>> shared() {
         log.info("[Controller] SharedDocumentController.shared request"); return CommonResponse.ok(service.shared()); }
+    /** 소유하거나 유효하게 공유받은 문서의 상세 메타데이터. */
+    @GetMapping("/{id}")
+    public CommonResponse<DocumentResponse> detail(@PathVariable @Positive Long id) {
+        return CommonResponse.ok(service.detail(id));
+    }
     /** 공유 대상으로 고를 수 있는 사용자. */
     @GetMapping("/users")
     public CommonResponse<List<DocumentUserResponse>> users() {

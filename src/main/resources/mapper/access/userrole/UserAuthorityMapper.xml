@@ -25,7 +25,7 @@
              , d.dept_nm                                     /* 부서명 */
              , u.status_code                                 /* 계정 상태 코드 */
           FROM tb_user u                                     /* [사용자] */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userProfileJoin"/>
           LEFT JOIN tb_dept d ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)   /* [소속 부서] */
          WHERE u.user_id /* 사용자 ID(PK) */ = #{userId}
     </select>
@@ -40,6 +40,9 @@
              , ua.author_grp_id                              /* 권한그룹 PK */
              , g.author_grp_code                             /* 권한그룹 코드 */
              , g.author_grp_nm                               /* 권한그룹명 */
+             , COALESCE(ua.data_scope_code, g.data_scope_code) AS data_scope_code
+             , g.use_yn AS author_grp_use_yn
+             , s.use_yn AS sys_use_yn
              , ua.valid_from                                 /* 유효 시작일 */
              , ua.valid_to                                   /* 유효 종료일 */
              , ua.updated_at                                 /* 버전값(낙관적 잠금) */
@@ -255,6 +258,9 @@
         <if test="cond.toDate != null">
            AND CAST(h.created_at /* 최초 생성 일시 */ AS DATE) &lt;= #{cond.toDate}
         </if>
+        <if test="cond.actionCode != null">
+           AND h.action_code = #{cond.actionCode}
+        </if>
     </sql>
 
     <!-- selectHistory: 변경 이력 목록 (시스템명·권한그룹명 결합, 최신순) -->
@@ -302,7 +308,7 @@
              , ua.valid_to                                   /* 유효 종료일 */
           FROM tb_user_author ua                             /* [사용자 권한 매핑] */
           JOIN tb_user u       ON u.user_id = ua.user_id     /* [사용자] */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userProfileJoin"/>
           LEFT JOIN tb_dept d  ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)  /* [부서] */
           JOIN tb_sys s        ON s.sys_id = ua.sys_id       /* [시스템] */
           JOIN tb_author_grp g ON g.author_grp_id = ua.author_grp_id  /* [권한그룹] */

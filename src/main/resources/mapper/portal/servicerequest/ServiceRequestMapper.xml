@@ -37,6 +37,14 @@
          ORDER BY s.created_at DESC, s.svc_req_id DESC
     </select>
 
+    <select id="selectMineById" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMineById: 로그인 사용자의 서비스 신청 상세 */
+        SELECT <include refid="requestColumns"/>
+          FROM tb_svc_request s
+         WHERE s.requester_id = #{requesterId}
+           AND s.svc_req_id = #{svcReqId}
+    </select>
+
     <select id="selectOpen" resultType="com.ruda.wcp.global.util.CamelHashMap">
         /* selectOpen: 처리 대상 서비스 신청 목록(관리자) - 조건: status */
         SELECT <include refid="requestColumns"/>, COALESCE(ue.employee_nm, u.user_nm) AS requester_name   /* 신청자명 */

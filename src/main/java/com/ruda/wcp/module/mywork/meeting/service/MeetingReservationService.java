@@ -21,7 +21,7 @@ import com.ruda.wcp.module.mywork.meeting.dto.response.MeetingReservationRespons
 import com.ruda.wcp.module.mywork.meeting.dto.response.MeetingRoomResponse;
 import com.ruda.wcp.module.mywork.meeting.mapper.MeetingReservationMapper;
 import com.ruda.wcp.module.mywork.meeting.model.MeetingReservation;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
+import com.ruda.wcp.global.security.CurrentUserProvider;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

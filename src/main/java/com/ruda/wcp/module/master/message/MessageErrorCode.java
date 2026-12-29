@@ -22,7 +22,8 @@ import lombok.RequiredArgsConstructor;
 public enum MessageErrorCode implements ErrorCode {
 
     MESSAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "MSG_001", "공통메시지를 찾을 수 없습니다."),
-    MESSAGE_DUPLICATED(HttpStatus.CONFLICT, "MSG_002", "이미 등록된 메시지 코드입니다.");
+    MESSAGE_DUPLICATED(HttpStatus.CONFLICT, "MSG_002", "이미 등록된 메시지 코드입니다."),
+    PLACEHOLDERS_MISMATCH(HttpStatus.BAD_REQUEST, "MSG_003", "번역 문구에는 한국어와 같은 치환 번호를 사용해 주세요.");
 
     private final HttpStatus status;
     private final String code;

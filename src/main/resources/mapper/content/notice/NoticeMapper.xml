@@ -27,7 +27,7 @@
 
     <sql id="noticeSearchWhere">
         <where>
-            AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
             <if test="title != null and title != ''">
             AND notice_title LIKE CONCAT('%', #{title}, '%')         /* 제목 부분 일치 */
             </if>
@@ -67,7 +67,7 @@
         SELECT <include refid="noticeColumns"/>
           FROM tb_notice                                             /* [공지사항] */
          WHERE notice_id = #{noticeId}                               /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </select>
 
     <insert id="insertNotice" parameterType="com.ruda.wcp.module.content.notice.model.Notice"
@@ -84,7 +84,7 @@
              , created_by                                      /* 최초 생성자 ID */
              , updated_by                                      /* 최종 수정자 ID */
         ) VALUES (
-               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
+               <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
                #{categoryNm}                                   /* 공지 분류(전체 공지/시스템/인사/보안 등) */
              , #{noticeTitle}                                  /* 공지 제목 */
              , #{noticeCntnt}                                  /* 공지 본문(텍스트) */
@@ -107,7 +107,7 @@
              , updated_at         = CURRENT_TIMESTAMP(3)             /* 변경 일시 */
              , updated_by         = #{updatedBy}                     /* 변경자 */
          WHERE notice_id = #{noticeId}                               /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </update>
 
     <update id="updateNoticeStatus">
@@ -117,7 +117,7 @@
              , updated_at         = CURRENT_TIMESTAMP(3)             /* 변경 일시 */
              , updated_by         = #{updatedBy}                     /* 변경자 */
          WHERE notice_id = #{noticeId}                               /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </update>
 
     <update id="increaseNoticeViewCount">
@@ -129,14 +129,14 @@
            AND notice_status_code = 'PUBLISHED'                      /* 게시 중인 공지만 */
            AND (publish_from IS NULL OR publish_from &lt;= CURRENT_TIMESTAMP(3))   /* [변경 2026.12.15] 예약 공지 제외 */
            AND (publish_to IS NULL OR publish_to &gt;= CURRENT_TIMESTAMP(3))       /* [변경 2026.12.15] 종료 공지 제외 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </update>
 
     <delete id="deleteNotice">
         /* deleteNotice: 공지 삭제 - 조건: noticeId, 시스템 WCP */
         DELETE FROM tb_notice                                        /* [공지사항] */
          WHERE notice_id = #{noticeId}                               /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </delete>
 
 </mapper>

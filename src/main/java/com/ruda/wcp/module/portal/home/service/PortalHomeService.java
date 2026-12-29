@@ -2,15 +2,25 @@ package com.ruda.wcp.module.portal.home.service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
+import com.ruda.wcp.global.api.PageCondition;
+import com.ruda.wcp.global.exception.BusinessException;
+import com.ruda.wcp.global.exception.CommonErrorCode;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.DateTimeUtils;
 import com.ruda.wcp.module.portal.PortalConstants;
@@ -93,6 +103,107 @@ public class PortalHomeService {
         List<PortalDtos.MyRequest> rows = mapper.selectMyRequests(userId, kind, status, condition.getSize(), condition.getOffset())
                 .stream().map(PortalDtos.MyRequest::from).toList();
         return PageResponse.of(rows, total, condition);
+    }
+
+    /** 현행 결재·휴가·서비스 원천의 본인 신청 이력을 설계 경로에서 조회한다. */
+    public PageResponse<PortalDtos.ApplicationRow> listApplications(String view, Integer year, Integer month,
+            String bizType, String status, String keyword, String ifErrorOnly, String actionRequired,
+            int page, int size, String sort) {
+        if (!"MINE".equals(view) || page < 1 || page > PageCondition.MAX_PAGE
+                || size < 1 || size > PageCondition.MAX_SIZE
+                || (year != null && (year < 2000 || year > 2100))
+                || (month != null && (month < 1 || month > 12))
+                || !"N".equals(ifErrorOnly) || !"N".equals(actionRequired)
+                || (!"applied_at,desc".equals(sort) && !"applied_at,asc".equals(sort))) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        String statusValue = StringUtils.trimToNull(status);
+        String search = StringUtils.trimToNull(keyword);
+        if ((statusValue != null && !statusValue.matches("[A-Z_]{1,20}"))
+                || (search != null && search.length() > 100)) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        List<String> selected = parseApplicationKinds(bizType);
+        int selectedYear = year == null ? DateTimeUtils.today().getYear() : year;
+        LocalDateTime fromAt = YearMonth.of(selectedYear, month == null ? 1 : month).atDay(1).atStartOfDay();
+        LocalDateTime toAt = month == null ? fromAt.plusYears(1) : fromAt.plusMonths(1);
+        PageCondition paging = new PageCondition();
+        paging.setPage(page);
+        paging.setSize(size);
+        Long userId = userResolver.requireUserId();
+        long total = mapper.countApplications(userId, selected, statusValue, search, fromAt, toAt);
+        return PageResponse.ofLoaded(total, paging, () -> mapper.selectApplications(userId, selected, statusValue,
+                search, fromAt, toAt, sort, size, paging.getOffset()).stream()
+                .map(PortalDtos.ApplicationRow::from).toList());
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ApplicationSummary(int year, String view, Map<String, Long> counts,
+            Map<String, Long> byBizType, long matchedCnt, String coverage) { }
+
+    /** 목록과 동일한 본인 원천을 연도별로 집계한다. 미지원 원천은 포함하지 않는다. */
+    public ApplicationSummary summarizeApplications(String view, Integer year, String bizType, String status) {
+        if (!"MINE".equals(view) || (year != null && (year < 2000 || year > 2100))) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        String statusValue = StringUtils.trimToNull(status);
+        if (statusValue != null && !statusValue.matches("[A-Z_]{1,20}")) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        List<String> kinds = parseApplicationKinds(bizType);
+        int selectedYear = year == null ? DateTimeUtils.today().getYear() : year;
+        LocalDateTime fromAt = YearMonth.of(selectedYear, 1).atDay(1).atStartOfDay();
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (String key : List.of("ALL", "DRAFT", "IN_PROGRESS", "DONE", "REJECTED", "CANCELED", "OTHER")) {
+            counts.put(key, 0L);
+        }
+        Map<String, Long> byBizType = new LinkedHashMap<>();
+        for (String key : List.of("APPR", "LEAVE", "SVC")) {
+            byBizType.put(key, 0L);
+        }
+        List<CamelHashMap> rows = mapper.selectApplicationSummaryCounts(userResolver.requireUserId(), kinds,
+                statusValue, null, fromAt, fromAt.plusYears(1));
+        for (CamelHashMap row : rows) {
+            long count = row.getLong("cnt", 0L);
+            String kind = switch (row.getString("kind")) {
+                case "APPROVAL" -> "APPR";
+                case "SERVICE" -> "SVC";
+                case "LEAVE" -> "LEAVE";
+                default -> throw new IllegalStateException("Unexpected application kind");
+            };
+            counts.merge("ALL", count, Long::sum);
+            counts.merge(normalizeApplicationStatus(row.getString("statusCode")), count, Long::sum);
+            byBizType.merge(kind, count, Long::sum);
+        }
+        return new ApplicationSummary(selectedYear, view, Map.copyOf(counts), Map.copyOf(byBizType),
+                counts.get("ALL"), "APPR_LEAVE_SVC_ONLY");
+    }
+
+    private List<String> parseApplicationKinds(String bizType) {
+        Set<String> kinds = new LinkedHashSet<>();
+        if (StringUtils.isNotBlank(bizType)) {
+            for (String value : bizType.split(",", -1)) {
+                switch (value.trim()) {
+                    case "APPR" -> kinds.add("APPROVAL");
+                    case "LEAVE" -> kinds.add("LEAVE");
+                    case "SVC" -> kinds.add("SERVICE");
+                    default -> throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+                }
+            }
+        }
+        return List.copyOf(kinds);
+    }
+
+    private String normalizeApplicationStatus(String status) {
+        if (status == null) return "OTHER";
+        return switch (status) {
+            case "DRAFT" -> "DRAFT";
+            case "PROGRESS", "SUBMITTED", "REQUESTED", "APPR_WAIT", "ASSIGNED", "IN_PROGRESS", "SUPPLEMENT" -> "IN_PROGRESS";
+            case "APPROVED", "COMPLETED", "DONE" -> "DONE";
+            case "REJECTED" -> "REJECTED";
+            case "CANCELED", "WITHDRAWN" -> "CANCELED";
+            default -> "OTHER";
+        };
     }
 
     /**

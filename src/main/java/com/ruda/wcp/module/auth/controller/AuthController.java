@@ -18,13 +18,13 @@ import lombok.RequiredArgsConstructor;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.global.security.JwtCookieService;
 import com.ruda.wcp.global.security.JwtTokenProvider;
 import com.ruda.wcp.module.auth.dto.request.LoginRequest;
 import com.ruda.wcp.module.auth.dto.response.AuthProfile;
 import com.ruda.wcp.module.auth.service.AuthService;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
+import com.ruda.wcp.global.security.CurrentUserProvider;
 
 /* ============================================================================
  * 파일명: com.ruda.wcp.module.auth.controller.AuthController

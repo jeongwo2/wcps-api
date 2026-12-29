@@ -20,7 +20,7 @@ import com.ruda.wcp.module.document.shared.model.DocumentShare;
 import com.ruda.wcp.module.document.shared.model.SharedDocument;
 import com.ruda.wcp.module.document.shared.support.DocumentFileStore;
 import com.ruda.wcp.module.document.shared.support.DocumentFileValidator;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
+import com.ruda.wcp.global.security.CurrentUserProvider;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +33,7 @@ import lombok.extern.slf4j.Slf4j;
  * 주요 기능 : 1) 권한 판단(소유자·공유 권한)  2) 문서 메타 CRUD·공유  3) 파일 검증·저장은 support 클래스에 위임
  * 코딩 순서 : ① 로그인 사용자 확인 → ② 문서 조회(필요 시 행 잠금) → ③ 권한 검사 → ④ 파일 검증·저장 → ⑤ DB 반영
  *  - 책임      : 문서 권한 규칙과 업무 흐름 (파일 형식 검증=DocumentFileValidator, 디스크 저장·정리=DocumentFileStore)
- *  - 허용 의존 : global, shared.auth, module.document.shared 내부 / 다른 module 참조 금지
+ *  - 허용 의존 : global, module.document.shared 내부 / 다른 module 참조 금지
  *  - 변경 영향 : /api/portal/documents 전체, tb_doc_document·tb_doc_share
  * -----------------------------------------------------------------------
  * 변경이력 (최근 중요 3건)
@@ -91,6 +91,22 @@ public class SharedDocumentService {
      */
     public List<DocumentResponse> shared() {
         return mapper.shared(requireUserId(), today()).stream().map(DocumentResponse::of).toList();
+    }
+
+    /** 소유자 또는 유효한 공유 권한자에게 문서 메타데이터를 반환한다. */
+    public DocumentResponse detail(Long id) {
+        Long userId = requireUserId();
+        SharedDocument doc = findOrThrow(id, false);
+        requireAccess(doc, userId, false);
+        if (doc.getOwnerId().equals(userId)) {
+            doc.setShares(mapper.shares(id));
+        } else {
+            DocumentShare grant = mapper.grant(id, userId, today());
+            if (grant == null) throw new BusinessException(CommonErrorCode.FORBIDDEN);
+            doc.setPermission(grant.getPermission());
+            doc.setExpires(grant.getExpires());
+        }
+        return DocumentResponse.of(doc);
     }
 
     // ------------------------------------------------------------------------

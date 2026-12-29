@@ -13,7 +13,7 @@
                COALESCE(SUM(CASE WHEN g.code_grp_code = 'JOB_GRP_CODE' THEN 1 ELSE 0 END), 0) AS job_grp
           FROM tb_cmmn_code c
           JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
-         WHERE g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND g.code_grp_code IN ('POSI_CODE', 'DUTY_CODE', 'JOB_CODE', 'JOB_GRP_CODE')
     </select>
     <sql id="columns">
@@ -39,7 +39,7 @@
         LEFT JOIN tb_cmmn_code /* [공통코드 상세] */ pc ON pc.cmmn_code_id /* 공통코드 상세 ID(PK) */ = m.parent_code_id /* 상위 기준 공통코드 ID */
     </sql>
     <sql id="scope">
-        g.sys_id /* 시스템 ID(PK) */ = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+        g.sys_id /* 시스템 ID(PK) */ = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
         AND g.code_grp_code /* 코드그룹 코드 */ IN ('POSI_CODE', 'DUTY_CODE', 'JOB_CODE', 'JOB_GRP_CODE')
     </sql>
     <sql id="searchWhere">
@@ -80,6 +80,15 @@
         SELECT <include refid="columns"/> <include refid="tables"/>
         <include refid="searchWhere"/> <include refid="orderBy"/> LIMIT #{size} OFFSET #{offset}
     </select>
+    <!-- [변경 2026.12.28] 디렉터리 필터에서 인사 관리용 등록자·이력 필드 없이 선택값만 읽는다. -->
+    <select id="selectDirectoryPositions" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDirectoryPositions: 포털 직급·직책 선택값 - 조건: 기준 종류, 사용 여부, 적용 상태, 기준일 */
+        SELECT c.cmmn_code_id AS position_id, c.code_nm AS position_nm
+        <include refid="tables"/>
+        <include refid="searchWhere"/>
+        AND g.use_yn = 'Y' AND #{baseDate} BETWEEN c.valid_from AND c.valid_to
+        <include refid="orderBy"/>
+    </select>
     <!-- .쿼리 Id: countPositionPage .목적: 전체 건수 .사용처: searchPositions .기능: 동일 검색 .Request: 검색 DTO .Response: long -->
     <select id="countPositionPage" resultType="long">
         /* countPositionPage: 목록 건수 - 조건: 검색조건 */
@@ -101,7 +110,7 @@
     <select id="lockGroup" resultType="long">
         /* lockGroup: 중복·계층 동시 변경 방지 - 조건: groupCode */
         SELECT code_grp_id /* 공통코드 그룹 ID(PK) */ FROM tb_cmmn_code_grp /* [공통코드 그룹] */
-        WHERE sys_id /* 시스템 ID(PK) */ = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+        WHERE sys_id /* 시스템 ID(PK) */ = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
           AND code_grp_code /* 코드그룹 코드 */ = #{groupCode} FOR UPDATE
     </select>
     <!-- .쿼리 Id: countDuplicate .목적: 중복 .사용처: 저장 .기능: 그룹 내 코드 또는 명칭 .Request: 코드·명칭 .Response: int -->

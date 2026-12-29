@@ -27,7 +27,7 @@
         FROM tb_event e
         LEFT JOIN tb_dept d ON d.dept_id = e.owner_dept_id
         LEFT JOIN tb_event_application a ON a.event_id = e.event_id AND a.user_id = #{userId}
-        WHERE e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+        WHERE e.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
           AND e.status_code IN ('PUBLISHED','CLOSED','CANCELED')
     </sql>
     <select id="selectEvents" resultType="com.ruda.wcp.global.util.CamelHashMap">
@@ -49,7 +49,7 @@
     <select id="lockEvent" resultType="com.ruda.wcp.global.util.CamelHashMap">
         SELECT e.* FROM tb_event e
         WHERE e.event_id = #{eventId}
-          AND e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+          AND e.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
           AND e.status_code IN ('PUBLISHED','CLOSED','CANCELED')
         FOR UPDATE
     </select>
@@ -151,7 +151,7 @@
     <insert id="insertAudit">
         INSERT INTO tb_sys_log (sys_id, log_cat_cd, log_type_code, user_id, login_id,
             target_type, target_id, result_code, log_cntnt, created_by)
-        VALUES (<include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>,
+        VALUES (<include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>,
             'AUDIT', 'ACTION', #{userId}, #{loginId}, 'EVENT_APPLICATION',
             CONCAT('', #{eventId}), 'SUCCESS', #{action}, #{loginId})
     </insert>

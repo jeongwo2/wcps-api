@@ -16,7 +16,7 @@ import com.ruda.wcp.global.util.DateTimeUtils;
 import com.ruda.wcp.module.adminportal.AdminPortalErrorCode;
 import com.ruda.wcp.module.adminportal.org.dto.OrgDtos;
 import com.ruda.wcp.module.adminportal.org.mapper.OrgAssignmentMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
 
@@ -29,7 +29,7 @@ import lombok.RequiredArgsConstructor;
  * 주요 기능 : 1) 겸직 조회·등록·수정·삭제  2) 부서 책임자 조회·지정·해제
  * 코딩 순서 : ① 최고관리자 확인 → ② 사용자·부서 확인 → ③ 기간·중복 검증 → ④ 저장 → ⑤ 응답 변환
  *  - 책임      : 겸직·책임자 업무 규칙 (SQL 은 OrgAssignmentMapper)
- *  - 허용 의존 : global, shared.auth, module.adminportal 내부
+ *  - 허용 의존 : global, module.adminportal 내부
  * -----------------------------------------------------------------------
  * 변경이력 (최근 중요 3건)
  * -----------------------------------------------------------------------

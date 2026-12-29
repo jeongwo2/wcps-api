@@ -1,6 +1,6 @@
 package com.ruda.wcp.module.access.usergroup.dto.request;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.validation.UpperSnakeCode;
 
 import jakarta.validation.constraints.Positive;

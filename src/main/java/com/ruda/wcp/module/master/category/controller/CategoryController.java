@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.master.category.dto.request.CategorySaveRequest;
 import com.ruda.wcp.module.master.category.dto.response.CategoryResponse;
 import com.ruda.wcp.module.master.category.service.CategoryService;

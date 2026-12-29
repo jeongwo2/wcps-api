@@ -1,6 +1,6 @@
 package com.ruda.wcp.module.support.inquiry.dto.request;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -22,7 +22,7 @@ public class InquirySearchRequest extends PageCondition {
     @Pattern(regexp = "^(|QUESTION|ERROR|IMPROVEMENT)$")
     private String typeCode;
 
-    @Pattern(regexp = "^(|RECEIVED|IN_PROGRESS|ANSWERED|CANCELED)$")
+    @Pattern(regexp = "^(|RECEIVED|IN_PROGRESS|ANSWERED|CLOSED|CANCELED)$")
     private String statusCode;
 
     /** 메소드명: setKeyword / 하는 일: 검색어 공백 제거 / @param keyword 제목 검색어 */

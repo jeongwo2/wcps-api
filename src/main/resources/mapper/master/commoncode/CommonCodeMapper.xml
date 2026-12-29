@@ -121,7 +121,7 @@
         /* countCodeGroupByCode: 코드그룹 코드 중복 검사 - 조건: 시스템(WCP), codeGrpCode */
         SELECT COUNT(*)
           FROM tb_cmmn_code_grp                                      /* [공통코드 그룹] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND code_grp_code = #{codeGrpCode}                        /* 업무 키 (시스템 내 UNIQUE) */
     </select>
 
@@ -147,7 +147,7 @@
              , created_by                                            /* 등록자 */
              , updated_by                                            /* 최종 변경자 (등록 시 = 등록자) */
         ) VALUES (
-               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+               <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            , #{codeGrpCode}                                    /* 코드그룹 코드 */
            , #{codeGrpNm}                                      /* 코드그룹명 */
            , #{codeGrpDesc}                                    /* 코드그룹 설명 */
@@ -252,6 +252,23 @@
           FROM tb_cmmn_code                                          /* [공통코드 상세] */
          WHERE code_grp_id = #{codeGrpId}                            /* 그룹 조건 */
            AND cmmn_code_id = #{cmmnCodeId}                          /* PK 조건 */
+    </select>
+
+    <select id="lockCode" flushCache="true" resultType="com.ruda.wcp.module.master.commoncode.model.Code">
+        /* lockCode: 버전 확인 전 코드 행 잠금 - 조건: codeGrpId, cmmnCodeId */
+        SELECT cmmn_code_id                                    /* 공통코드 상세 ID(PK) */
+             , code_grp_id                                     /* 코드그룹 ID */
+             , code_val                                        /* 상세코드 값 */
+             , code_nm                                         /* 상세코드명 */
+             , sort_ordr                                       /* 정렬 순서 */
+             , use_yn                                          /* 사용 여부(Y/N) */
+             , valid_from, valid_to                            /* 유효기간 */
+             , attr_1, attr_2, attr_3, attr_4, attr_5          /* 확장속성 값 */
+             , <include refid="auditColumns"/>
+          FROM tb_cmmn_code                                          /* [공통코드 상세] */
+         WHERE code_grp_id = #{codeGrpId}                            /* 그룹 조건 */
+           AND cmmn_code_id = #{cmmnCodeId}                          /* PK 조건 */
+         FOR UPDATE
     </select>
 
     <!--

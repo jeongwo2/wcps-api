@@ -108,7 +108,7 @@ KEY (dept_id)
 VALUES (
     100
   , NULL
-  , 'D000000001'
+  , 'D0001'
   , '본사'
   , NULL
   , 'TEAM'
@@ -152,7 +152,7 @@ KEY (dept_id)
 VALUES (
     103
   , 100
-  , 'D000000010'
+  , 'D0010'
   , '경영지원본부'
   , NULL
   , 'TEAM'
@@ -196,7 +196,7 @@ KEY (dept_id)
 VALUES (
     104
   , 100
-  , 'D000000011'
+  , 'D0011'
   , '영업본부'
   , NULL
   , 'TEAM'
@@ -240,7 +240,7 @@ KEY (dept_id)
 VALUES (
     105
   , 100
-  , 'D000000012'
+  , 'D0012'
   , '개발본부'
   , NULL
   , 'TEAM'
@@ -284,7 +284,7 @@ KEY (dept_id)
 VALUES (
     106
   , 100
-  , 'D000000013'
+  , 'D0013'
   , '마케팅실'
   , NULL
   , 'TEAM'
@@ -328,7 +328,7 @@ KEY (dept_id)
 VALUES (
     107
   , 100
-  , 'D000000014'
+  , 'D0014'
   , '전략기획실'
   , NULL
   , 'TEAM'
@@ -372,7 +372,7 @@ KEY (dept_id)
 VALUES (
     108
   , 103
-  , 'D000000020'
+  , 'D0020'
   , '인사팀'
   , NULL
   , 'TEAM'
@@ -416,7 +416,7 @@ KEY (dept_id)
 VALUES (
     109
   , 103
-  , 'D000000021'
+  , 'D0021'
   , '총무팀'
   , NULL
   , 'TEAM'
@@ -460,7 +460,7 @@ KEY (dept_id)
 VALUES (
     110
   , 103
-  , 'D000000022'
+  , 'D0022'
   , '재무회계팀'
   , NULL
   , 'TEAM'
@@ -504,7 +504,7 @@ KEY (dept_id)
 VALUES (
     111
   , 103
-  , 'D000000023'
+  , 'D0023'
   , '법무팀'
   , NULL
   , 'TEAM'
@@ -548,7 +548,7 @@ KEY (dept_id)
 VALUES (
     112
   , 104
-  , 'D000000030'
+  , 'D0030'
   , '국내영업팀'
   , NULL
   , 'TEAM'
@@ -592,7 +592,7 @@ KEY (dept_id)
 VALUES (
     113
   , 104
-  , 'D000000031'
+  , 'D0031'
   , '해외영업팀'
   , NULL
   , 'TEAM'
@@ -636,7 +636,7 @@ KEY (dept_id)
 VALUES (
     114
   , 104
-  , 'D000000032'
+  , 'D0032'
   , '영업지원팀'
   , NULL
   , 'TEAM'
@@ -680,7 +680,7 @@ KEY (dept_id)
 VALUES (
     115
   , 105
-  , 'D000000040'
+  , 'D0040'
   , '품질관리팀'
   , NULL
   , 'TEAM'
@@ -724,7 +724,7 @@ KEY (dept_id)
 VALUES (
     116
   , 105
-  , 'D000000041'
+  , 'D0041'
   , '정보보안팀'
   , NULL
   , 'TEAM'
@@ -768,7 +768,7 @@ KEY (dept_id)
 VALUES (
     117
   , 106
-  , 'D000000050'
+  , 'D0050'
   , '마케팅팀'
   , NULL
   , 'TEAM'
@@ -812,7 +812,7 @@ KEY (dept_id)
 VALUES (
     118
   , 106
-  , 'D000000051'
+  , 'D0051'
   , '홍보팀'
   , NULL
   , 'TEAM'
@@ -856,7 +856,7 @@ KEY (dept_id)
 VALUES (
     119
   , 107
-  , 'D000000060'
+  , 'D0060'
   , '기획팀'
   , NULL
   , 'TEAM'
@@ -900,7 +900,7 @@ KEY (dept_id)
 VALUES (
     101
   , 105
-  , 'D000000002'
+  , 'D0002'
   , '개발팀'
   , NULL
   , 'TEAM'
@@ -944,7 +944,7 @@ KEY (dept_id)
 VALUES (
     102
   , 105
-  , 'D000000003'
+  , 'D0003'
   , '운영팀'
   , NULL
   , 'TEAM'
@@ -2877,7 +2877,7 @@ KEY (change_his_id)
 VALUES (
     900201
   , 'DEPT'
-  , 'D000000002'
+  , 'D0002'
   , '개발팀'
   , NULL
   , 'CREATE'
@@ -2911,7 +2911,7 @@ KEY (change_his_id)
 VALUES (
     900202
   , 'DEPT'
-  , 'D000000003'
+  , 'D0003'
   , '운영팀'
   , NULL
   , 'RENAME'
@@ -2945,7 +2945,7 @@ KEY (change_his_id)
 VALUES (
     900203
   , 'DEPT'
-  , 'D000000041'
+  , 'D0041'
   , '보안팀'
   , NULL
   , 'MOVE'
@@ -2979,7 +2979,7 @@ KEY (change_his_id)
 VALUES (
     900204
   , 'DEPT'
-  , 'D000000020'
+  , 'D0020'
   , '인사팀'
   , NULL
   , 'CLOSE'
@@ -3013,7 +3013,7 @@ KEY (change_his_id)
 VALUES (
     900205
   , 'DEPT'
-  , 'D000000002'
+  , 'D0002'
   , '개발팀'
   , NULL
   , 'CREATE'
@@ -3047,7 +3047,7 @@ KEY (change_his_id)
 VALUES (
     900206
   , 'DEPT'
-  , 'D000000003'
+  , 'D0003'
   , '운영팀'
   , NULL
   , 'RENAME'
@@ -3081,7 +3081,7 @@ KEY (change_his_id)
 VALUES (
     900207
   , 'DEPT'
-  , 'D000000041'
+  , 'D0041'
   , '보안팀'
   , NULL
   , 'MOVE'
@@ -3115,7 +3115,7 @@ KEY (change_his_id)
 VALUES (
     900208
   , 'DEPT'
-  , 'D000000020'
+  , 'D0020'
   , '인사팀'
   , NULL
   , 'CLOSE'
@@ -3149,7 +3149,7 @@ KEY (change_his_id)
 VALUES (
     900209
   , 'DEPT'
-  , 'D000000002'
+  , 'D0002'
   , '개발팀'
   , NULL
   , 'CREATE'
@@ -3183,7 +3183,7 @@ KEY (change_his_id)
 VALUES (
     900210
   , 'DEPT'
-  , 'D000000003'
+  , 'D0003'
   , '운영팀'
   , NULL
   , 'RENAME'
@@ -3217,7 +3217,7 @@ KEY (change_his_id)
 VALUES (
     900211
   , 'DEPT'
-  , 'D000000041'
+  , 'D0041'
   , '보안팀'
   , NULL
   , 'MOVE'
@@ -3251,7 +3251,7 @@ KEY (change_his_id)
 VALUES (
     900212
   , 'DEPT'
-  , 'D000000020'
+  , 'D0020'
   , '인사팀'
   , NULL
   , 'CLOSE'
@@ -3285,7 +3285,7 @@ KEY (change_his_id)
 VALUES (
     900213
   , 'DEPT'
-  , 'D000000002'
+  , 'D0002'
   , '개발팀'
   , NULL
   , 'CREATE'
@@ -3319,7 +3319,7 @@ KEY (change_his_id)
 VALUES (
     900214
   , 'DEPT'
-  , 'D000000003'
+  , 'D0003'
   , '운영팀'
   , NULL
   , 'RENAME'
@@ -3353,7 +3353,7 @@ KEY (change_his_id)
 VALUES (
     900215
   , 'DEPT'
-  , 'D000000041'
+  , 'D0041'
   , '보안팀'
   , NULL
   , 'MOVE'
@@ -3387,7 +3387,7 @@ KEY (change_his_id)
 VALUES (
     900216
   , 'DEPT'
-  , 'D000000020'
+  , 'D0020'
   , '인사팀'
   , NULL
   , 'CLOSE'
@@ -4706,7 +4706,7 @@ MERGE INTO tb_faq (
 KEY (faq_id)
 VALUES (
     930201
-  , 'ACCOUNT'
+  , 'IT'
   , '비밀번호를 잊어버렸어요.'
   , '로그인 화면의 비밀번호 재설정을 이용하거나 관리자에게 초기화를 요청해 주세요.'
   , 1
@@ -4732,7 +4732,7 @@ MERGE INTO tb_faq (
 KEY (faq_id)
 VALUES (
     930202
-  , 'ACCOUNT'
+  , 'IT'
   , '계정이 잠겼습니다. 어떻게 풀 수 있나요?'
   , '로그인 5회 연속 실패 시 잠깁니다. 사용자 관리 담당자에게 잠금 해제를 요청해 주세요.'
   , 2
@@ -4758,7 +4758,7 @@ MERGE INTO tb_faq (
 KEY (faq_id)
 VALUES (
     930203
-  , 'ACCOUNT'
+  , 'IT'
   , '내 정보(연락처·이메일)는 어디서 바꾸나요?'
   , '마이페이지의 내 정보 변경에서 수정할 수 있습니다. 소속·직급은 인사 담당자만 변경합니다.'
   , 3
@@ -4784,7 +4784,7 @@ MERGE INTO tb_faq (
 KEY (faq_id)
 VALUES (
     930204
-  , 'APPROVAL'
+  , 'APR'
   , '결재선은 어떻게 지정하나요?'
   , '결재 작성 화면에서 결재자를 순서대로 추가합니다. 본인과 같은 사람은 중복 지정할 수 없습니다.'
   , 1
@@ -4810,7 +4810,7 @@ MERGE INTO tb_faq (
 KEY (faq_id)
 VALUES (
     930205
-  , 'APPROVAL'
+  , 'APR'
   , '상신한 결재를 취소할 수 있나요?'
   , '결재가 시작되기 전(첫 결재자가 처리 전)에는 회수할 수 있습니다. 이후에는 반려를 요청해야 합니다.'
   , 2
@@ -4836,7 +4836,7 @@ MERGE INTO tb_faq (
 KEY (faq_id)
 VALUES (
     930206
-  , 'ATTENDANCE'
+  , 'HR'
   , '출근 등록 시각이 9시를 넘으면 어떻게 되나요?'
   , '지각으로 기록됩니다. 시각은 서버 기준이며 사용자가 바꿀 수 없습니다.'
   , 1
@@ -4862,7 +4862,7 @@ MERGE INTO tb_faq (
 KEY (faq_id)
 VALUES (
     930207
-  , 'ATTENDANCE'
+  , 'HR'
   , '반차는 하루에 몇 번 신청할 수 있나요?'
   , '오전·오후 반차는 각각 신청할 수 있으며 한 번에 0.5일이 차감됩니다. 같은 시간대는 중복 신청할 수 없습니다.'
   , 2
@@ -4888,7 +4888,7 @@ MERGE INTO tb_faq (
 KEY (faq_id)
 VALUES (
     930208
-  , 'ATTENDANCE'
+  , 'HR'
   , '남은 연차는 어디서 확인하나요?'
   , '내 업무의 휴가관리 화면에서 부여·사용·승인 대기·잔여 일수를 확인합니다.'
   , 3
@@ -4914,7 +4914,7 @@ MERGE INTO tb_faq (
 KEY (faq_id)
 VALUES (
     930209
-  , 'SYSTEM'
+  , 'IT'
   , '화면이 열리지 않아요.'
   , '브라우저를 새로고침한 뒤에도 같으면 문의하기로 화면 이름과 시각을 알려 주세요. 오류 추적에 사용됩니다.'
   , 1
@@ -4940,7 +4940,7 @@ MERGE INTO tb_faq (
 KEY (faq_id)
 VALUES (
     930210
-  , 'ETC'
+  , 'GA'
   , '문의 답변은 얼마나 걸리나요?'
   , '영업일 기준 2일 이내에 답변을 드립니다. 처리 상태는 문의하기의 내 문의에서 확인할 수 있습니다.'
   , 1
@@ -43981,8 +43981,8 @@ KEY (cmmn_code_id)
 VALUES (
     30186
   , 1050
-  , 'ACCOUNT'
-  , '계정'
+  , 'HR'
+  , '인사'
   , 10
   , 'Y'
   , NULL
@@ -44019,8 +44019,8 @@ KEY (cmmn_code_id)
 VALUES (
     30187
   , 1050
-  , 'APPROVAL'
-  , '결재'
+  , 'GA'
+  , '총무'
   , 20
   , 'Y'
   , NULL
@@ -44057,8 +44057,8 @@ KEY (cmmn_code_id)
 VALUES (
     30188
   , 1050
-  , 'ATTENDANCE'
-  , '근태'
+  , 'IT'
+  , 'IT'
   , 30
   , 'Y'
   , NULL
@@ -44095,8 +44095,8 @@ KEY (cmmn_code_id)
 VALUES (
     30189
   , 1050
-  , 'SYSTEM'
-  , '시스템'
+  , 'APR'
+  , '결재'
   , 40
   , 'Y'
   , NULL
@@ -44133,9 +44133,47 @@ KEY (cmmn_code_id)
 VALUES (
     30190
   , 1050
-  , 'ETC'
-  , '기타'
+  , 'STD'
+  , '표준'
   , 50
+  , 'Y'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'system'
+  , 'system'
+  , DATE '1900-01-01'
+  , DATE '9999-12-31'
+  , CURRENT_TIMESTAMP
+);
+
+MERGE INTO tb_cmmn_code (
+    cmmn_code_id
+  , code_grp_id
+  , code_val
+  , code_nm
+  , sort_ordr
+  , use_yn
+  , attr_1
+  , attr_2
+  , attr_3
+  , attr_4
+  , attr_5
+  , created_by
+  , updated_by
+  , valid_from
+  , valid_to
+  , updated_at
+)
+KEY (cmmn_code_id)
+VALUES (
+    30312
+  , 1050
+  , 'SEC'
+  , '보안'
+  , 60
   , 'Y'
   , NULL
   , NULL
@@ -78787,6 +78825,13598 @@ VALUES (
 
 
 -- 식별자(IDENTITY) 시작 번호 보정
+-- ---------------------------------------------------------------
+-- [2026-12-23] 개발 샘플 데이터(created_by='SAMPLE_SEED') - 결재·게시판·사내 자료실
+-- 게시판 ID 는 이 스크립트 기준(DEPT=8, BRD_LIBRARY=7). 개발 DB 실측 ID(13·14)와 다르다.
+-- ---------------------------------------------------------------
+
+-- tb_board (1행)
+MERGE INTO tb_board (
+    board_id
+  , sys_id
+  , board_code
+  , board_nm
+  , board_desc
+  , use_yn
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , board_type_code
+  , read_role_code
+  , write_role_code
+  , top_pin_yn
+  , cmt_use_yn
+  , atch_use_yn
+)
+KEY (board_id)
+VALUES (
+    8
+  , 1
+  , 'DEPT'
+  , '부서 게시판'
+  , '부서 단위 업무 소통 게시판'
+  , 'Y'
+  , '2026-12-23 10:15:49.531'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.000'
+  , 'SAMPLE_SEED'
+  , 'GENERAL'
+  , NULL
+  , NULL
+  , 'N'
+  , 'Y'
+  , 'Y'
+);
+
+
+-- tb_board_post (17행)
+MERGE INTO tb_board_post (
+    post_id
+  , board_id
+  , post_title
+  , post_cntnt
+  , author_id
+  , view_cnt
+  , comment_cnt
+  , post_status_code
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , scope_code
+  , target_dept_id
+  , cat_nm
+  , top_yn
+  , urgent_yn
+  , post_start_date
+  , post_end_date
+  , file_grp_id
+  , meta_json
+  , capacity_cnt
+)
+KEY (post_id)
+VALUES (
+    960124
+  , 1
+  , '사내 게시판 이용 에티켓 및 보안 주의사항 안내'
+  , '게시판 이용 시 개인정보와 보안 주의사항을 준수해 주세요.'
+  , 1003
+  , 412
+  , 0
+  , 'NORMAL'
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '공지'
+  , 'Y'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960125
+  , 1
+  , '오늘 구내식당 점심 특선 돈가스 퀄리티 최고네요!'
+  , '점심 특선이 특히 맛있었습니다.'
+  , 1002
+  , 89
+  , 2
+  , 'NORMAL'
+  , '2026-12-21 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960126
+  , 1
+  , '연말정산 간소화 자료 제출 일정 아시는 분 계신가요?'
+  , '제출 일정과 준비 서류를 확인하고 싶습니다.'
+  , 1022
+  , 45
+  , 1
+  , 'NORMAL'
+  , '2026-12-21 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960127
+  , 1
+  , '(비공개 글입니다.)'
+  , '작성자와 게시판 관리자만 확인할 수 있습니다.'
+  , 1003
+  , 0
+  , 0
+  , 'NORMAL'
+  , '2026-12-20 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960128
+  , 1
+  , '긴급 서버 장애 복구 도와주신 인프라팀 감사드립니다!'
+  , '복구 수고해 주신 분들께 감사드립니다.'
+  , 1004
+  , 132
+  , 1
+  , 'NORMAL'
+  , '2026-12-19 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960129
+  , 2
+  , '판교역 인근 제휴 카페 임직원 할인 리스트 공유'
+  , '업무 중 방문 가능한 제휴 카페 목록입니다.'
+  , 1003
+  , 164
+  , 0
+  , 'NORMAL'
+  , '2026-12-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960130
+  , 8
+  , '11월 주간 스프린트 회고 및 배포 일정'
+  , '팀원 여러분 안녕하세요. 금주 회고 결과를 공유드립니다.'
+  , 1022
+  , 49
+  , 0
+  , 'NORMAL'
+  , '2026-11-23 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '업무공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960131
+  , 7
+  , '출장 여비 정산 신청서'
+  , '국내·해외 출장 여비를 정산할 때 사용하는 표준 양식입니다. v3.1부터 숙박비 상한이 조정되었습니다.'
+  , 1001
+  , 842
+  , 0
+  , 'NORMAL'
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '서식'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , '{"category": "서식", "file": "출장_여비_정산_신청서_v3.1.xlsx", "size": 291840, "updatedAt": "2026-11-01", "documentNo": "DOC-FIN-2026-014", "ownerDept": "재무회계팀", "version": "3.1", "effectiveAt": "2026-11-01", "required": true, "revised": true, "downloadCount": 842, "ownerName": "박경리 선임", "ownerExtension": "5312", "tags": ["출장", "여비", "정산", "재무"], "versions": [{"version": "3.1", "effectiveAt": "2026-11-01", "status": "current", "note": "숙박비 상한 조정"}, {"version": "3.0", "effectiveAt": "2026-01-02", "status": "previous", "note": "해외 출장 항목 추가"}, {"version": "2.4", "effectiveAt": "2025-05-10", "status": "previous", "note": "결재란 변경"}]}'
+  , NULL
+),
+(
+    960132
+  , 7
+  , '복무규정'
+  , '근무 시간·휴가·출장 등 복무 전반의 사내 기준을 안내합니다.'
+  , 1001
+  , 1205
+  , 0
+  , 'NORMAL'
+  , '2026-10-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '규정'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , '{"category": "규정", "file": "복무규정_v4.0.pdf", "size": 614400, "updatedAt": "2026-10-15", "documentNo": "DOC-HR-2026-010", "ownerDept": "인사팀", "version": "4.0", "effectiveAt": "2026-10-15", "required": true, "downloadCount": 1205, "tags": ["복무", "휴가", "근태"], "versions": [{"version": "4.0", "effectiveAt": "2026-10-15", "status": "current", "note": "재택근무 기준 반영"}]}'
+  , NULL
+),
+(
+    960133
+  , 7
+  , 'IT 사업계획서'
+  , 'IT 사업의 목표·예산·일정과 기대효과를 수립하는 표준 양식입니다.'
+  , 1001
+  , 316
+  , 0
+  , 'NORMAL'
+  , '2026-12-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '서식'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , '{"category": "서식", "file": "IT_사업계획서_v2.2.hwp", "size": 470000, "updatedAt": "2026-12-01", "documentNo": "DOC-DX-2026-018", "ownerDept": "디지털혁신팀", "version": "2.2", "effectiveAt": "2026-12-01", "required": true, "scheduled": true, "downloadCount": 316, "tags": ["IT", "사업계획", "프로젝트"], "versions": [{"version": "2.2", "effectiveAt": "2026-12-01", "status": "scheduled", "note": "v2.3 시행 예정 양식 반영"}]}'
+  , NULL
+),
+(
+    960134
+  , 7
+  , 'WCPS 포털 사용자 매뉴얼'
+  , 'WCPS 포털 메뉴와 자주 사용하는 업무 화면 사용법을 안내합니다.'
+  , 1001
+  , 1532
+  , 0
+  , 'NORMAL'
+  , '2026-11-20 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '매뉴얼'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , '{"category": "매뉴얼", "file": "WCPS_포털_사용자_매뉴얼_v1.2.pdf", "size": 2621440, "updatedAt": "2026-11-20", "documentNo": "DOC-DX-2026-021", "ownerDept": "디지털혁신팀", "version": "1.2", "effectiveAt": "2026-11-20", "required": false, "downloadCount": 1532, "tags": ["WCPS", "포털", "사용법"], "versions": [{"version": "1.2", "effectiveAt": "2026-11-20", "status": "current", "note": "마이페이지 화면 안내 추가"}]}'
+  , NULL
+),
+(
+    960135
+  , 7
+  , '전자결재 상신 가이드'
+  , '전자결재 기안, 결재선 지정, 상신 및 회수 절차를 안내합니다.'
+  , 1001
+  , 654
+  , 0
+  , 'NORMAL'
+  , '2026-11-12 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '매뉴얼'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , '{"category": "매뉴얼", "file": "전자결재_상신_가이드_v2.0.pdf", "size": 921600, "updatedAt": "2026-11-12", "documentNo": "DOC-GW-2026-007", "ownerDept": "경영지원팀", "version": "2.0", "effectiveAt": "2026-11-12", "required": false, "downloadCount": 654, "tags": ["전자결재", "상신", "결재"], "versions": [{"version": "2.0", "effectiveAt": "2026-11-12", "status": "current", "note": "대결자 알림 절차 추가"}]}'
+  , NULL
+),
+(
+    960136
+  , 7
+  , '정보보안 지침'
+  , '사내 정보자산의 보호와 보안 사고 예방을 위한 필수 지침입니다.'
+  , 1001
+  , 978
+  , 0
+  , 'NORMAL'
+  , '2026-09-30 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '규정'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , '{"category": "규정", "file": "정보보안_지침_v5.3.pdf", "size": 786432, "updatedAt": "2026-09-30", "documentNo": "DOC-SEC-2026-014", "ownerDept": "정보보안팀", "version": "5.3", "effectiveAt": "2026-09-30", "required": true, "revised": true, "downloadCount": 978, "tags": ["정보보안", "보안", "지침"], "versions": [{"version": "5.3", "effectiveAt": "2026-09-30", "status": "current", "note": "외부 메일 반출 기준 강화"}, {"version": "5.2", "effectiveAt": "2026-08-04", "status": "previous", "note": "모바일 보안 기준 추가"}]}'
+  , NULL
+),
+(
+    960137
+  , 7
+  , '휴가 신청서'
+  , '연차·반차·공가 신청 시 사용하는 인사 표준 서식입니다.'
+  , 1001
+  , 0
+  , 0
+  , 'NORMAL'
+  , '2026-10-30 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '서식'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , '{"category": "서식", "file": "leave-form.docx", "size": 24576, "updatedAt": "2026-10-30", "documentNo": "DOC-HR-2026-008", "ownerDept": "인사총무팀", "version": "2.1", "effectiveAt": "2026-10-30", "required": true, "tags": ["휴가", "연차", "인사"], "versions": [{"version": "2.1", "effectiveAt": "2026-10-30", "note": "휴가 유형 및 결재 안내를 개정했습니다."}, {"version": "2.0", "effectiveAt": "2026-01-02", "note": "2026년도 휴가 신청 항목을 반영했습니다."}]}'
+  , NULL
+),
+(
+    960138
+  , 7
+  , '지출 결의서'
+  , '업무 경비 지출과 증빙 내역을 등록하는 표준 엑셀 양식입니다.'
+  , 1001
+  , 0
+  , 0
+  , 'NORMAL'
+  , '2026-10-28 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '서식'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , '{"category": "서식", "file": "expense-form.xlsx", "size": 38912, "updatedAt": "2026-10-28", "documentNo": "DOC-FIN-2026-003", "ownerDept": "재무회계팀", "version": "1.4", "effectiveAt": "2026-10-28", "required": true, "tags": ["지출", "회계", "경비"], "versions": [{"version": "1.4", "effectiveAt": "2026-10-28", "note": "증빙 분류 항목을 추가했습니다."}]}'
+  , NULL
+),
+(
+    960139
+  , 7
+  , '전자결재 사용 매뉴얼'
+  , '전자결재 문서 작성, 결재선 지정 및 진행 현황 확인 방법을 안내합니다.'
+  , 1001
+  , 0
+  , 0
+  , 'NORMAL'
+  , '2026-11-02 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '매뉴얼'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , '{"category": "매뉴얼", "file": "approval-manual.pdf", "size": 1048576, "updatedAt": "2026-11-02", "documentNo": "DOC-IT-2026-011", "ownerDept": "디지털혁신팀", "version": "3.0", "effectiveAt": "2026-11-02", "required": false, "tags": ["전자결재", "매뉴얼", "기안"], "versions": [{"version": "3.0", "effectiveAt": "2026-11-02", "note": "개편된 결재 화면과 신청 절차를 반영했습니다."}]}'
+  , NULL
+),
+(
+    960140
+  , 7
+  , '정보보안 및 개인정보 보호 지침'
+  , '정보자산 보호와 개인정보 취급 시 준수할 사내 기준을 안내합니다.'
+  , 1001
+  , 0
+  , 0
+  , 'NORMAL'
+  , '2026-09-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:23:34.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '규정'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , '{"category": "규정", "file": "security-guide.pdf", "size": 2097152, "updatedAt": "2026-09-15", "documentNo": "DOC-SEC-2026-002", "ownerDept": "정보보안팀", "version": "5.3", "effectiveAt": "2026-09-15", "required": true, "tags": ["보안", "개인정보", "규정"], "versions": [{"version": "5.3", "effectiveAt": "2026-09-15", "note": "개인정보 처리 및 보관 기준을 개정했습니다."}]}'
+  , NULL
+);
+
+
+-- tb_board_comment (4행)
+MERGE INTO tb_board_comment (
+    comment_id
+  , post_id
+  , author_id
+  , comment_cntnt
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , use_yn
+)
+KEY (comment_id)
+VALUES (
+    5
+  , 960125
+  , 1003
+  , '저도 먹었습니다.'
+  , '2026-12-21 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.533'
+  , 'SAMPLE_SEED'
+  , 'Y'
+),
+(
+    6
+  , 960125
+  , 1022
+  , '다음 주에도 나왔으면 좋겠습니다.'
+  , '2026-12-21 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.533'
+  , 'SAMPLE_SEED'
+  , 'Y'
+),
+(
+    7
+  , 960126
+  , 1003
+  , '인사공지에 안내되어 있습니다.'
+  , '2026-12-21 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.534'
+  , 'SAMPLE_SEED'
+  , 'Y'
+),
+(
+    8
+  , 960128
+  , 1003
+  , '수고 많으셨습니다.'
+  , '2026-12-19 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.534'
+  , 'SAMPLE_SEED'
+  , 'Y'
+);
+
+
+-- tb_aprv_doc (11행)
+MERGE INTO tb_aprv_doc (
+    aprv_doc_id
+  , aprv_type_code
+  , resource_type
+  , resource_id
+  , title
+  , content
+  , urgent_yn
+  , status_code
+  , drafter_id
+  , version
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , form_id
+  , doc_no
+  , draft_dept_id
+  , file_grp_id
+  , draft_dt
+  , comp_dt
+  , form_data_json
+  , curr_step_no
+  , tot_step_cnt
+)
+KEY (aprv_doc_id)
+VALUES (
+    900038
+  , 'WORK'
+  , NULL
+  , NULL
+  , '월간 업무 보고 결재'
+  , '2026년 12월 월간 업무 보고서를 결재 요청드립니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1002
+  , 0
+  , '2026-12-21 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.526'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-21 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900039
+  , 'ETC'
+  , NULL
+  , NULL
+  , '하반기 복지포인트 사용 품의'
+  , '복지포인트를 활용한 임직원 복지 항목 집행 품의입니다.'
+  , 'Y'
+  , 'PROGRESS'
+  , 1002
+  , 0
+  , '2026-12-21 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.527'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-21 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900040
+  , 'WORK'
+  , NULL
+  , NULL
+  , '11월 기술미팅 중식비 정산'
+  , '고객사 기술미팅 중식비 정산 품의입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1002
+  , 0
+  , '2026-12-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-04 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900041
+  , 'ETC'
+  , NULL
+  , NULL
+  , '디지털혁신팀 개발장비 구매 요청'
+  , '개발장비 교체 및 추가 구매 요청입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1002
+  , 0
+  , '2026-12-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900042
+  , 'ETC'
+  , NULL
+  , NULL
+  , '해외 교육 과정 참가 신청'
+  , '해외 교육 과정 참가 신청입니다.'
+  , 'N'
+  , 'REJECTED'
+  , 1002
+  , 0
+  , '2026-12-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-15 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900043
+  , 'WORK'
+  , NULL
+  , NULL
+  , '부서 워크숍 장소 대관'
+  , '부서 워크숍 장소 대관 품의입니다.'
+  , 'N'
+  , 'CANCEL'
+  , 1002
+  , 0
+  , '2026-12-14 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.529'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-14 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900044
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[긴급] WCPS 클라우드 인프라 증설'
+  , '목적: 포털 오픈 대비 DB/WAS 이중화
+예산: 월 2,400,000원
+세부: 별첨 견적서/구성도 참조'
+  , 'Y'
+  , 'PROGRESS'
+  , 1022
+  , 0
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.529'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-11 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900045
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[연차] 하계 잔여연차 사용'
+  , '12-21(월)~12-22(화) 2.0일 연차 신청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1023
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.530'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900046
+  , 'WORK'
+  , NULL
+  , NULL
+  , '12월 2주차 주말 서버 점검 연장근무'
+  , '주말 서버 점검 연장근무 4시간입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1024
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.530'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900047
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '2027년 정보보안 모의훈련 계획 수립'
+  , '정보보안 모의훈련 계획 수립을 합의 요청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1029
+  , 0
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.531'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-08 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900048
+  , 'WORK'
+  , NULL
+  , NULL
+  , '11월 고객사 기술미팅 중식비 정산'
+  , '중식비 85,000원 정산 요청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1030
+  , 0
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.531'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-09 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+);
+
+
+-- tb_aprv_line (14행)
+MERGE INTO tb_aprv_line (
+    aprv_line_id
+  , aprv_doc_id
+  , approver_id
+  , step_no
+  , decision_code
+  , decision_comment
+  , decided_at
+  , created_at
+  , created_by
+  , appr_type_code
+  , act_user_id
+  , appr_dept_nm
+  , appr_pos_nm
+  , appr_stat_code
+  , proxy_yn
+  , delegate_yn
+  , read_yn
+)
+KEY (aprv_line_id)
+VALUES (
+    900041
+  , 900038
+  , 1004
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.527'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900042
+  , 900039
+  , 1004
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-21 09:00:00.000'
+  , '2026-12-23 10:15:49.527'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900043
+  , 900039
+  , 1006
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.527'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900044
+  , 900040
+  , 1013
+  , 1
+  , 'APPROVE'
+  , '합의 처리했습니다.'
+  , '2026-12-04 09:00:00.000'
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900045
+  , 900040
+  , 1021
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900046
+  , 900041
+  , 1004
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-18 09:00:00.000'
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900047
+  , 900041
+  , 1006
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-18 09:00:00.000'
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900048
+  , 900042
+  , 1006
+  , 1
+  , 'REJECT'
+  , '예산 구분을 재확인해 주세요.'
+  , '2026-12-15 09:00:00.000'
+  , '2026-12-23 10:15:49.529'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'REJ'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900049
+  , 900043
+  , 1004
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.529'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900050
+  , 900044
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.529'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900051
+  , 900045
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.530'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900052
+  , 900046
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.530'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900053
+  , 900047
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.531'
+  , 'SAMPLE_SEED'
+  , 'AGREE'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900054
+  , 900048
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.531'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+);
+
+
+-- ---------------------------------------------------------------
+-- [2026-12-23] 개발 샘플 데이터 - 행사(tb_event 8건, 신청 4건). 식별: created_by/updated_by='SAMPLE_SEED'
+-- ---------------------------------------------------------------
+
+-- tb_event (8행)
+MERGE INTO tb_event (
+    event_id
+  , sys_id
+  , event_type_code
+  , title
+  , description
+  , place
+  , starts_at
+  , ends_at
+  , apply_from
+  , apply_to
+  , cancel_to
+  , max_cnt
+  , applied_cnt
+  , waitlist_yn
+  , waitlist_max
+  , scope_type_code
+  , owner_dept_id
+  , manager_user_id
+  , fee_amt
+  , work_credit_yn
+  , apply_form_json
+  , file_grp_id
+  , status_code
+  , version
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+)
+KEY (event_id)
+VALUES (
+    9
+  , 1
+  , 'CULTURE'
+  , '2026 송년 문화 데이: 뮤지컬 관람'
+  , '한 해 동안 수고하신 임직원을 위한 연말 뮤지컬 단체관람입니다.
+관람 좌석: R석 지정좌석 (당일 18:00부터 로비 데스크에서 티켓 배부)
+신청 마감 후 무단 불참 시 차기 문화행사 신청이 제한될 수 있습니다.
+
+[주관] 기업문화팀 (김문화 선임 · 내선 5410)'
+  , '블루스퀘어 (본사 셔틀 운행)'
+  , '2026-12-18 10:00:00.000'
+  , '2026-12-18 14:00:00.000'
+  , '2026-12-07 00:00:00.000'
+  , '2026-12-16 09:00:00.000'
+  , NULL
+  , 50
+  , 48
+  , 'Y'
+  , 20
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+),
+(
+    10
+  , 1
+  , 'LECTURE'
+  , '생성형 AI 업무 자동화 실습'
+  , '업무에 바로 쓰는 생성형 AI 활용법을 실습합니다. 개인 노트북을 지참해 주세요.
+
+[주관] 인사팀 (이교육 책임 · 내선 5120)'
+  , '본사 3층 대강당'
+  , '2026-12-17 05:00:00.000'
+  , '2026-12-17 14:00:00.000'
+  , '2026-12-07 00:00:00.000'
+  , '2026-12-15 09:00:00.000'
+  , NULL
+  , 30
+  , 22
+  , 'Y'
+  , 20
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+),
+(
+    11
+  , 1
+  , 'VOLUNTEER'
+  , '사랑의 연탄 나눔 봉사'
+  , '지역 취약계층에 연탄을 전달하는 봉사활동입니다. 작업복과 장갑은 현장에서 지급합니다.
+
+[주관] 기업문화팀 (김문화 선임 · 내선 5410)'
+  , '성남시 수정구 (봉사 4시간)'
+  , '2026-12-19 00:30:00.000'
+  , '2026-12-19 14:00:00.000'
+  , '2026-12-07 00:00:00.000'
+  , '2026-12-17 09:00:00.000'
+  , NULL
+  , 40
+  , 15
+  , 'Y'
+  , 20
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+),
+(
+    12
+  , 1
+  , 'WELFARE'
+  , '임직원 종합건강검진 추가 예약'
+  , '정원 초과 시 예비 대기로 접수되며 앞선 신청자가 취소하면 자동으로 확정됩니다.
+
+[주관] 총무팀 (박복지 선임 · 내선 5230)'
+  , '지정 검진센터 (강남/판교)'
+  , '2026-12-21 00:00:00.000'
+  , '2026-12-30 14:00:00.000'
+  , '2026-12-07 00:00:00.000'
+  , '2026-12-18 09:00:00.000'
+  , NULL
+  , 100
+  , 100
+  , 'Y'
+  , 20
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+),
+(
+    13
+  , 1
+  , 'CULTURE'
+  , '2027 신년 타운홀 미팅'
+  , '신년 타운홀 미팅 행사입니다.
+
+[주관] 경영지원팀'
+  , '본사 1층 강당 + 화상 중계'
+  , '2027-01-08 07:00:00.000'
+  , '2027-01-08 14:00:00.000'
+  , '2026-12-21 00:00:00.000'
+  , '2026-12-30 09:00:00.000'
+  , NULL
+  , 200
+  , 0
+  , 'Y'
+  , 20
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:27:09.243'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.243'
+  , 'SAMPLE_SEED'
+),
+(
+    14
+  , 1
+  , 'LECTURE'
+  , '실무 엑셀 자동화 기초'
+  , '행사가 종료되었습니다.
+
+[주관] 인사팀'
+  , '본사 3층 대강당'
+  , '2026-12-04 05:00:00.000'
+  , '2026-12-04 14:00:00.000'
+  , '2026-11-18 09:00:00.000'
+  , '2026-12-02 09:00:00.000'
+  , NULL
+  , 30
+  , 30
+  , 'N'
+  , NULL
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'CLOSED'
+  , 1
+  , '2026-12-23 10:27:09.243'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.243'
+  , 'SAMPLE_SEED'
+),
+(
+    15
+  , 1
+  , 'CULTURE'
+  , '가을 사내 음악회'
+  , '행사가 종료되었습니다.
+
+[주관] 기업문화팀'
+  , '본사 1층 강당'
+  , '2026-11-20 10:00:00.000'
+  , '2026-11-20 14:00:00.000'
+  , '2026-11-04 09:00:00.000'
+  , '2026-11-18 09:00:00.000'
+  , NULL
+  , 150
+  , 120
+  , 'N'
+  , NULL
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'CLOSED'
+  , 1
+  , '2026-12-23 10:27:09.243'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.243'
+  , 'SAMPLE_SEED'
+),
+(
+    16
+  , 1
+  , 'VOLUNTEER'
+  , '하천 정화 봉사(우천 취소)'
+  , '우천으로 취소된 행사입니다.
+
+[주관] 기업문화팀'
+  , '탄천 산책로'
+  , '2026-11-14 00:00:00.000'
+  , '2026-11-14 14:00:00.000'
+  , '2026-10-29 09:00:00.000'
+  , '2026-11-12 09:00:00.000'
+  , NULL
+  , 40
+  , 25
+  , 'N'
+  , NULL
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'CANCELED'
+  , 1
+  , '2026-12-23 10:27:09.244'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.244'
+  , 'SAMPLE_SEED'
+);
+
+
+-- tb_event_application (4행)
+MERGE INTO tb_event_application (
+    application_id
+  , event_id
+  , user_id
+  , status_code
+  , waitlist_no
+  , option_json
+  , memo
+  , add_calendar_yn
+  , schedule_id
+  , applied_at
+  , canceled_at
+  , promoted_at
+  , cancel_reason_code
+  , version
+  , updated_at
+  , updated_by
+)
+KEY (application_id)
+VALUES (
+    5
+  , 10
+  , 1002
+  , 'APPLIED'
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , '2026-12-08 01:00:00.000'
+  , NULL
+  , NULL
+  , NULL
+  , 1
+  , '2026-12-23 10:27:09.244'
+  , 'SAMPLE_SEED'
+),
+(
+    6
+  , 11
+  , 1002
+  , 'APPLIED'
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , '2026-12-08 01:00:00.000'
+  , NULL
+  , NULL
+  , NULL
+  , 1
+  , '2026-12-23 10:27:09.244'
+  , 'SAMPLE_SEED'
+),
+(
+    7
+  , 12
+  , 1002
+  , 'WAITING'
+  , 3
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , '2026-12-08 01:00:00.000'
+  , NULL
+  , NULL
+  , NULL
+  , 1
+  , '2026-12-23 10:27:09.244'
+  , 'SAMPLE_SEED'
+),
+(
+    8
+  , 9
+  , 1003
+  , 'APPLIED'
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , '2026-12-08 01:00:00.000'
+  , NULL
+  , NULL
+  , NULL
+  , 1
+  , '2026-12-23 10:27:09.245'
+  , 'SAMPLE_SEED'
+);
+
+
+-- ---------------------------------------------------------------
+-- [2026-12-23] 개발 샘플 데이터 - 설문(BRD_SURVEY 글 3건, 응답 17건). 식별: created_by='SAMPLE_SEED'
+-- 스크립트 board_id=6(BRD_SURVEY) 기준. 개발 DB 실측 board_id 는 9.
+-- ---------------------------------------------------------------
+
+-- tb_board_post (3행)
+MERGE INTO tb_board_post (
+    post_id
+  , board_id
+  , post_title
+  , post_cntnt
+  , author_id
+  , view_cnt
+  , comment_cnt
+  , post_status_code
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , scope_code
+  , target_dept_id
+  , cat_nm
+  , top_yn
+  , urgent_yn
+  , post_start_date
+  , post_end_date
+  , file_grp_id
+  , meta_json
+  , capacity_cnt
+)
+KEY (post_id)
+VALUES (
+    960144
+  , 6
+  , '포털 이용 만족도 조사'
+  , '포털 이용 경험과 개선 의견을 알려 주세요.'
+  , 1001
+  , 0
+  , 0
+  , 'NORMAL'
+  , '2026-11-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , NULL
+  , 'N'
+  , 'N'
+  , '2026-11-15'
+  , '2026-11-30'
+  , NULL
+  , '{"anonYn": "Y", "resultOpenYn": "N", "organizer": "디지털혁신팀", "minutes": 3, "questions": [{"qNo": 1, "type": "SINGLE", "title": "포털 이용 만족도", "reqYn": "Y", "opts": ["만족", "보통", "불만족"]}, {"qNo": 2, "type": "MULTI", "title": "개선이 필요한 항목을 선택해 주세요", "reqYn": "Y", "maxSelect": 2, "opts": ["검색", "화면 구성", "업무 속도"]}, {"qNo": 3, "type": "TEXT", "title": "추가 의견을 적어 주세요", "reqYn": "N", "maxLength": 500}]}'
+  , 400
+),
+(
+    960145
+  , 6
+  , '상반기 사내 교육 만족도 조사'
+  , '사내 교육에 대한 만족도 조사입니다.'
+  , 1001
+  , 0
+  , 0
+  , 'NORMAL'
+  , '2026-06-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , NULL
+  , 'N'
+  , 'N'
+  , '2026-06-01'
+  , '2026-06-15'
+  , NULL
+  , '{"anonYn": "Y", "resultOpenYn": "Y", "organizer": "인사팀", "minutes": 2, "questions": [{"qNo": 1, "type": "SINGLE", "title": "사내 교육 만족도", "reqYn": "Y", "opts": ["매우 만족", "만족", "보통"]}]}'
+  , 400
+),
+(
+    960146
+  , 6
+  , '사내 보안의식 점검 설문'
+  , '보안의식 점검 설문입니다.'
+  , 1001
+  , 0
+  , 0
+  , 'NORMAL'
+  , '2026-09-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , NULL
+  , 'N'
+  , 'N'
+  , '2026-09-01'
+  , '2026-09-20'
+  , NULL
+  , '{"anonYn": "N", "resultOpenYn": "N", "organizer": "정보보안팀", "minutes": 2, "questions": []}'
+  , 400
+);
+
+
+-- tb_survey_event_rsp (17행)
+MERGE INTO tb_survey_event_rsp (
+    rsp_id
+  , post_id
+  , user_id
+  , rsp_type_code
+  , rsp_cntnt
+  , status_code
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+)
+KEY (rsp_id)
+VALUES (
+    1001
+  , 960144
+  , 1001
+  , 'SURVEY'
+  , '{"1": "만족", "2": ["검색"], "3": "검색 결과 정렬 기준을 선택할 수 있으면 좋겠습니다."}'
+  , 'SUBMITTED'
+  , '2026-11-30 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.817'
+  , 'SAMPLE_SEED'
+),
+(
+    1002
+  , 960144
+  , 1003
+  , 'SURVEY'
+  , '{"1": "보통", "2": ["화면 구성", "업무 속도"], "3": ""}'
+  , 'SUBMITTED'
+  , '2026-11-30 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.818'
+  , 'SAMPLE_SEED'
+),
+(
+    1003
+  , 960144
+  , 1004
+  , 'SURVEY'
+  , '{"1": "만족", "2": ["업무 속도"], "3": ""}'
+  , 'SUBMITTED'
+  , '2026-11-30 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.818'
+  , 'SAMPLE_SEED'
+),
+(
+    1004
+  , 960144
+  , 1005
+  , 'SURVEY'
+  , '{"1": "불만족", "2": ["검색", "업무 속도"], "3": "목록 로딩이 느립니다."}'
+  , 'SUBMITTED'
+  , '2026-11-30 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.818'
+  , 'SAMPLE_SEED'
+),
+(
+    1005
+  , 960144
+  , 1006
+  , 'SURVEY'
+  , '{"1": "만족", "2": ["화면 구성"], "3": ""}'
+  , 'SUBMITTED'
+  , '2026-11-30 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.819'
+  , 'SAMPLE_SEED'
+),
+(
+    1006
+  , 960145
+  , 1001
+  , 'SURVEY'
+  , '{"1": "매우 만족"}'
+  , 'SUBMITTED'
+  , '2026-06-15 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.819'
+  , 'SAMPLE_SEED'
+),
+(
+    1007
+  , 960145
+  , 1002
+  , 'SURVEY'
+  , '{"1": "매우 만족"}'
+  , 'SUBMITTED'
+  , '2026-06-15 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.819'
+  , 'SAMPLE_SEED'
+),
+(
+    1008
+  , 960145
+  , 1003
+  , 'SURVEY'
+  , '{"1": "매우 만족"}'
+  , 'SUBMITTED'
+  , '2026-06-15 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.820'
+  , 'SAMPLE_SEED'
+),
+(
+    1009
+  , 960145
+  , 1004
+  , 'SURVEY'
+  , '{"1": "매우 만족"}'
+  , 'SUBMITTED'
+  , '2026-06-15 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.820'
+  , 'SAMPLE_SEED'
+),
+(
+    1010
+  , 960145
+  , 1005
+  , 'SURVEY'
+  , '{"1": "매우 만족"}'
+  , 'SUBMITTED'
+  , '2026-06-15 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.820'
+  , 'SAMPLE_SEED'
+),
+(
+    1011
+  , 960145
+  , 1006
+  , 'SURVEY'
+  , '{"1": "만족"}'
+  , 'SUBMITTED'
+  , '2026-06-15 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.820'
+  , 'SAMPLE_SEED'
+),
+(
+    1012
+  , 960145
+  , 1007
+  , 'SURVEY'
+  , '{"1": "만족"}'
+  , 'SUBMITTED'
+  , '2026-06-15 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.820'
+  , 'SAMPLE_SEED'
+),
+(
+    1013
+  , 960145
+  , 1008
+  , 'SURVEY'
+  , '{"1": "만족"}'
+  , 'SUBMITTED'
+  , '2026-06-15 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.821'
+  , 'SAMPLE_SEED'
+),
+(
+    1014
+  , 960145
+  , 1009
+  , 'SURVEY'
+  , '{"1": "만족"}'
+  , 'SUBMITTED'
+  , '2026-06-15 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.821'
+  , 'SAMPLE_SEED'
+),
+(
+    1015
+  , 960145
+  , 1010
+  , 'SURVEY'
+  , '{"1": "보통"}'
+  , 'SUBMITTED'
+  , '2026-06-15 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.821'
+  , 'SAMPLE_SEED'
+),
+(
+    1016
+  , 960145
+  , 1011
+  , 'SURVEY'
+  , '{"1": "보통"}'
+  , 'SUBMITTED'
+  , '2026-06-15 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.821'
+  , 'SAMPLE_SEED'
+),
+(
+    1017
+  , 960145
+  , 1012
+  , 'SURVEY'
+  , '{"1": "보통"}'
+  , 'SUBMITTED'
+  , '2026-06-15 10:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:29:54.821'
+  , 'SAMPLE_SEED'
+);
+
+
+-- ---------------------------------------------------------------
+-- [2026-12-23] 개발 샘플 데이터 - 사번 20150302003(general, user_id 1003) 행사 화면용(행사 6·대상 1·신청 5)
+-- ---------------------------------------------------------------
+
+-- tb_event (14행)
+MERGE INTO tb_event (
+    event_id
+  , sys_id
+  , event_type_code
+  , title
+  , description
+  , place
+  , starts_at
+  , ends_at
+  , apply_from
+  , apply_to
+  , cancel_to
+  , max_cnt
+  , applied_cnt
+  , waitlist_yn
+  , waitlist_max
+  , scope_type_code
+  , owner_dept_id
+  , manager_user_id
+  , fee_amt
+  , work_credit_yn
+  , apply_form_json
+  , file_grp_id
+  , status_code
+  , version
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+)
+KEY (event_id)
+VALUES (
+    9
+  , 1
+  , 'CULTURE'
+  , '2026 송년 문화 데이: 뮤지컬 관람'
+  , '한 해 동안 수고하신 임직원을 위한 연말 뮤지컬 단체관람입니다.
+관람 좌석: R석 지정좌석 (당일 18:00부터 로비 데스크에서 티켓 배부)
+신청 마감 후 무단 불참 시 차기 문화행사 신청이 제한될 수 있습니다.
+
+[주관] 기업문화팀 (김문화 선임 · 내선 5410)'
+  , '블루스퀘어 (본사 셔틀 운행)'
+  , '2026-12-18 10:00:00.000'
+  , '2026-12-18 14:00:00.000'
+  , '2026-12-07 00:00:00.000'
+  , '2026-12-16 09:00:00.000'
+  , NULL
+  , 50
+  , 48
+  , 'Y'
+  , 20
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+),
+(
+    10
+  , 1
+  , 'LECTURE'
+  , '생성형 AI 업무 자동화 실습'
+  , '업무에 바로 쓰는 생성형 AI 활용법을 실습합니다. 개인 노트북을 지참해 주세요.
+
+[주관] 인사팀 (이교육 책임 · 내선 5120)'
+  , '본사 3층 대강당'
+  , '2026-12-17 05:00:00.000'
+  , '2026-12-17 14:00:00.000'
+  , '2026-12-07 00:00:00.000'
+  , '2026-12-15 09:00:00.000'
+  , NULL
+  , 30
+  , 22
+  , 'Y'
+  , 20
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+),
+(
+    11
+  , 1
+  , 'VOLUNTEER'
+  , '사랑의 연탄 나눔 봉사'
+  , '지역 취약계층에 연탄을 전달하는 봉사활동입니다. 작업복과 장갑은 현장에서 지급합니다.
+
+[주관] 기업문화팀 (김문화 선임 · 내선 5410)'
+  , '성남시 수정구 (봉사 4시간)'
+  , '2026-12-19 00:30:00.000'
+  , '2026-12-19 14:00:00.000'
+  , '2026-12-07 00:00:00.000'
+  , '2026-12-17 09:00:00.000'
+  , NULL
+  , 40
+  , 15
+  , 'Y'
+  , 20
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+),
+(
+    12
+  , 1
+  , 'WELFARE'
+  , '임직원 종합건강검진 추가 예약'
+  , '정원 초과 시 예비 대기로 접수되며 앞선 신청자가 취소하면 자동으로 확정됩니다.
+
+[주관] 총무팀 (박복지 선임 · 내선 5230)'
+  , '지정 검진센터 (강남/판교)'
+  , '2026-12-21 00:00:00.000'
+  , '2026-12-30 14:00:00.000'
+  , '2026-12-07 00:00:00.000'
+  , '2026-12-18 09:00:00.000'
+  , NULL
+  , 100
+  , 100
+  , 'Y'
+  , 20
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.242'
+  , 'SAMPLE_SEED'
+),
+(
+    13
+  , 1
+  , 'CULTURE'
+  , '2027 신년 타운홀 미팅'
+  , '신년 타운홀 미팅 행사입니다.
+
+[주관] 경영지원팀'
+  , '본사 1층 강당 + 화상 중계'
+  , '2027-01-08 07:00:00.000'
+  , '2027-01-08 14:00:00.000'
+  , '2026-12-21 00:00:00.000'
+  , '2026-12-30 09:00:00.000'
+  , NULL
+  , 200
+  , 0
+  , 'Y'
+  , 20
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:27:09.243'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.243'
+  , 'SAMPLE_SEED'
+),
+(
+    14
+  , 1
+  , 'LECTURE'
+  , '실무 엑셀 자동화 기초'
+  , '행사가 종료되었습니다.
+
+[주관] 인사팀'
+  , '본사 3층 대강당'
+  , '2026-12-04 05:00:00.000'
+  , '2026-12-04 14:00:00.000'
+  , '2026-11-18 09:00:00.000'
+  , '2026-12-02 09:00:00.000'
+  , NULL
+  , 30
+  , 30
+  , 'N'
+  , NULL
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'CLOSED'
+  , 1
+  , '2026-12-23 10:27:09.243'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.243'
+  , 'SAMPLE_SEED'
+),
+(
+    15
+  , 1
+  , 'CULTURE'
+  , '가을 사내 음악회'
+  , '행사가 종료되었습니다.
+
+[주관] 기업문화팀'
+  , '본사 1층 강당'
+  , '2026-11-20 10:00:00.000'
+  , '2026-11-20 14:00:00.000'
+  , '2026-11-04 09:00:00.000'
+  , '2026-11-18 09:00:00.000'
+  , NULL
+  , 150
+  , 120
+  , 'N'
+  , NULL
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'CLOSED'
+  , 1
+  , '2026-12-23 10:27:09.243'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.243'
+  , 'SAMPLE_SEED'
+),
+(
+    16
+  , 1
+  , 'VOLUNTEER'
+  , '하천 정화 봉사(우천 취소)'
+  , '우천으로 취소된 행사입니다.
+
+[주관] 기업문화팀'
+  , '탄천 산책로'
+  , '2026-11-14 00:00:00.000'
+  , '2026-11-14 14:00:00.000'
+  , '2026-10-29 09:00:00.000'
+  , '2026-11-12 09:00:00.000'
+  , NULL
+  , 40
+  , 25
+  , 'N'
+  , NULL
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'CANCELED'
+  , 1
+  , '2026-12-23 10:27:09.244'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:27:09.244'
+  , 'SAMPLE_SEED'
+),
+(
+    23
+  , 1
+  , 'CULTURE'
+  , '2027 설 명절 전 사내 직거래 장터'
+  , '설 명절 선물용 지역 특산물 직거래 장터입니다. 사전 신청자에게 우선 입장 번호표를 배부합니다.
+
+[주관] 기업문화팀'
+  , '본사 1층 로비'
+  , '2027-01-20 02:00:00.000'
+  , '2027-01-20 05:00:00.000'
+  , '2026-12-22 00:00:00.000'
+  , '2027-01-15 09:00:00.000'
+  , NULL
+  , 100
+  , 40
+  , 'N'
+  , NULL
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:41:02.985'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:41:02.985'
+  , 'SAMPLE_SEED'
+),
+(
+    24
+  , 1
+  , 'LECTURE'
+  , '연말정산 사전 설명회'
+  , '2026년 귀속 연말정산 변경사항과 공제 서류 준비 방법을 안내합니다. 정원 초과 시 대기 접수됩니다.
+
+[주관] 재무팀'
+  , '본사 3층 대강당'
+  , '2026-12-28 05:00:00.000'
+  , '2026-12-28 07:00:00.000'
+  , '2026-12-20 00:00:00.000'
+  , '2026-12-26 09:00:00.000'
+  , NULL
+  , 50
+  , 50
+  , 'Y'
+  , 20
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:41:02.987'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:41:02.987'
+  , 'SAMPLE_SEED'
+),
+(
+    25
+  , 1
+  , 'CULTURE'
+  , '[부서] 일반사용자 소속 송년 워크숍'
+  , '부서 단위 송년 워크숍입니다. 대상 부서 소속 임직원만 신청할 수 있습니다.
+
+[주관] 해당 부서'
+  , '판교 오피스 세미나실'
+  , '2026-12-30 04:00:00.000'
+  , '2026-12-30 09:00:00.000'
+  , '2026-12-21 00:00:00.000'
+  , '2026-12-27 09:00:00.000'
+  , NULL
+  , 30
+  , 12
+  , 'N'
+  , NULL
+  , 'DEPT'
+  , 103
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:41:02.988'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:41:02.988'
+  , 'SAMPLE_SEED'
+),
+(
+    26
+  , 1
+  , 'WELFARE'
+  , '임직원 독감 예방접종'
+  , '본사 보건실에서 진행하는 독감 예방접종입니다. 접종 후 20분간 대기해 주세요.
+
+[주관] 총무팀'
+  , '본사 2층 보건실'
+  , '2026-12-29 01:00:00.000'
+  , '2026-12-29 08:00:00.000'
+  , '2026-12-22 00:00:00.000'
+  , '2026-12-28 03:00:00.000'
+  , NULL
+  , 80
+  , 23
+  , 'N'
+  , NULL
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:41:02.989'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:41:02.989'
+  , 'SAMPLE_SEED'
+),
+(
+    27
+  , 1
+  , 'LECTURE'
+  , '사내 정보보안 실무 교육(종료)'
+  , '개인정보 보호와 보안 수칙 교육이 종료되었습니다.
+
+[주관] 정보보안팀'
+  , '본사 3층 대강당'
+  , '2026-12-10 05:00:00.000'
+  , '2026-12-10 07:00:00.000'
+  , '2026-12-01 00:00:00.000'
+  , '2026-12-08 09:00:00.000'
+  , NULL
+  , 60
+  , 57
+  , 'N'
+  , NULL
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'CLOSED'
+  , 1
+  , '2026-12-23 10:41:02.990'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:41:02.990'
+  , 'SAMPLE_SEED'
+),
+(
+    28
+  , 1
+  , 'VOLUNTEER'
+  , '연말 사랑의 김장 나눔 봉사'
+  , '취약계층에 김장 김치를 전달하는 봉사활동입니다.
+
+[주관] 기업문화팀'
+  , '서울 노원구 (봉사 4시간)'
+  , '2026-12-26 00:30:00.000'
+  , '2026-12-26 05:00:00.000'
+  , '2026-12-15 00:00:00.000'
+  , '2026-12-24 09:00:00.000'
+  , NULL
+  , 40
+  , 18
+  , 'N'
+  , NULL
+  , 'COMPANY'
+  , NULL
+  , NULL
+  , 0
+  , 'N'
+  , NULL
+  , NULL
+  , 'PUBLISHED'
+  , 1
+  , '2026-12-23 10:41:02.990'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:41:02.990'
+  , 'SAMPLE_SEED'
+);
+
+
+-- tb_event_target (1행)
+MERGE INTO tb_event_target (
+    event_id
+  , dept_id
+  , include_sub_yn
+  , created_at
+  , created_by
+)
+KEY (event_id, dept_id)
+VALUES (
+    25
+  , 103
+  , 'Y'
+  , '2026-12-23 10:41:02.989'
+  , 'SAMPLE_SEED'
+);
+
+
+-- tb_event_application (9행)
+MERGE INTO tb_event_application (
+    application_id
+  , event_id
+  , user_id
+  , status_code
+  , waitlist_no
+  , option_json
+  , memo
+  , add_calendar_yn
+  , schedule_id
+  , applied_at
+  , canceled_at
+  , promoted_at
+  , cancel_reason_code
+  , version
+  , updated_at
+  , updated_by
+)
+KEY (application_id)
+VALUES (
+    5
+  , 10
+  , 1002
+  , 'APPLIED'
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , '2026-12-08 01:00:00.000'
+  , NULL
+  , NULL
+  , NULL
+  , 1
+  , '2026-12-23 10:27:09.244'
+  , 'SAMPLE_SEED'
+),
+(
+    6
+  , 11
+  , 1002
+  , 'APPLIED'
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , '2026-12-08 01:00:00.000'
+  , NULL
+  , NULL
+  , NULL
+  , 1
+  , '2026-12-23 10:27:09.244'
+  , 'SAMPLE_SEED'
+),
+(
+    7
+  , 12
+  , 1002
+  , 'WAITING'
+  , 3
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , '2026-12-08 01:00:00.000'
+  , NULL
+  , NULL
+  , NULL
+  , 1
+  , '2026-12-23 10:27:09.244'
+  , 'SAMPLE_SEED'
+),
+(
+    8
+  , 9
+  , 1003
+  , 'APPLIED'
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , '2026-12-08 01:00:00.000'
+  , NULL
+  , NULL
+  , NULL
+  , 1
+  , '2026-12-23 10:27:09.245'
+  , 'SAMPLE_SEED'
+),
+(
+    14
+  , 23
+  , 1003
+  , 'APPLIED'
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , '2026-12-22 01:00:00.000'
+  , NULL
+  , NULL
+  , NULL
+  , 1
+  , '2026-12-23 10:41:02.986'
+  , 'SAMPLE_SEED'
+),
+(
+    15
+  , 24
+  , 1003
+  , 'WAITING'
+  , 2
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , '2026-12-23 00:10:00.000'
+  , NULL
+  , NULL
+  , NULL
+  , 1
+  , '2026-12-23 10:41:02.987'
+  , 'SAMPLE_SEED'
+),
+(
+    16
+  , 25
+  , 1003
+  , 'APPLIED'
+  , NULL
+  , NULL
+  , '채식 식단 요청드립니다.'
+  , 'N'
+  , NULL
+  , '2026-12-22 06:30:00.000'
+  , NULL
+  , NULL
+  , NULL
+  , 1
+  , '2026-12-23 10:41:02.989'
+  , 'SAMPLE_SEED'
+),
+(
+    17
+  , 27
+  , 1003
+  , 'ATTENDED'
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , '2026-12-02 00:30:00.000'
+  , NULL
+  , NULL
+  , NULL
+  , 1
+  , '2026-12-23 10:41:02.990'
+  , 'SAMPLE_SEED'
+),
+(
+    18
+  , 28
+  , 1003
+  , 'CANCELED'
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , '2026-12-16 02:00:00.000'
+  , '2026-12-22 00:00:00.000'
+  , NULL
+  , 'USER'
+  , 1
+  , '2026-12-23 10:41:02.991'
+  , 'SAMPLE_SEED'
+);
+
+
+-- ---------------------------------------------------------------
+-- [2026-12-23] 개발 샘플 데이터 - 결재 대기함(box-wait) 보완: 양식·부서·대결 + admin·general 대기 문서(앞선 5건 갱신, 10건 추가)
+-- ---------------------------------------------------------------
+
+-- tb_aprv_doc (15행)
+MERGE INTO tb_aprv_doc (
+    aprv_doc_id
+  , aprv_type_code
+  , resource_type
+  , resource_id
+  , title
+  , content
+  , urgent_yn
+  , status_code
+  , drafter_id
+  , version
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , form_id
+  , doc_no
+  , draft_dept_id
+  , file_grp_id
+  , draft_dt
+  , comp_dt
+  , form_data_json
+  , curr_step_no
+  , tot_step_cnt
+)
+KEY (aprv_doc_id)
+VALUES (
+    900044
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[긴급] WCPS 클라우드 인프라 증설'
+  , '목적: 포털 오픈 대비 DB/WAS 이중화
+예산: 월 2,400,000원
+세부: 별첨 견적서/구성도 참조'
+  , 'Y'
+  , 'PROGRESS'
+  , 1022
+  , 0
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.376'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 101
+  , NULL
+  , '2026-12-11 09:00:00.000'
+  , NULL
+  , '{"formName": "품의서"}'
+  , 1
+  , 1
+),
+(
+    900045
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[연차] 하계 잔여연차 사용'
+  , '12-21(월)~12-22(화) 2.0일 연차 신청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1023
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.379'
+  , 'SAMPLE_SEED'
+  , 2
+  , NULL
+  , 116
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , '{"formName": "휴가"}'
+  , 1
+  , 1
+),
+(
+    900046
+  , 'WORK'
+  , NULL
+  , NULL
+  , '12월 2주차 주말 서버 점검 연장근무'
+  , '주말 서버 점검 연장근무 4시간입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1024
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.381'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 119
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , '{"formName": "연장근무"}'
+  , 1
+  , 1
+),
+(
+    900047
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '2027년 정보보안 모의훈련 계획 수립'
+  , '정보보안 모의훈련 계획 수립을 합의 요청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1029
+  , 0
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.383'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 117
+  , NULL
+  , '2026-12-08 09:00:00.000'
+  , NULL
+  , '{"formName": "품의서"}'
+  , 1
+  , 1
+),
+(
+    900048
+  , 'WORK'
+  , NULL
+  , NULL
+  , '11월 고객사 기술미팅 중식비 정산'
+  , '중식비 85,000원 정산 요청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1030
+  , 0
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.385'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 117
+  , NULL
+  , '2026-12-09 09:00:00.000'
+  , NULL
+  , '{"formName": "지출"}'
+  , 1
+  , 1
+),
+(
+    900059
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[긴급] WCPS 클라우드 인프라 증설'
+  , '목적: 포털 오픈 대비 DB/WAS 이중화
+예산: 월 2,400,000원
+세부: 별첨 견적서/구성도 참조'
+  , 'Y'
+  , 'PROGRESS'
+  , 1022
+  , 0
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.377'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 101
+  , NULL
+  , '2026-12-11 09:00:00.000'
+  , NULL
+  , '{"formName": "품의서"}'
+  , 1
+  , 1
+),
+(
+    900060
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[긴급] WCPS 클라우드 인프라 증설'
+  , '목적: 포털 오픈 대비 DB/WAS 이중화
+예산: 월 2,400,000원
+세부: 별첨 견적서/구성도 참조'
+  , 'Y'
+  , 'PROGRESS'
+  , 1022
+  , 0
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.378'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 101
+  , NULL
+  , '2026-12-11 09:00:00.000'
+  , NULL
+  , '{"formName": "품의서"}'
+  , 1
+  , 1
+),
+(
+    900061
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[연차] 하계 잔여연차 사용'
+  , '12-21(월)~12-22(화) 2.0일 연차 신청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1023
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.380'
+  , 'SAMPLE_SEED'
+  , 2
+  , NULL
+  , 116
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , '{"formName": "휴가"}'
+  , 1
+  , 1
+),
+(
+    900062
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[연차] 하계 잔여연차 사용'
+  , '12-21(월)~12-22(화) 2.0일 연차 신청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1023
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.381'
+  , 'SAMPLE_SEED'
+  , 2
+  , NULL
+  , 116
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , '{"formName": "휴가"}'
+  , 1
+  , 1
+),
+(
+    900063
+  , 'WORK'
+  , NULL
+  , NULL
+  , '12월 2주차 주말 서버 점검 연장근무'
+  , '주말 서버 점검 연장근무 4시간입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1024
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.382'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 119
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , '{"formName": "연장근무"}'
+  , 1
+  , 1
+),
+(
+    900064
+  , 'WORK'
+  , NULL
+  , NULL
+  , '12월 2주차 주말 서버 점검 연장근무'
+  , '주말 서버 점검 연장근무 4시간입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1024
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.383'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 119
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , '{"formName": "연장근무"}'
+  , 1
+  , 1
+),
+(
+    900065
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '2027년 정보보안 모의훈련 계획 수립'
+  , '정보보안 모의훈련 계획 수립을 합의 요청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1029
+  , 0
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.384'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 117
+  , NULL
+  , '2026-12-08 09:00:00.000'
+  , NULL
+  , '{"formName": "품의서"}'
+  , 1
+  , 1
+),
+(
+    900066
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '2027년 정보보안 모의훈련 계획 수립'
+  , '정보보안 모의훈련 계획 수립을 합의 요청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1029
+  , 0
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.385'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 117
+  , NULL
+  , '2026-12-08 09:00:00.000'
+  , NULL
+  , '{"formName": "품의서"}'
+  , 1
+  , 1
+),
+(
+    900067
+  , 'WORK'
+  , NULL
+  , NULL
+  , '11월 고객사 기술미팅 중식비 정산'
+  , '중식비 85,000원 정산 요청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1030
+  , 0
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.386'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 117
+  , NULL
+  , '2026-12-09 09:00:00.000'
+  , NULL
+  , '{"formName": "지출"}'
+  , 1
+  , 1
+),
+(
+    900068
+  , 'WORK'
+  , NULL
+  , NULL
+  , '11월 고객사 기술미팅 중식비 정산'
+  , '중식비 85,000원 정산 요청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1030
+  , 0
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.387'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 117
+  , NULL
+  , '2026-12-09 09:00:00.000'
+  , NULL
+  , '{"formName": "지출"}'
+  , 1
+  , 1
+);
+
+
+-- tb_aprv_line (15행)
+MERGE INTO tb_aprv_line (
+    aprv_line_id
+  , aprv_doc_id
+  , approver_id
+  , step_no
+  , decision_code
+  , decision_comment
+  , decided_at
+  , created_at
+  , created_by
+  , appr_type_code
+  , act_user_id
+  , appr_dept_nm
+  , appr_pos_nm
+  , appr_stat_code
+  , proxy_yn
+  , delegate_yn
+  , read_yn
+)
+KEY (aprv_line_id)
+VALUES (
+    900050
+  , 900044
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.529'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900051
+  , 900045
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.530'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900052
+  , 900046
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.530'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900053
+  , 900047
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.531'
+  , 'SAMPLE_SEED'
+  , 'AGREE'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900054
+  , 900048
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.531'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'Y'
+  , 'N'
+  , 'N'
+),
+(
+    900065
+  , 900059
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.378'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900066
+  , 900060
+  , 1003
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.378'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900067
+  , 900061
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.380'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900068
+  , 900062
+  , 1003
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.381'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900069
+  , 900063
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.382'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900070
+  , 900064
+  , 1003
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.383'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900071
+  , 900065
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.384'
+  , 'SAMPLE_SEED'
+  , 'AGREE'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900072
+  , 900066
+  , 1003
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.385'
+  , 'SAMPLE_SEED'
+  , 'AGREE'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900073
+  , 900067
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.386'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'Y'
+  , 'N'
+  , 'N'
+),
+(
+    900074
+  , 900068
+  , 1003
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.387'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'Y'
+  , 'N'
+  , 'N'
+);
+
+
+-- ---------------------------------------------------------------
+-- [2026-12-23] 개발 샘플 데이터 - portal-service.js 미리보기 전체(일정·공지·알림·설정·문서함·계정별 결재·반복 게시글)
+-- ---------------------------------------------------------------
+
+-- tb_personal_schedule (27행)
+MERGE INTO tb_personal_schedule (
+    schedule_id
+  , user_id
+  , kind
+  , title
+  , schedule_date
+  , schedule_time
+  , memo
+  , done_yn
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , dept_id
+  , rsv_id
+)
+KEY (schedule_id)
+VALUES (
+    900209
+  , 1001
+  , 'EVENT'
+  , '운영 현황 보고'
+  , '2026-12-23'
+  , '09:30'
+  , '회의실 A'
+  , 'N'
+  , '2026-12-23 10:55:02.633'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.633'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900210
+  , 1001
+  , 'TODO'
+  , '결재 대기 문서 검토'
+  , '2026-12-23'
+  , NULL
+  , '긴급 문서 우선'
+  , 'N'
+  , '2026-12-23 10:55:02.633'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.633'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900211
+  , 1001
+  , 'TODO'
+  , '권한 신청 결과 확인'
+  , '2026-12-23'
+  , NULL
+  , NULL
+  , 'Y'
+  , '2026-12-23 10:55:02.634'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.634'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900212
+  , 1001
+  , 'EVENT'
+  , '임원 보고 준비'
+  , '2026-12-23'
+  , '16:00'
+  , NULL
+  , 'N'
+  , '2026-12-23 10:55:02.634'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.634'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900213
+  , 1001
+  , 'EVENT'
+  , '보안 정책 점검 회의'
+  , '2026-12-19'
+  , '14:00'
+  , '보안팀 합동'
+  , 'N'
+  , '2026-12-23 10:55:02.634'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.634'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900214
+  , 1001
+  , 'TODO'
+  , '분기 접근권한 재검토'
+  , '2026-12-21'
+  , NULL
+  , NULL
+  , 'N'
+  , '2026-12-23 10:55:02.635'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.635'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900215
+  , 1001
+  , 'EVENT'
+  , '정기 시스템 점검'
+  , '2026-12-22'
+  , '02:00'
+  , '02:00~05:00 접속 제한'
+  , 'N'
+  , '2026-12-23 10:55:02.635'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.635'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900216
+  , 1001
+  , 'TODO'
+  , '휴면 계정 정리'
+  , '2026-12-24'
+  , NULL
+  , '90일 미접속'
+  , 'N'
+  , '2026-12-23 10:55:02.636'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.636'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900217
+  , 1001
+  , 'TODO'
+  , '월간 감사 로그 점검'
+  , '2026-12-28'
+  , NULL
+  , NULL
+  , 'N'
+  , '2026-12-23 10:55:02.636'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.636'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900218
+  , 1002
+  , 'EVENT'
+  , '스프린트 데일리 스크럼'
+  , '2026-12-23'
+  , '09:30'
+  , '화상 회의'
+  , 'N'
+  , '2026-12-23 10:55:02.637'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.637'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900219
+  , 1002
+  , 'TODO'
+  , '장애 분석 보고서 작성'
+  , '2026-12-23'
+  , NULL
+  , '원인·재발 방지안'
+  , 'N'
+  , '2026-12-23 10:55:02.637'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.637'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900220
+  , 1002
+  , 'TODO'
+  , '코드 리뷰 3건 확인'
+  , '2026-12-23'
+  , NULL
+  , NULL
+  , 'N'
+  , '2026-12-23 10:55:02.638'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.638'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900221
+  , 1002
+  , 'EVENT'
+  , '배포 리허설'
+  , '2026-12-23'
+  , '16:00'
+  , '스테이징'
+  , 'N'
+  , '2026-12-23 10:55:02.638'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.638'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900222
+  , 1002
+  , 'TODO'
+  , '핫픽스 브랜치 병합'
+  , '2026-12-23'
+  , NULL
+  , NULL
+  , 'Y'
+  , '2026-12-23 10:55:02.639'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.639'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900223
+  , 1002
+  , 'EVENT'
+  , '아키텍처 리뷰'
+  , '2026-12-18'
+  , '11:00'
+  , NULL
+  , 'N'
+  , '2026-12-23 10:55:02.639'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.639'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900224
+  , 1002
+  , 'TODO'
+  , '운영 배포 체크리스트 작성'
+  , '2026-12-20'
+  , NULL
+  , NULL
+  , 'N'
+  , '2026-12-23 10:55:02.640'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.640'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900225
+  , 1002
+  , 'EVENT'
+  , '스프린트 회고'
+  , '2026-12-25'
+  , '15:00'
+  , NULL
+  , 'N'
+  , '2026-12-23 10:55:02.640'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.640'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900226
+  , 1002
+  , 'TODO'
+  , '기술 부채 정리'
+  , '2026-12-27'
+  , NULL
+  , '백로그 등록'
+  , 'N'
+  , '2026-12-23 10:55:02.641'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.641'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900227
+  , 1003
+  , 'EVENT'
+  , '팀 주간 회의'
+  , '2026-12-23'
+  , '10:00'
+  , '3층 회의실'
+  , 'N'
+  , '2026-12-23 10:55:02.641'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.641'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900228
+  , 1003
+  , 'TODO'
+  , '일일 업무 일지 작성'
+  , '2026-12-23'
+  , NULL
+  , NULL
+  , 'N'
+  , '2026-12-23 10:55:02.642'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.642'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900229
+  , 1003
+  , 'TODO'
+  , '교육 수강 후기 제출'
+  , '2026-12-23'
+  , NULL
+  , '교육 담당자에게 제출'
+  , 'N'
+  , '2026-12-23 10:55:02.642'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.642'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900230
+  , 1003
+  , 'EVENT'
+  , '1:1 면담'
+  , '2026-12-23'
+  , '17:00'
+  , NULL
+  , 'N'
+  , '2026-12-23 10:55:02.643'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.643'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900231
+  , 1003
+  , 'TODO'
+  , '출장 경비 정산'
+  , '2026-12-23'
+  , NULL
+  , NULL
+  , 'Y'
+  , '2026-12-23 10:55:02.643'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.643'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900232
+  , 1003
+  , 'EVENT'
+  , '신입 온보딩 교육'
+  , '2026-12-19'
+  , '13:00'
+  , NULL
+  , 'N'
+  , '2026-12-23 10:55:02.643'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.643'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900233
+  , 1003
+  , 'TODO'
+  , '월간 업무 보고서 작성'
+  , '2026-12-21'
+  , NULL
+  , NULL
+  , 'N'
+  , '2026-12-23 10:55:02.644'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.644'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900234
+  , 1003
+  , 'EVENT'
+  , '팀 회식'
+  , '2026-12-26'
+  , '18:30'
+  , NULL
+  , 'N'
+  , '2026-12-23 10:55:02.644'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.644'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+),
+(
+    900235
+  , 1003
+  , 'TODO'
+  , '연차 사용 계획 제출'
+  , '2026-12-28'
+  , NULL
+  , NULL
+  , 'N'
+  , '2026-12-23 10:55:02.645'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.645'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+);
+
+
+-- tb_notice (29행)
+MERGE INTO tb_notice (
+    notice_id
+  , sys_id
+  , category_nm
+  , notice_title
+  , notice_cntnt
+  , pin_yn
+  , notice_status_code
+  , view_cnt
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , scope_code
+  , target_dept_id
+  , urgent_yn
+  , post_start_date
+  , post_end_date
+  , file_grp_id
+  , publish_from
+  , publish_to
+  , pin_ordr
+  , pin_to
+  , notify_yn
+  , notified_at
+  , prev_status_code
+  , mod_reason
+  , post_dept_id
+)
+KEY (notice_id)
+VALUES (
+    900060
+  , 1
+  , '보안'
+  , '비밀번호 변경 주기 안내'
+  , '비밀번호는 90일마다 변경해 주세요.
+내 정보 화면에서 변경할 수 있습니다.'
+  , 'Y'
+  , 'PUBLISHED'
+  , 96
+  , '2026-11-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900061
+  , 1
+  , '시스템'
+  , '업무 공지 1'
+  , '공지 본문 1입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 10
+  , '2026-11-07 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900062
+  , 1
+  , '인사'
+  , '업무 공지 2'
+  , '공지 본문 2입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 11
+  , '2026-11-06 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900063
+  , 1
+  , '보안'
+  , '업무 공지 3'
+  , '공지 본문 3입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 12
+  , '2026-11-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900064
+  , 1
+  , '시스템'
+  , '업무 공지 4'
+  , '공지 본문 4입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 13
+  , '2026-11-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900065
+  , 1
+  , '인사'
+  , '업무 공지 5'
+  , '공지 본문 5입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 14
+  , '2026-11-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900066
+  , 1
+  , '보안'
+  , '업무 공지 6'
+  , '공지 본문 6입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 15
+  , '2026-11-02 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900067
+  , 1
+  , '시스템'
+  , '업무 공지 7'
+  , '공지 본문 7입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 16
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900068
+  , 1
+  , '인사'
+  , '업무 공지 8'
+  , '공지 본문 8입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 17
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900069
+  , 1
+  , '보안'
+  , '업무 공지 9'
+  , '공지 본문 9입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 18
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900070
+  , 1
+  , '시스템'
+  , '업무 공지 10'
+  , '공지 본문 10입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 19
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900071
+  , 1
+  , '인사'
+  , '업무 공지 11'
+  , '공지 본문 11입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 20
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900072
+  , 1
+  , '보안'
+  , '업무 공지 12'
+  , '공지 본문 12입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 21
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900073
+  , 1
+  , '시스템'
+  , '업무 공지 13'
+  , '공지 본문 13입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 22
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900074
+  , 1
+  , '인사'
+  , '업무 공지 14'
+  , '공지 본문 14입니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 23
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900075
+  , 1
+  , '시스템'
+  , '메뉴·권한 변경 요청 처리 기준'
+  , '권한그룹 변경 요청은 결재 승인 후 영업일 기준 2일 이내 처리합니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 29
+  , '2026-11-12 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900076
+  , 1
+  , '시스템'
+  , '배치 작업 실패 알림 수신 설정 안내'
+  , '운영 배치 실패 시 담당자 메일로 알림이 발송됩니다. 수신자를 최신으로 유지해 주세요.'
+  , 'N'
+  , 'PUBLISHED'
+  , 22
+  , '2026-11-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900077
+  , 1
+  , '인사'
+  , '신규 입사자 계정 발급 절차 안내'
+  , '신규 입사자 계정은 입사일 하루 전까지 발급 요청을 등록해 주세요.'
+  , 'N'
+  , 'PUBLISHED'
+  , 27
+  , '2026-11-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900078
+  , 1
+  , '시스템'
+  , '운영 서버 백업 점검 결과'
+  , '10월 운영 서버 백업 점검 결과 모든 대상이 정상 백업되었습니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 15
+  , '2026-11-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900079
+  , 1
+  , '보안'
+  , '시큐어코딩 점검(Sparrow) 결과 공유'
+  , '10월 점검 결과 입력값 검증 미흡 3건이 발견되었습니다. 해당 모듈 담당자는 조치해 주세요.'
+  , 'N'
+  , 'PUBLISHED'
+  , 61
+  , '2026-11-14 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900080
+  , 1
+  , '시스템'
+  , 'DB 스키마 변경 이력 관리 기준'
+  , 'DDL 변경은 변경 스크립트와 변경 이력 문서를 함께 등록해 주세요.'
+  , 'N'
+  , 'PUBLISHED'
+  , 26
+  , '2026-11-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900081
+  , 1
+  , '시스템'
+  , '로그 마스킹 가이드 배포'
+  , '개인정보가 로그에 남지 않도록 마스킹 유틸 사용 가이드를 확인해 주세요.'
+  , 'N'
+  , 'PUBLISHED'
+  , 31
+  , '2026-11-06 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900082
+  , 1
+  , '시스템'
+  , '코드 리뷰 규칙 개정 안내'
+  , '모든 변경은 1인 이상 리뷰 승인 후 병합합니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 24
+  , '2026-11-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900083
+  , 1
+  , '시스템'
+  , '장애 대응 훈련 일정 안내'
+  , '12월 3일 장애 대응 모의 훈련이 진행됩니다. 담당자는 참여해 주세요.'
+  , 'N'
+  , 'PUBLISHED'
+  , 19
+  , '2026-11-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900084
+  , 1
+  , '인사'
+  , '4대 보험·복지포인트 정산 안내'
+  , '복지포인트는 12월 20일까지 사용해야 이월되지 않고 소멸됩니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 112
+  , '2026-11-16 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900085
+  , 1
+  , '전체 공지'
+  , '사무실 층별 공사 안내'
+  , '11월 24일~26일 3층 사무공간 조명 교체 공사로 소음이 발생할 수 있습니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 36
+  , '2026-11-12 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900086
+  , 1
+  , '보안'
+  , '이메일 피싱 주의 안내'
+  , '출처가 불분명한 첨부파일과 링크는 열지 말고 보안팀에 신고해 주세요.'
+  , 'N'
+  , 'PUBLISHED'
+  , 57
+  , '2026-11-06 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900087
+  , 1
+  , '인사'
+  , '근태 입력 마감 안내'
+  , '월 근태는 매월 말일 18시까지 입력해 주세요.'
+  , 'N'
+  , 'PUBLISHED'
+  , 43
+  , '2026-11-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    900088
+  , 1
+  , '전체 공지'
+  , '분실물 보관 안내'
+  , '1층 안내데스크에서 분실물을 보관하고 있습니다.'
+  , 'N'
+  , 'PUBLISHED'
+  , 14
+  , '2026-11-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+);
+
+
+-- tb_ntcn_his (13행)
+MERGE INTO tb_ntcn_his (
+    ntcn_his_id
+  , ntcn_tmpl_id
+  , receiver_id
+  , receiver_addr
+  , send_type_code
+  , send_status_code
+  , subject_snapshot
+  , content_snapshot
+  , request_id
+  , sent_at
+  , err_desc
+  , category_code
+  , link_path
+  , read_at
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , ref_doc_id
+)
+KEY (ntcn_his_id)
+VALUES (
+    940120
+  , NULL
+  , 1001
+  , 'user:1001'
+  , 'PUSH'
+  , 'SUCCESS'
+  , '결재 요청이 도착했습니다.'
+  , '운영 로그 조회 권한 신청'
+  , NULL
+  , '2026-11-14 09:10:00.000'
+  , NULL
+  , 'APPROVAL'
+  , '/user/apr/box-wait'
+  , NULL
+  , '2026-12-23 10:55:02.662'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.662'
+  , 'SAMPLE_SEED'
+  , NULL
+),
+(
+    940121
+  , NULL
+  , 1001
+  , 'user:1001'
+  , 'PUSH'
+  , 'SUCCESS'
+  , '새 공지: 11월 정기 점검 안내'
+  , NULL
+  , NULL
+  , '2026-11-10 08:30:00.000'
+  , NULL
+  , 'NOTICE'
+  , '/user/cmn/notice'
+  , NULL
+  , '2026-12-23 10:55:02.663'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.663'
+  , 'SAMPLE_SEED'
+  , NULL
+),
+(
+    940122
+  , NULL
+  , 1001
+  , 'user:1001'
+  , 'PUSH'
+  , 'SUCCESS'
+  , '비밀번호 변경 후 90일이 지났습니다.'
+  , NULL
+  , NULL
+  , '2026-11-01 08:00:00.000'
+  , NULL
+  , 'SYSTEM'
+  , NULL
+  , '2026-11-01 08:00:00.000'
+  , '2026-12-23 10:55:02.663'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.663'
+  , 'SAMPLE_SEED'
+  , NULL
+),
+(
+    940123
+  , NULL
+  , 1001
+  , 'user:1001'
+  , 'PUSH'
+  , 'SUCCESS'
+  , '결재 요청이 도착했습니다.'
+  , '배포 일정 변경 요청'
+  , NULL
+  , '2026-11-14 11:25:00.000'
+  , NULL
+  , 'APPROVAL'
+  , '/user/apr/box-wait'
+  , NULL
+  , '2026-12-23 10:55:02.664'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.664'
+  , 'SAMPLE_SEED'
+  , NULL
+),
+(
+    940124
+  , NULL
+  , 1001
+  , 'user:1001'
+  , 'PUSH'
+  , 'SUCCESS'
+  , '정기 점검 사전 안내가 등록되었습니다.'
+  , NULL
+  , NULL
+  , '2026-11-13 17:00:00.000'
+  , NULL
+  , 'SYSTEM'
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.664'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.664'
+  , 'SAMPLE_SEED'
+  , NULL
+),
+(
+    940125
+  , NULL
+  , 1002
+  , 'user:1002'
+  , 'PUSH'
+  , 'SUCCESS'
+  , '배포 파이프라인 실행이 실패했습니다.'
+  , NULL
+  , NULL
+  , '2026-11-18 08:50:00.000'
+  , NULL
+  , 'SYSTEM'
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.666'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.666'
+  , 'SAMPLE_SEED'
+  , NULL
+),
+(
+    940126
+  , NULL
+  , 1002
+  , 'user:1002'
+  , 'PUSH'
+  , 'SUCCESS'
+  , '결재 요청이 도착했습니다.'
+  , '운영 배포 승인 요청'
+  , NULL
+  , '2026-11-18 08:20:00.000'
+  , NULL
+  , 'APPROVAL'
+  , '/user/apr/box-wait'
+  , NULL
+  , '2026-12-23 10:55:02.666'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.666'
+  , 'SAMPLE_SEED'
+  , NULL
+),
+(
+    940127
+  , NULL
+  , 1002
+  , 'user:1002'
+  , 'PUSH'
+  , 'SUCCESS'
+  , '결재 요청이 도착했습니다.'
+  , '코드 리뷰 요청 결재'
+  , NULL
+  , '2026-11-17 15:10:00.000'
+  , NULL
+  , 'APPROVAL'
+  , '/user/apr/box-wait'
+  , NULL
+  , '2026-12-23 10:55:02.667'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.667'
+  , 'SAMPLE_SEED'
+  , NULL
+),
+(
+    940128
+  , NULL
+  , 1002
+  , 'user:1002'
+  , 'PUSH'
+  , 'SUCCESS'
+  , '새 공지: 11월 정기 점검 안내'
+  , NULL
+  , NULL
+  , '2026-11-10 08:30:00.000'
+  , NULL
+  , 'NOTICE'
+  , '/user/cmn/notice'
+  , '2026-11-10 08:30:00.000'
+  , '2026-12-23 10:55:02.667'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.667'
+  , 'SAMPLE_SEED'
+  , NULL
+),
+(
+    940129
+  , NULL
+  , 1003
+  , 'user:1003'
+  , 'PUSH'
+  , 'SUCCESS'
+  , '교육 수강 신청이 승인되었습니다.'
+  , NULL
+  , NULL
+  , '2026-11-17 10:05:00.000'
+  , NULL
+  , 'APPROVAL'
+  , '/user/apr/box-wait'
+  , NULL
+  , '2026-12-23 10:55:02.669'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.669'
+  , 'SAMPLE_SEED'
+  , NULL
+),
+(
+    940130
+  , NULL
+  , 1003
+  , 'user:1003'
+  , 'PUSH'
+  , 'SUCCESS'
+  , 'VPN 권한 신청이 반려되었습니다.'
+  , '필요 사유를 구체화해 주세요.'
+  , NULL
+  , '2026-11-16 15:30:00.000'
+  , NULL
+  , 'APPROVAL'
+  , '/user/apr/box-wait'
+  , NULL
+  , '2026-12-23 10:55:02.669'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.669'
+  , 'SAMPLE_SEED'
+  , NULL
+),
+(
+    940131
+  , NULL
+  , 1003
+  , 'user:1003'
+  , 'PUSH'
+  , 'SUCCESS'
+  , '새 공지: 비밀번호 변경 주기 안내'
+  , NULL
+  , NULL
+  , '2026-11-08 09:00:00.000'
+  , NULL
+  , 'NOTICE'
+  , '/user/cmn/notice'
+  , NULL
+  , '2026-12-23 10:55:02.670'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.670'
+  , 'SAMPLE_SEED'
+  , NULL
+),
+(
+    940132
+  , NULL
+  , 1003
+  , 'user:1003'
+  , 'PUSH'
+  , 'SUCCESS'
+  , '비밀번호 변경 후 90일이 지났습니다.'
+  , NULL
+  , NULL
+  , '2026-11-01 08:00:00.000'
+  , NULL
+  , 'SYSTEM'
+  , NULL
+  , '2026-11-01 08:00:00.000'
+  , '2026-12-23 10:55:02.670'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.670'
+  , 'SAMPLE_SEED'
+  , NULL
+);
+
+
+-- tb_user_ntcn_setting (6행)
+MERGE INTO tb_user_ntcn_setting (
+    user_id
+  , category_code
+  , use_yn
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , web_yn
+  , mail_yn
+  , sms_yn
+  , talk_yn
+)
+KEY (user_id, category_code)
+VALUES (
+    1001
+  , 'APPROVAL'
+  , 'Y'
+  , '2026-12-23 10:55:02.665'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.665'
+  , 'SAMPLE_SEED'
+  , 'Y'
+  , 'Y'
+  , 'N'
+  , 'N'
+),
+(
+    1001
+  , 'NOTICE'
+  , 'Y'
+  , '2026-12-23 10:55:02.665'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.665'
+  , 'SAMPLE_SEED'
+  , 'Y'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    1002
+  , 'APPROVAL'
+  , 'Y'
+  , '2026-12-23 10:55:02.668'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.668'
+  , 'SAMPLE_SEED'
+  , 'Y'
+  , 'Y'
+  , 'N'
+  , 'N'
+),
+(
+    1002
+  , 'NOTICE'
+  , 'Y'
+  , '2026-12-23 10:55:02.668'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.668'
+  , 'SAMPLE_SEED'
+  , 'Y'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    1003
+  , 'APPROVAL'
+  , 'Y'
+  , '2026-12-23 10:55:02.671'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.671'
+  , 'SAMPLE_SEED'
+  , 'Y'
+  , 'Y'
+  , 'N'
+  , 'N'
+),
+(
+    1003
+  , 'NOTICE'
+  , 'Y'
+  , '2026-12-23 10:55:02.671'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.671'
+  , 'SAMPLE_SEED'
+  , 'Y'
+  , 'N'
+  , 'N'
+  , 'N'
+);
+
+
+-- tb_doc_document (8행)
+MERGE INTO tb_doc_document (
+    doc_id
+  , owner_id
+  , original_name
+  , storage_key
+  , file_size
+  , mime_type
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , scope_code
+  , dept_id
+  , file_grp_id
+  , folder_path
+  , tag_txt
+  , sec_grade_code
+  , share_json
+  , use_yn
+)
+KEY (doc_id)
+VALUES (
+    10
+  , 1001
+  , '2026-4분기 업무계획.docx'
+  , 'sample/1001/2026-4분기 업무계획.docx'
+  , 51200
+  , 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.672'
+  , 'SAMPLE_SEED'
+  , 'MY'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'NORMAL'
+  , NULL
+  , 'Y'
+),
+(
+    11
+  , 1001
+  , '장애분석보고서.pdf'
+  , 'sample/1001/장애분석보고서.pdf'
+  , 307200
+  , 'application/pdf'
+  , '2026-11-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.672'
+  , 'SAMPLE_SEED'
+  , 'MY'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'NORMAL'
+  , NULL
+  , 'Y'
+),
+(
+    12
+  , 1004
+  , '보안 점검 결과.pdf'
+  , 'sample/1004/보안 점검 결과.pdf'
+  , 204800
+  , 'application/pdf'
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.673'
+  , 'SAMPLE_SEED'
+  , 'SHARE'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'NORMAL'
+  , NULL
+  , 'Y'
+),
+(
+    13
+  , 1002
+  , '2026-4분기 업무계획.docx'
+  , 'sample/1002/2026-4분기 업무계획.docx'
+  , 51200
+  , 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.674'
+  , 'SAMPLE_SEED'
+  , 'MY'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'NORMAL'
+  , NULL
+  , 'Y'
+),
+(
+    14
+  , 1002
+  , '장애분석보고서.pdf'
+  , 'sample/1002/장애분석보고서.pdf'
+  , 307200
+  , 'application/pdf'
+  , '2026-11-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.674'
+  , 'SAMPLE_SEED'
+  , 'MY'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'NORMAL'
+  , NULL
+  , 'Y'
+),
+(
+    15
+  , 1001
+  , '프로젝트 일정표.xlsx'
+  , 'sample/1001/프로젝트 일정표.xlsx'
+  , 81920
+  , 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.675'
+  , 'SAMPLE_SEED'
+  , 'SHARE'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'NORMAL'
+  , NULL
+  , 'Y'
+),
+(
+    16
+  , 1003
+  , '2026-4분기 업무계획.docx'
+  , 'sample/1003/2026-4분기 업무계획.docx'
+  , 51200
+  , 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  , '2026-11-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.676'
+  , 'SAMPLE_SEED'
+  , 'MY'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'NORMAL'
+  , NULL
+  , 'Y'
+),
+(
+    17
+  , 1003
+  , '장애분석보고서.pdf'
+  , 'sample/1003/장애분석보고서.pdf'
+  , 307200
+  , 'application/pdf'
+  , '2026-11-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.677'
+  , 'SAMPLE_SEED'
+  , 'MY'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , 'NORMAL'
+  , NULL
+  , 'Y'
+);
+
+
+-- tb_doc_share (7행)
+MERGE INTO tb_doc_share (
+    doc_id
+  , user_id
+  , permission_code
+  , expires_on
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+)
+KEY (doc_id, user_id)
+VALUES (
+    12
+  , 1001
+  , 'EDIT'
+  , NULL
+  , '2026-12-23 10:55:02.673'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.673'
+  , 'SAMPLE_SEED'
+),
+(
+    12
+  , 1002
+  , 'EDIT'
+  , NULL
+  , '2026-12-23 10:55:02.676'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.676'
+  , 'SAMPLE_SEED'
+),
+(
+    12
+  , 1003
+  , 'EDIT'
+  , NULL
+  , '2026-12-23 10:55:02.678'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.678'
+  , 'SAMPLE_SEED'
+),
+(
+    13
+  , 1001
+  , 'READ'
+  , '2026-12-31'
+  , '2026-12-23 10:55:02.674'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.674'
+  , 'SAMPLE_SEED'
+),
+(
+    15
+  , 1002
+  , 'READ'
+  , '2026-12-31'
+  , '2026-12-23 10:55:02.675'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.675'
+  , 'SAMPLE_SEED'
+),
+(
+    15
+  , 1003
+  , 'READ'
+  , '2026-12-31'
+  , '2026-12-23 10:55:02.678'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.678'
+  , 'SAMPLE_SEED'
+),
+(
+    16
+  , 1001
+  , 'READ'
+  , '2026-12-31'
+  , '2026-12-23 10:55:02.677'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.677'
+  , 'SAMPLE_SEED'
+);
+
+
+-- tb_aprv_doc (17행)
+MERGE INTO tb_aprv_doc (
+    aprv_doc_id
+  , aprv_type_code
+  , resource_type
+  , resource_id
+  , title
+  , content
+  , urgent_yn
+  , status_code
+  , drafter_id
+  , version
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , form_id
+  , doc_no
+  , draft_dept_id
+  , file_grp_id
+  , draft_dt
+  , comp_dt
+  , form_data_json
+  , curr_step_no
+  , tot_step_cnt
+)
+KEY (aprv_doc_id)
+VALUES (
+    900086
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '운영 로그 조회 권한 신청'
+  , '장애 분석을 위해 운영 로그 조회 권한을 신청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1003
+  , 0
+  , '2026-11-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.679'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-17 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 2
+),
+(
+    900087
+  , 'WORK'
+  , NULL
+  , NULL
+  , '배포 일정 변경 요청'
+  , '11월 3주차 배포를 4주차로 변경 요청드립니다.'
+  , 'Y'
+  , 'PROGRESS'
+  , 1002
+  , 0
+  , '2026-11-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.680'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900088
+  , 'ETC'
+  , NULL
+  , NULL
+  , '보안 교육 참석 신청'
+  , '12월 보안 교육 참석을 신청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1004
+  , 0
+  , '2026-11-16 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.681'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-16 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900089
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '공통코드 수정 권한 신청'
+  , '공통코드 관리 화면의 수정 권한을 신청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1005
+  , 0
+  , '2026-11-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.682'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-15 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900090
+  , 'WORK'
+  , NULL
+  , NULL
+  , '월간 업무 보고 결재'
+  , '11월 월간 업무 보고서를 결재 요청드립니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1001
+  , 0
+  , '2026-11-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.682'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-17 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900091
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '사용자 관리 권한 재신청'
+  , '반려 사유를 보완해 다시 신청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1001
+  , 0
+  , '2026-11-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.683'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900092
+  , 'ETC'
+  , NULL
+  , NULL
+  , '교육 참석 신청'
+  , '정보보안 교육 참석을 신청합니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1001
+  , 0
+  , '2026-11-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.684'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-05 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900093
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '사용자 관리 권한 신청'
+  , '업무 필요로 신청합니다.'
+  , 'N'
+  , 'REJECTED'
+  , 1001
+  , 0
+  , '2026-11-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.684'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-03 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900094
+  , 'WORK'
+  , NULL
+  , NULL
+  , '코드 리뷰 요청 결재'
+  , '결제 모듈 개선 PR 검토 후 승인을 요청드립니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1003
+  , 0
+  , '2026-11-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.685'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-17 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900095
+  , 'WORK'
+  , NULL
+  , NULL
+  , '운영 배포 승인 요청'
+  , '11월 4주차 정기 배포 승인을 요청드립니다.'
+  , 'Y'
+  , 'PROGRESS'
+  , 1003
+  , 0
+  , '2026-11-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.685'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900096
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '운영 DB 조회 권한 신청'
+  , '장애 분석을 위해 운영 DB 조회 권한을 신청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1002
+  , 0
+  , '2026-11-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.686'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-17 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900097
+  , 'ETC'
+  , NULL
+  , NULL
+  , '교육 참석 신청'
+  , '클라우드 아키텍처 교육 참석을 신청합니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1002
+  , 0
+  , '2026-11-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.687'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-05 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900098
+  , 'ETC'
+  , NULL
+  , NULL
+  , '연차 휴가 신청'
+  , '12월 연차 휴가를 신청합니다.'
+  , 'Y'
+  , 'PROGRESS'
+  , 1002
+  , 0
+  , '2026-11-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.687'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900099
+  , 'ETC'
+  , NULL
+  , NULL
+  , '연차 휴가 신청'
+  , '12월 연차 휴가를 신청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1003
+  , 0
+  , '2026-11-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.688'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-17 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900100
+  , 'WORK'
+  , NULL
+  , NULL
+  , '업무용 소프트웨어 설치 요청'
+  , '개발 도구 설치를 요청드립니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1003
+  , 0
+  , '2026-11-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.689'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900101
+  , 'ETC'
+  , NULL
+  , NULL
+  , '교육 수강 신청'
+  , '정보보안 교육 수강을 신청합니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.689'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-05 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900102
+  , 'AUTH'
+  , NULL
+  , NULL
+  , 'VPN 권한 신청'
+  , '재택 근무용 VPN 권한을 신청합니다.'
+  , 'N'
+  , 'REJECTED'
+  , 1003
+  , 0
+  , '2026-11-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.690'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-03 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+);
+
+
+-- tb_aprv_line (18행)
+MERGE INTO tb_aprv_line (
+    aprv_line_id
+  , aprv_doc_id
+  , approver_id
+  , step_no
+  , decision_code
+  , decision_comment
+  , decided_at
+  , created_at
+  , created_by
+  , appr_type_code
+  , act_user_id
+  , appr_dept_nm
+  , appr_pos_nm
+  , appr_stat_code
+  , proxy_yn
+  , delegate_yn
+  , read_yn
+)
+KEY (aprv_line_id)
+VALUES (
+    900093
+  , 900086
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.679'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900094
+  , 900086
+  , 1004
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.679'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900095
+  , 900087
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.680'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900096
+  , 900088
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.681'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900097
+  , 900089
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.682'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900098
+  , 900090
+  , 1004
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.683'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900099
+  , 900091
+  , 1005
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.683'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900100
+  , 900092
+  , 1004
+  , 1
+  , 'APPROVE'
+  , '승인합니다.'
+  , '2026-11-06 10:00:00.000'
+  , '2026-12-23 10:55:02.684'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900101
+  , 900093
+  , 1004
+  , 1
+  , 'REJECT'
+  , '필요 사유를 구체화해 주세요.'
+  , '2026-11-04 10:00:00.000'
+  , '2026-12-23 10:55:02.684'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'REJ'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900102
+  , 900094
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.685'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900103
+  , 900095
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.686'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900104
+  , 900096
+  , 1004
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.686'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900105
+  , 900097
+  , 1004
+  , 1
+  , 'APPROVE'
+  , '승인합니다.'
+  , '2026-11-06 10:00:00.000'
+  , '2026-12-23 10:55:02.687'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900106
+  , 900098
+  , 1003
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.687'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900107
+  , 900099
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.688'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900108
+  , 900100
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.689'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900109
+  , 900101
+  , 1001
+  , 1
+  , 'APPROVE'
+  , '승인합니다.'
+  , '2026-11-06 10:00:00.000'
+  , '2026-12-23 10:55:02.690'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900110
+  , 900102
+  , 1004
+  , 1
+  , 'REJECT'
+  , '필요 사유를 구체화해 주세요.'
+  , '2026-11-04 10:00:00.000'
+  , '2026-12-23 10:55:02.690'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'REJ'
+  , 'N'
+  , 'N'
+  , 'N'
+);
+
+
+-- tb_board_post (123행)
+MERGE INTO tb_board_post (
+    post_id
+  , board_id
+  , post_title
+  , post_cntnt
+  , author_id
+  , view_cnt
+  , comment_cnt
+  , post_status_code
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , scope_code
+  , target_dept_id
+  , cat_nm
+  , top_yn
+  , urgent_yn
+  , post_start_date
+  , post_end_date
+  , file_grp_id
+  , meta_json
+  , capacity_cnt
+)
+KEY (post_id)
+VALUES (
+    960270
+  , 1
+  , '게시글 예시 123'
+  , '게시판 본문 예시 123입니다.'
+  , 1001
+  , 20
+  , 0
+  , 'NORMAL'
+  , '2026-12-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960271
+  , 1
+  , '게시글 예시 122'
+  , '게시판 본문 예시 122입니다.'
+  , 1002
+  , 21
+  , 0
+  , 'NORMAL'
+  , '2026-12-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960272
+  , 1
+  , '게시글 예시 121'
+  , '게시판 본문 예시 121입니다.'
+  , 1003
+  , 22
+  , 0
+  , 'NORMAL'
+  , '2026-12-16 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960273
+  , 2
+  , '게시글 예시 120'
+  , '게시판 본문 예시 120입니다.'
+  , 1004
+  , 23
+  , 0
+  , 'NORMAL'
+  , '2026-12-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960274
+  , 1
+  , '게시글 예시 119'
+  , '게시판 본문 예시 119입니다.'
+  , 1005
+  , 24
+  , 0
+  , 'NORMAL'
+  , '2026-12-14 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960275
+  , 1
+  , '게시글 예시 118'
+  , '게시판 본문 예시 118입니다.'
+  , 1001
+  , 25
+  , 0
+  , 'NORMAL'
+  , '2026-12-13 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960276
+  , 1
+  , '게시글 예시 117'
+  , '게시판 본문 예시 117입니다.'
+  , 1002
+  , 26
+  , 0
+  , 'NORMAL'
+  , '2026-12-12 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960277
+  , 2
+  , '게시글 예시 116'
+  , '게시판 본문 예시 116입니다.'
+  , 1003
+  , 27
+  , 0
+  , 'NORMAL'
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960278
+  , 1
+  , '게시글 예시 115'
+  , '게시판 본문 예시 115입니다.'
+  , 1004
+  , 28
+  , 0
+  , 'NORMAL'
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960279
+  , 1
+  , '게시글 예시 114'
+  , '게시판 본문 예시 114입니다.'
+  , 1005
+  , 29
+  , 0
+  , 'NORMAL'
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960280
+  , 1
+  , '게시글 예시 113'
+  , '게시판 본문 예시 113입니다.'
+  , 1001
+  , 30
+  , 0
+  , 'NORMAL'
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960281
+  , 2
+  , '게시글 예시 112'
+  , '게시판 본문 예시 112입니다.'
+  , 1002
+  , 31
+  , 0
+  , 'NORMAL'
+  , '2026-12-07 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960282
+  , 1
+  , '게시글 예시 111'
+  , '게시판 본문 예시 111입니다.'
+  , 1003
+  , 32
+  , 0
+  , 'NORMAL'
+  , '2026-12-06 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960283
+  , 1
+  , '게시글 예시 110'
+  , '게시판 본문 예시 110입니다.'
+  , 1004
+  , 33
+  , 0
+  , 'NORMAL'
+  , '2026-12-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960284
+  , 1
+  , '게시글 예시 109'
+  , '게시판 본문 예시 109입니다.'
+  , 1005
+  , 34
+  , 0
+  , 'NORMAL'
+  , '2026-12-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960285
+  , 2
+  , '게시글 예시 108'
+  , '게시판 본문 예시 108입니다.'
+  , 1001
+  , 35
+  , 0
+  , 'NORMAL'
+  , '2026-12-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960286
+  , 1
+  , '게시글 예시 107'
+  , '게시판 본문 예시 107입니다.'
+  , 1002
+  , 36
+  , 0
+  , 'NORMAL'
+  , '2026-12-02 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960287
+  , 1
+  , '게시글 예시 106'
+  , '게시판 본문 예시 106입니다.'
+  , 1003
+  , 37
+  , 0
+  , 'NORMAL'
+  , '2026-12-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960288
+  , 1
+  , '게시글 예시 105'
+  , '게시판 본문 예시 105입니다.'
+  , 1004
+  , 38
+  , 0
+  , 'NORMAL'
+  , '2026-12-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960289
+  , 2
+  , '게시글 예시 104'
+  , '게시판 본문 예시 104입니다.'
+  , 1005
+  , 39
+  , 0
+  , 'NORMAL'
+  , '2026-12-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960290
+  , 1
+  , '게시글 예시 103'
+  , '게시판 본문 예시 103입니다.'
+  , 1001
+  , 40
+  , 0
+  , 'NORMAL'
+  , '2026-12-16 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960291
+  , 1
+  , '게시글 예시 102'
+  , '게시판 본문 예시 102입니다.'
+  , 1002
+  , 41
+  , 0
+  , 'NORMAL'
+  , '2026-12-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960292
+  , 1
+  , '게시글 예시 101'
+  , '게시판 본문 예시 101입니다.'
+  , 1003
+  , 42
+  , 0
+  , 'NORMAL'
+  , '2026-12-14 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960293
+  , 2
+  , '게시글 예시 100'
+  , '게시판 본문 예시 100입니다.'
+  , 1004
+  , 43
+  , 0
+  , 'NORMAL'
+  , '2026-12-13 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960294
+  , 1
+  , '게시글 예시 99'
+  , '게시판 본문 예시 99입니다.'
+  , 1005
+  , 44
+  , 0
+  , 'NORMAL'
+  , '2026-12-12 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960295
+  , 1
+  , '게시글 예시 98'
+  , '게시판 본문 예시 98입니다.'
+  , 1001
+  , 45
+  , 0
+  , 'NORMAL'
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960296
+  , 1
+  , '게시글 예시 97'
+  , '게시판 본문 예시 97입니다.'
+  , 1002
+  , 46
+  , 0
+  , 'NORMAL'
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960297
+  , 2
+  , '게시글 예시 96'
+  , '게시판 본문 예시 96입니다.'
+  , 1003
+  , 47
+  , 0
+  , 'NORMAL'
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960298
+  , 1
+  , '게시글 예시 95'
+  , '게시판 본문 예시 95입니다.'
+  , 1004
+  , 48
+  , 0
+  , 'NORMAL'
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960299
+  , 1
+  , '게시글 예시 94'
+  , '게시판 본문 예시 94입니다.'
+  , 1005
+  , 49
+  , 0
+  , 'NORMAL'
+  , '2026-12-07 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960300
+  , 1
+  , '게시글 예시 93'
+  , '게시판 본문 예시 93입니다.'
+  , 1001
+  , 50
+  , 0
+  , 'NORMAL'
+  , '2026-12-06 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960301
+  , 2
+  , '게시글 예시 92'
+  , '게시판 본문 예시 92입니다.'
+  , 1002
+  , 51
+  , 0
+  , 'NORMAL'
+  , '2026-12-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960302
+  , 1
+  , '게시글 예시 91'
+  , '게시판 본문 예시 91입니다.'
+  , 1003
+  , 52
+  , 0
+  , 'NORMAL'
+  , '2026-12-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960303
+  , 1
+  , '게시글 예시 90'
+  , '게시판 본문 예시 90입니다.'
+  , 1004
+  , 53
+  , 0
+  , 'NORMAL'
+  , '2026-12-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960304
+  , 1
+  , '게시글 예시 89'
+  , '게시판 본문 예시 89입니다.'
+  , 1005
+  , 54
+  , 0
+  , 'NORMAL'
+  , '2026-12-02 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960305
+  , 2
+  , '게시글 예시 88'
+  , '게시판 본문 예시 88입니다.'
+  , 1001
+  , 55
+  , 0
+  , 'NORMAL'
+  , '2026-12-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960306
+  , 1
+  , '게시글 예시 87'
+  , '게시판 본문 예시 87입니다.'
+  , 1002
+  , 56
+  , 0
+  , 'NORMAL'
+  , '2026-12-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960307
+  , 1
+  , '게시글 예시 86'
+  , '게시판 본문 예시 86입니다.'
+  , 1003
+  , 57
+  , 0
+  , 'NORMAL'
+  , '2026-12-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960308
+  , 1
+  , '게시글 예시 85'
+  , '게시판 본문 예시 85입니다.'
+  , 1004
+  , 58
+  , 0
+  , 'NORMAL'
+  , '2026-12-16 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960309
+  , 2
+  , '게시글 예시 84'
+  , '게시판 본문 예시 84입니다.'
+  , 1005
+  , 59
+  , 0
+  , 'NORMAL'
+  , '2026-12-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960310
+  , 1
+  , '게시글 예시 83'
+  , '게시판 본문 예시 83입니다.'
+  , 1001
+  , 60
+  , 0
+  , 'NORMAL'
+  , '2026-12-14 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960311
+  , 1
+  , '게시글 예시 82'
+  , '게시판 본문 예시 82입니다.'
+  , 1002
+  , 61
+  , 0
+  , 'NORMAL'
+  , '2026-12-13 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960312
+  , 1
+  , '게시글 예시 81'
+  , '게시판 본문 예시 81입니다.'
+  , 1003
+  , 62
+  , 0
+  , 'NORMAL'
+  , '2026-12-12 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960313
+  , 2
+  , '게시글 예시 80'
+  , '게시판 본문 예시 80입니다.'
+  , 1004
+  , 63
+  , 0
+  , 'NORMAL'
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960314
+  , 1
+  , '게시글 예시 79'
+  , '게시판 본문 예시 79입니다.'
+  , 1005
+  , 64
+  , 0
+  , 'NORMAL'
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960315
+  , 1
+  , '게시글 예시 78'
+  , '게시판 본문 예시 78입니다.'
+  , 1001
+  , 65
+  , 0
+  , 'NORMAL'
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960316
+  , 1
+  , '게시글 예시 77'
+  , '게시판 본문 예시 77입니다.'
+  , 1002
+  , 66
+  , 0
+  , 'NORMAL'
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960317
+  , 2
+  , '게시글 예시 76'
+  , '게시판 본문 예시 76입니다.'
+  , 1003
+  , 67
+  , 0
+  , 'NORMAL'
+  , '2026-12-07 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960318
+  , 1
+  , '게시글 예시 75'
+  , '게시판 본문 예시 75입니다.'
+  , 1004
+  , 68
+  , 0
+  , 'NORMAL'
+  , '2026-12-06 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960319
+  , 1
+  , '게시글 예시 74'
+  , '게시판 본문 예시 74입니다.'
+  , 1005
+  , 69
+  , 0
+  , 'NORMAL'
+  , '2026-12-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960320
+  , 1
+  , '게시글 예시 73'
+  , '게시판 본문 예시 73입니다.'
+  , 1001
+  , 70
+  , 0
+  , 'NORMAL'
+  , '2026-12-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960321
+  , 2
+  , '게시글 예시 72'
+  , '게시판 본문 예시 72입니다.'
+  , 1002
+  , 71
+  , 0
+  , 'NORMAL'
+  , '2026-12-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960322
+  , 1
+  , '게시글 예시 71'
+  , '게시판 본문 예시 71입니다.'
+  , 1003
+  , 72
+  , 0
+  , 'NORMAL'
+  , '2026-12-02 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960323
+  , 1
+  , '게시글 예시 70'
+  , '게시판 본문 예시 70입니다.'
+  , 1004
+  , 73
+  , 0
+  , 'NORMAL'
+  , '2026-12-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960324
+  , 1
+  , '게시글 예시 69'
+  , '게시판 본문 예시 69입니다.'
+  , 1005
+  , 74
+  , 0
+  , 'NORMAL'
+  , '2026-12-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960325
+  , 2
+  , '게시글 예시 68'
+  , '게시판 본문 예시 68입니다.'
+  , 1001
+  , 75
+  , 0
+  , 'NORMAL'
+  , '2026-12-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960326
+  , 1
+  , '게시글 예시 67'
+  , '게시판 본문 예시 67입니다.'
+  , 1002
+  , 76
+  , 0
+  , 'NORMAL'
+  , '2026-12-16 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960327
+  , 1
+  , '게시글 예시 66'
+  , '게시판 본문 예시 66입니다.'
+  , 1003
+  , 77
+  , 0
+  , 'NORMAL'
+  , '2026-12-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960328
+  , 1
+  , '게시글 예시 65'
+  , '게시판 본문 예시 65입니다.'
+  , 1004
+  , 78
+  , 0
+  , 'NORMAL'
+  , '2026-12-14 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960329
+  , 2
+  , '게시글 예시 64'
+  , '게시판 본문 예시 64입니다.'
+  , 1005
+  , 79
+  , 0
+  , 'NORMAL'
+  , '2026-12-13 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960330
+  , 1
+  , '게시글 예시 63'
+  , '게시판 본문 예시 63입니다.'
+  , 1001
+  , 80
+  , 0
+  , 'NORMAL'
+  , '2026-12-12 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960331
+  , 1
+  , '게시글 예시 62'
+  , '게시판 본문 예시 62입니다.'
+  , 1002
+  , 81
+  , 0
+  , 'NORMAL'
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960332
+  , 1
+  , '게시글 예시 61'
+  , '게시판 본문 예시 61입니다.'
+  , 1003
+  , 82
+  , 0
+  , 'NORMAL'
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960333
+  , 2
+  , '게시글 예시 60'
+  , '게시판 본문 예시 60입니다.'
+  , 1004
+  , 83
+  , 0
+  , 'NORMAL'
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960334
+  , 1
+  , '게시글 예시 59'
+  , '게시판 본문 예시 59입니다.'
+  , 1005
+  , 84
+  , 0
+  , 'NORMAL'
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960335
+  , 1
+  , '게시글 예시 58'
+  , '게시판 본문 예시 58입니다.'
+  , 1001
+  , 85
+  , 0
+  , 'NORMAL'
+  , '2026-12-07 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960336
+  , 1
+  , '게시글 예시 57'
+  , '게시판 본문 예시 57입니다.'
+  , 1002
+  , 86
+  , 0
+  , 'NORMAL'
+  , '2026-12-06 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960337
+  , 2
+  , '게시글 예시 56'
+  , '게시판 본문 예시 56입니다.'
+  , 1003
+  , 87
+  , 0
+  , 'NORMAL'
+  , '2026-12-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960338
+  , 1
+  , '게시글 예시 55'
+  , '게시판 본문 예시 55입니다.'
+  , 1004
+  , 88
+  , 0
+  , 'NORMAL'
+  , '2026-12-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960339
+  , 1
+  , '게시글 예시 54'
+  , '게시판 본문 예시 54입니다.'
+  , 1005
+  , 89
+  , 0
+  , 'NORMAL'
+  , '2026-12-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960340
+  , 1
+  , '게시글 예시 53'
+  , '게시판 본문 예시 53입니다.'
+  , 1001
+  , 90
+  , 0
+  , 'NORMAL'
+  , '2026-12-02 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960341
+  , 2
+  , '게시글 예시 52'
+  , '게시판 본문 예시 52입니다.'
+  , 1002
+  , 91
+  , 0
+  , 'NORMAL'
+  , '2026-12-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960342
+  , 1
+  , '게시글 예시 51'
+  , '게시판 본문 예시 51입니다.'
+  , 1003
+  , 92
+  , 0
+  , 'NORMAL'
+  , '2026-12-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960343
+  , 1
+  , '게시글 예시 50'
+  , '게시판 본문 예시 50입니다.'
+  , 1004
+  , 93
+  , 0
+  , 'NORMAL'
+  , '2026-12-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960344
+  , 1
+  , '게시글 예시 49'
+  , '게시판 본문 예시 49입니다.'
+  , 1005
+  , 94
+  , 0
+  , 'NORMAL'
+  , '2026-12-16 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960345
+  , 2
+  , '게시글 예시 48'
+  , '게시판 본문 예시 48입니다.'
+  , 1001
+  , 95
+  , 0
+  , 'NORMAL'
+  , '2026-12-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960346
+  , 1
+  , '게시글 예시 47'
+  , '게시판 본문 예시 47입니다.'
+  , 1002
+  , 96
+  , 0
+  , 'NORMAL'
+  , '2026-12-14 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960347
+  , 1
+  , '게시글 예시 46'
+  , '게시판 본문 예시 46입니다.'
+  , 1003
+  , 97
+  , 0
+  , 'NORMAL'
+  , '2026-12-13 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960348
+  , 1
+  , '게시글 예시 45'
+  , '게시판 본문 예시 45입니다.'
+  , 1004
+  , 98
+  , 0
+  , 'NORMAL'
+  , '2026-12-12 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960349
+  , 2
+  , '게시글 예시 44'
+  , '게시판 본문 예시 44입니다.'
+  , 1005
+  , 99
+  , 0
+  , 'NORMAL'
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960350
+  , 1
+  , '게시글 예시 43'
+  , '게시판 본문 예시 43입니다.'
+  , 1001
+  , 100
+  , 0
+  , 'NORMAL'
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960351
+  , 1
+  , '게시글 예시 42'
+  , '게시판 본문 예시 42입니다.'
+  , 1002
+  , 101
+  , 0
+  , 'NORMAL'
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960352
+  , 1
+  , '게시글 예시 41'
+  , '게시판 본문 예시 41입니다.'
+  , 1003
+  , 102
+  , 0
+  , 'NORMAL'
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960353
+  , 2
+  , '게시글 예시 40'
+  , '게시판 본문 예시 40입니다.'
+  , 1004
+  , 103
+  , 0
+  , 'NORMAL'
+  , '2026-12-07 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960354
+  , 1
+  , '게시글 예시 39'
+  , '게시판 본문 예시 39입니다.'
+  , 1005
+  , 104
+  , 0
+  , 'NORMAL'
+  , '2026-12-06 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960355
+  , 1
+  , '게시글 예시 38'
+  , '게시판 본문 예시 38입니다.'
+  , 1001
+  , 105
+  , 0
+  , 'NORMAL'
+  , '2026-12-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960356
+  , 1
+  , '게시글 예시 37'
+  , '게시판 본문 예시 37입니다.'
+  , 1002
+  , 106
+  , 0
+  , 'NORMAL'
+  , '2026-12-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960357
+  , 2
+  , '게시글 예시 36'
+  , '게시판 본문 예시 36입니다.'
+  , 1003
+  , 107
+  , 0
+  , 'NORMAL'
+  , '2026-12-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960358
+  , 1
+  , '게시글 예시 35'
+  , '게시판 본문 예시 35입니다.'
+  , 1004
+  , 108
+  , 0
+  , 'NORMAL'
+  , '2026-12-02 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960359
+  , 1
+  , '게시글 예시 34'
+  , '게시판 본문 예시 34입니다.'
+  , 1005
+  , 109
+  , 0
+  , 'NORMAL'
+  , '2026-12-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960360
+  , 1
+  , '게시글 예시 33'
+  , '게시판 본문 예시 33입니다.'
+  , 1001
+  , 110
+  , 0
+  , 'NORMAL'
+  , '2026-12-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960361
+  , 2
+  , '게시글 예시 32'
+  , '게시판 본문 예시 32입니다.'
+  , 1002
+  , 111
+  , 0
+  , 'NORMAL'
+  , '2026-12-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960362
+  , 1
+  , '게시글 예시 31'
+  , '게시판 본문 예시 31입니다.'
+  , 1003
+  , 112
+  , 0
+  , 'NORMAL'
+  , '2026-12-16 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960363
+  , 1
+  , '게시글 예시 30'
+  , '게시판 본문 예시 30입니다.'
+  , 1004
+  , 113
+  , 0
+  , 'NORMAL'
+  , '2026-12-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960364
+  , 1
+  , '게시글 예시 29'
+  , '게시판 본문 예시 29입니다.'
+  , 1005
+  , 114
+  , 0
+  , 'NORMAL'
+  , '2026-12-14 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960365
+  , 2
+  , '게시글 예시 28'
+  , '게시판 본문 예시 28입니다.'
+  , 1001
+  , 115
+  , 0
+  , 'NORMAL'
+  , '2026-12-13 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960366
+  , 1
+  , '게시글 예시 27'
+  , '게시판 본문 예시 27입니다.'
+  , 1002
+  , 116
+  , 0
+  , 'NORMAL'
+  , '2026-12-12 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960367
+  , 1
+  , '게시글 예시 26'
+  , '게시판 본문 예시 26입니다.'
+  , 1003
+  , 117
+  , 0
+  , 'NORMAL'
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960368
+  , 1
+  , '게시글 예시 25'
+  , '게시판 본문 예시 25입니다.'
+  , 1004
+  , 118
+  , 0
+  , 'NORMAL'
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960369
+  , 2
+  , '게시글 예시 24'
+  , '게시판 본문 예시 24입니다.'
+  , 1005
+  , 119
+  , 0
+  , 'NORMAL'
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960370
+  , 1
+  , '게시글 예시 23'
+  , '게시판 본문 예시 23입니다.'
+  , 1001
+  , 120
+  , 0
+  , 'NORMAL'
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960371
+  , 1
+  , '게시글 예시 22'
+  , '게시판 본문 예시 22입니다.'
+  , 1002
+  , 121
+  , 0
+  , 'NORMAL'
+  , '2026-12-07 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960372
+  , 1
+  , '게시글 예시 21'
+  , '게시판 본문 예시 21입니다.'
+  , 1003
+  , 122
+  , 0
+  , 'NORMAL'
+  , '2026-12-06 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960373
+  , 2
+  , '게시글 예시 20'
+  , '게시판 본문 예시 20입니다.'
+  , 1004
+  , 123
+  , 0
+  , 'NORMAL'
+  , '2026-12-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960374
+  , 1
+  , '게시글 예시 19'
+  , '게시판 본문 예시 19입니다.'
+  , 1005
+  , 124
+  , 0
+  , 'NORMAL'
+  , '2026-12-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960375
+  , 1
+  , '게시글 예시 18'
+  , '게시판 본문 예시 18입니다.'
+  , 1001
+  , 125
+  , 0
+  , 'NORMAL'
+  , '2026-12-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960376
+  , 1
+  , '게시글 예시 17'
+  , '게시판 본문 예시 17입니다.'
+  , 1002
+  , 126
+  , 0
+  , 'NORMAL'
+  , '2026-12-02 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960377
+  , 2
+  , '게시글 예시 16'
+  , '게시판 본문 예시 16입니다.'
+  , 1003
+  , 127
+  , 0
+  , 'NORMAL'
+  , '2026-12-01 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960378
+  , 1
+  , '게시글 예시 15'
+  , '게시판 본문 예시 15입니다.'
+  , 1004
+  , 128
+  , 0
+  , 'NORMAL'
+  , '2026-12-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960379
+  , 1
+  , '게시글 예시 14'
+  , '게시판 본문 예시 14입니다.'
+  , 1005
+  , 129
+  , 0
+  , 'NORMAL'
+  , '2026-12-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960380
+  , 1
+  , '게시글 예시 13'
+  , '게시판 본문 예시 13입니다.'
+  , 1001
+  , 130
+  , 0
+  , 'NORMAL'
+  , '2026-12-16 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960381
+  , 2
+  , '게시글 예시 12'
+  , '게시판 본문 예시 12입니다.'
+  , 1002
+  , 131
+  , 0
+  , 'NORMAL'
+  , '2026-12-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960382
+  , 1
+  , '게시글 예시 11'
+  , '게시판 본문 예시 11입니다.'
+  , 1003
+  , 132
+  , 0
+  , 'NORMAL'
+  , '2026-12-14 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960383
+  , 1
+  , '게시글 예시 10'
+  , '게시판 본문 예시 10입니다.'
+  , 1004
+  , 133
+  , 0
+  , 'NORMAL'
+  , '2026-12-13 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960384
+  , 1
+  , '게시글 예시 9'
+  , '게시판 본문 예시 9입니다.'
+  , 1005
+  , 134
+  , 0
+  , 'NORMAL'
+  , '2026-12-12 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960385
+  , 2
+  , '게시글 예시 8'
+  , '게시판 본문 예시 8입니다.'
+  , 1001
+  , 135
+  , 0
+  , 'NORMAL'
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960386
+  , 1
+  , '게시글 예시 7'
+  , '게시판 본문 예시 7입니다.'
+  , 1002
+  , 136
+  , 0
+  , 'NORMAL'
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960387
+  , 1
+  , '게시글 예시 6'
+  , '게시판 본문 예시 6입니다.'
+  , 1003
+  , 137
+  , 0
+  , 'NORMAL'
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960388
+  , 1
+  , '게시글 예시 5'
+  , '게시판 본문 예시 5입니다.'
+  , 1004
+  , 138
+  , 0
+  , 'NORMAL'
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960389
+  , 2
+  , '게시글 예시 4'
+  , '게시판 본문 예시 4입니다.'
+  , 1005
+  , 139
+  , 0
+  , 'NORMAL'
+  , '2026-12-07 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '칭찬'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960390
+  , 1
+  , '게시글 예시 3'
+  , '게시판 본문 예시 3입니다.'
+  , 1001
+  , 140
+  , 0
+  , 'NORMAL'
+  , '2026-12-06 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '잡담'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960391
+  , 1
+  , '게시글 예시 2'
+  , '게시판 본문 예시 2입니다.'
+  , 1002
+  , 141
+  , 0
+  , 'NORMAL'
+  , '2026-12-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '질문'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    960392
+  , 1
+  , '게시글 예시 1'
+  , '게시판 본문 예시 1입니다.'
+  , 1003
+  , 142
+  , 0
+  , 'NORMAL'
+  , '2026-12-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.000'
+  , 'SAMPLE_SEED'
+  , 'ALL'
+  , NULL
+  , '정보공유'
+  , 'N'
+  , 'N'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+);
+
+
+ALTER TABLE tb_doc_document ALTER COLUMN doc_id RESTART WITH 18;
+-- ---------------------------------------------------------------
+-- [2026-12-23] 개발 샘플 데이터 - 전자결재 미리보기 보완(양식 5종·결재선 JSON·참조함 7건·general 결재, 양식 재연결)
+-- 양식 ID 는 스크립트 기준(EXPENSE=3). 개발 DB 실측 ID 는 9.
+-- ---------------------------------------------------------------
+
+-- tb_aprv_form (5행)
+MERGE INTO tb_aprv_form (
+    aprv_form_id
+  , form_code
+  , form_nm
+  , aprv_type_code
+  , form_desc
+  , form_tmpl
+  , sort_ordr
+  , use_yn
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , default_line_json
+  , biz_link_type
+  , keep_years
+  , delegate_role
+)
+KEY (aprv_form_id)
+VALUES (
+    1
+  , 'GENERAL'
+  , '일반 품의서'
+  , 'WORK'
+  , '일반 업무 기안'
+  , NULL
+  , 1
+  , 'Y'
+  , '2026-11-22 11:59:11.934'
+  , 'system'
+  , '2026-12-23 10:58:09.852'
+  , 'SAMPLE_SEED'
+  , '[{"name": "기본 팀장 결재", "useCount": 41, "lastUsed": "2026-12-10", "defaultLine": true, "members": [{"type": "APPR", "name": "박민준", "userId": 1004}]}, {"name": "본부장 결재(경영기획 합의)", "useCount": 17, "lastUsed": "2026-12-03", "defaultLine": false, "members": [{"type": "APPR", "name": "박민준", "userId": 1004}, {"type": "AGREE", "name": "김서연", "userId": 1032}, {"type": "APPR", "name": "이도윤", "userId": 1006, "final": true, "proxyPlanned": true}]}]'
+  , NULL
+  , 5
+  , NULL
+),
+(
+    2
+  , 'LEAVE'
+  , '휴가 신청서'
+  , 'WORK'
+  , '휴가 신청 결재(최종 승인 시 휴가 신청 상태 동기화)'
+  , NULL
+  , 2
+  , 'Y'
+  , '2026-11-22 11:59:11.939'
+  , 'system'
+  , '2026-12-23 10:58:09.852'
+  , 'SAMPLE_SEED'
+  , '[{"name": "휴가 신청 결재", "useCount": 5, "lastUsed": "2026-11-20", "defaultLine": false, "members": [{"type": "APPR", "name": "박민준", "userId": 1004}]}]'
+  , 'LEAVE'
+  , NULL
+  , NULL
+),
+(
+    3
+  , 'EXPENSE'
+  , '지출 결의서'
+  , 'WORK'
+  , '업무 경비 지출 결의'
+  , NULL
+  , 3
+  , 'Y'
+  , '2026-12-23 10:58:09.851'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.851'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    10
+  , 'OVERTIME'
+  , '연장/휴일근무'
+  , 'WORK'
+  , '연장·휴일 근무 신청'
+  , NULL
+  , 4
+  , 'Y'
+  , '2026-12-23 10:58:09.851'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.851'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+),
+(
+    11
+  , 'IT_SUPPORT'
+  , 'IT/총무 지원'
+  , 'ETC'
+  , 'IT·총무 지원 요청'
+  , NULL
+  , 5
+  , 'Y'
+  , '2026-12-23 10:58:09.851'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.851'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+);
+
+
+-- tb_aprv_doc (78행)
+MERGE INTO tb_aprv_doc (
+    aprv_doc_id
+  , aprv_type_code
+  , resource_type
+  , resource_id
+  , title
+  , content
+  , urgent_yn
+  , status_code
+  , drafter_id
+  , version
+  , created_at
+  , created_by
+  , updated_at
+  , updated_by
+  , form_id
+  , doc_no
+  , draft_dept_id
+  , file_grp_id
+  , draft_dt
+  , comp_dt
+  , form_data_json
+  , curr_step_no
+  , tot_step_cnt
+)
+KEY (aprv_doc_id)
+VALUES (
+    900038
+  , 'WORK'
+  , NULL
+  , NULL
+  , '월간 업무 보고 결재'
+  , '2026년 12월 월간 업무 보고서를 결재 요청드립니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1002
+  , 0
+  , '2026-12-21 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.526'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-21 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900039
+  , 'ETC'
+  , NULL
+  , NULL
+  , '하반기 복지포인트 사용 품의'
+  , '복지포인트를 활용한 임직원 복지 항목 집행 품의입니다.'
+  , 'Y'
+  , 'PROGRESS'
+  , 1002
+  , 0
+  , '2026-12-21 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.527'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-21 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900040
+  , 'WORK'
+  , NULL
+  , NULL
+  , '11월 기술미팅 중식비 정산'
+  , '고객사 기술미팅 중식비 정산 품의입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1002
+  , 0
+  , '2026-12-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-04 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900041
+  , 'ETC'
+  , NULL
+  , NULL
+  , '디지털혁신팀 개발장비 구매 요청'
+  , '개발장비 교체 및 추가 구매 요청입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1002
+  , 0
+  , '2026-12-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900042
+  , 'ETC'
+  , NULL
+  , NULL
+  , '해외 교육 과정 참가 신청'
+  , '해외 교육 과정 참가 신청입니다.'
+  , 'N'
+  , 'REJECTED'
+  , 1002
+  , 0
+  , '2026-12-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-15 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900043
+  , 'WORK'
+  , NULL
+  , NULL
+  , '부서 워크숍 장소 대관'
+  , '부서 워크숍 장소 대관 품의입니다.'
+  , 'N'
+  , 'CANCEL'
+  , 1002
+  , 0
+  , '2026-12-14 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:15:49.529'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-14 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900044
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[긴급] WCPS 클라우드 인프라 증설'
+  , '목적: 포털 오픈 대비 DB/WAS 이중화
+예산: 월 2,400,000원
+세부: 별첨 견적서/구성도 참조'
+  , 'Y'
+  , 'PROGRESS'
+  , 1022
+  , 0
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.376'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 101
+  , NULL
+  , '2026-12-11 09:00:00.000'
+  , NULL
+  , '{"formName": "품의서"}'
+  , 1
+  , 1
+),
+(
+    900045
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[연차] 하계 잔여연차 사용'
+  , '12-21(월)~12-22(화) 2.0일 연차 신청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1023
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.379'
+  , 'SAMPLE_SEED'
+  , 2
+  , NULL
+  , 116
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , '{"formName": "휴가"}'
+  , 1
+  , 1
+),
+(
+    900046
+  , 'WORK'
+  , NULL
+  , NULL
+  , '12월 2주차 주말 서버 점검 연장근무'
+  , '주말 서버 점검 연장근무 4시간입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1024
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.851'
+  , 'SAMPLE_SEED'
+  , 10
+  , NULL
+  , 119
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , '{"formName": "연장근무"}'
+  , 1
+  , 1
+),
+(
+    900047
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '2027년 정보보안 모의훈련 계획 수립'
+  , '정보보안 모의훈련 계획 수립을 합의 요청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1029
+  , 0
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.383'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 117
+  , NULL
+  , '2026-12-08 09:00:00.000'
+  , NULL
+  , '{"formName": "품의서"}'
+  , 1
+  , 1
+),
+(
+    900048
+  , 'WORK'
+  , NULL
+  , NULL
+  , '11월 고객사 기술미팅 중식비 정산'
+  , '중식비 85,000원 정산 요청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1030
+  , 0
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.852'
+  , 'SAMPLE_SEED'
+  , 3
+  , NULL
+  , 117
+  , NULL
+  , '2026-12-09 09:00:00.000'
+  , NULL
+  , '{"formName": "지출"}'
+  , 1
+  , 1
+),
+(
+    900059
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[긴급] WCPS 클라우드 인프라 증설'
+  , '목적: 포털 오픈 대비 DB/WAS 이중화
+예산: 월 2,400,000원
+세부: 별첨 견적서/구성도 참조'
+  , 'Y'
+  , 'PROGRESS'
+  , 1022
+  , 0
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.377'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 101
+  , NULL
+  , '2026-12-11 09:00:00.000'
+  , NULL
+  , '{"formName": "품의서"}'
+  , 1
+  , 1
+),
+(
+    900060
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[긴급] WCPS 클라우드 인프라 증설'
+  , '목적: 포털 오픈 대비 DB/WAS 이중화
+예산: 월 2,400,000원
+세부: 별첨 견적서/구성도 참조'
+  , 'Y'
+  , 'PROGRESS'
+  , 1022
+  , 0
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.378'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 101
+  , NULL
+  , '2026-12-11 09:00:00.000'
+  , NULL
+  , '{"formName": "품의서"}'
+  , 1
+  , 1
+),
+(
+    900061
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[연차] 하계 잔여연차 사용'
+  , '12-21(월)~12-22(화) 2.0일 연차 신청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1023
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.380'
+  , 'SAMPLE_SEED'
+  , 2
+  , NULL
+  , 116
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , '{"formName": "휴가"}'
+  , 1
+  , 1
+),
+(
+    900062
+  , 'WORK'
+  , NULL
+  , NULL
+  , '[연차] 하계 잔여연차 사용'
+  , '12-21(월)~12-22(화) 2.0일 연차 신청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1023
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.381'
+  , 'SAMPLE_SEED'
+  , 2
+  , NULL
+  , 116
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , '{"formName": "휴가"}'
+  , 1
+  , 1
+),
+(
+    900063
+  , 'WORK'
+  , NULL
+  , NULL
+  , '12월 2주차 주말 서버 점검 연장근무'
+  , '주말 서버 점검 연장근무 4시간입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1024
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.851'
+  , 'SAMPLE_SEED'
+  , 10
+  , NULL
+  , 119
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , '{"formName": "연장근무"}'
+  , 1
+  , 1
+),
+(
+    900064
+  , 'WORK'
+  , NULL
+  , NULL
+  , '12월 2주차 주말 서버 점검 연장근무'
+  , '주말 서버 점검 연장근무 4시간입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1024
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.851'
+  , 'SAMPLE_SEED'
+  , 10
+  , NULL
+  , 119
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , '{"formName": "연장근무"}'
+  , 1
+  , 1
+),
+(
+    900065
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '2027년 정보보안 모의훈련 계획 수립'
+  , '정보보안 모의훈련 계획 수립을 합의 요청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1029
+  , 0
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.384'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 117
+  , NULL
+  , '2026-12-08 09:00:00.000'
+  , NULL
+  , '{"formName": "품의서"}'
+  , 1
+  , 1
+),
+(
+    900066
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '2027년 정보보안 모의훈련 계획 수립'
+  , '정보보안 모의훈련 계획 수립을 합의 요청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1029
+  , 0
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:52:05.385'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , 117
+  , NULL
+  , '2026-12-08 09:00:00.000'
+  , NULL
+  , '{"formName": "품의서"}'
+  , 1
+  , 1
+),
+(
+    900067
+  , 'WORK'
+  , NULL
+  , NULL
+  , '11월 고객사 기술미팅 중식비 정산'
+  , '중식비 85,000원 정산 요청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1030
+  , 0
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.852'
+  , 'SAMPLE_SEED'
+  , 3
+  , NULL
+  , 117
+  , NULL
+  , '2026-12-09 09:00:00.000'
+  , NULL
+  , '{"formName": "지출"}'
+  , 1
+  , 1
+),
+(
+    900068
+  , 'WORK'
+  , NULL
+  , NULL
+  , '11월 고객사 기술미팅 중식비 정산'
+  , '중식비 85,000원 정산 요청입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1030
+  , 0
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.852'
+  , 'SAMPLE_SEED'
+  , 3
+  , NULL
+  , 117
+  , NULL
+  , '2026-12-09 09:00:00.000'
+  , NULL
+  , '{"formName": "지출"}'
+  , 1
+  , 1
+),
+(
+    900086
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '운영 로그 조회 권한 신청'
+  , '장애 분석을 위해 운영 로그 조회 권한을 신청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1003
+  , 0
+  , '2026-11-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.679'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-17 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 2
+),
+(
+    900087
+  , 'WORK'
+  , NULL
+  , NULL
+  , '배포 일정 변경 요청'
+  , '11월 3주차 배포를 4주차로 변경 요청드립니다.'
+  , 'Y'
+  , 'PROGRESS'
+  , 1002
+  , 0
+  , '2026-11-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.680'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900088
+  , 'ETC'
+  , NULL
+  , NULL
+  , '보안 교육 참석 신청'
+  , '12월 보안 교육 참석을 신청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1004
+  , 0
+  , '2026-11-16 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.681'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-16 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900089
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '공통코드 수정 권한 신청'
+  , '공통코드 관리 화면의 수정 권한을 신청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1005
+  , 0
+  , '2026-11-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.682'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-15 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900090
+  , 'WORK'
+  , NULL
+  , NULL
+  , '월간 업무 보고 결재'
+  , '11월 월간 업무 보고서를 결재 요청드립니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1001
+  , 0
+  , '2026-11-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.682'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-17 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900091
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '사용자 관리 권한 재신청'
+  , '반려 사유를 보완해 다시 신청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1001
+  , 0
+  , '2026-11-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.683'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900092
+  , 'ETC'
+  , NULL
+  , NULL
+  , '교육 참석 신청'
+  , '정보보안 교육 참석을 신청합니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1001
+  , 0
+  , '2026-11-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.684'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-05 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900093
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '사용자 관리 권한 신청'
+  , '업무 필요로 신청합니다.'
+  , 'N'
+  , 'REJECTED'
+  , 1001
+  , 0
+  , '2026-11-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.684'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-03 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900094
+  , 'WORK'
+  , NULL
+  , NULL
+  , '코드 리뷰 요청 결재'
+  , '결제 모듈 개선 PR 검토 후 승인을 요청드립니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1003
+  , 0
+  , '2026-11-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.685'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-17 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900095
+  , 'WORK'
+  , NULL
+  , NULL
+  , '운영 배포 승인 요청'
+  , '11월 4주차 정기 배포 승인을 요청드립니다.'
+  , 'Y'
+  , 'PROGRESS'
+  , 1003
+  , 0
+  , '2026-11-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.685'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900096
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '운영 DB 조회 권한 신청'
+  , '장애 분석을 위해 운영 DB 조회 권한을 신청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1002
+  , 0
+  , '2026-11-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.686'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-17 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900097
+  , 'ETC'
+  , NULL
+  , NULL
+  , '교육 참석 신청'
+  , '클라우드 아키텍처 교육 참석을 신청합니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1002
+  , 0
+  , '2026-11-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.687'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-05 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900098
+  , 'ETC'
+  , NULL
+  , NULL
+  , '연차 휴가 신청'
+  , '12월 연차 휴가를 신청합니다.'
+  , 'Y'
+  , 'PROGRESS'
+  , 1002
+  , 0
+  , '2026-11-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.687'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900099
+  , 'ETC'
+  , NULL
+  , NULL
+  , '연차 휴가 신청'
+  , '12월 연차 휴가를 신청합니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1003
+  , 0
+  , '2026-11-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.688'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-17 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900100
+  , 'WORK'
+  , NULL
+  , NULL
+  , '업무용 소프트웨어 설치 요청'
+  , '개발 도구 설치를 요청드립니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1003
+  , 0
+  , '2026-11-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.689'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900101
+  , 'ETC'
+  , NULL
+  , NULL
+  , '교육 수강 신청'
+  , '정보보안 교육 수강을 신청합니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-05 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.689'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-05 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900102
+  , 'AUTH'
+  , NULL
+  , NULL
+  , 'VPN 권한 신청'
+  , '재택 근무용 VPN 권한을 신청합니다.'
+  , 'N'
+  , 'REJECTED'
+  , 1003
+  , 0
+  , '2026-11-03 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:55:02.690'
+  , 'SAMPLE_SEED'
+  , NULL
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-03 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900151
+  , 'WORK'
+  , NULL
+  , NULL
+  , '2027년 정보보안 모의훈련 계획 수립'
+  , '참조함 미리보기 샘플 문서입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1028
+  , 0
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.853'
+  , 'SAMPLE_SEED'
+  , 1
+  , 'D-20261208-0019'
+  , NULL
+  , NULL
+  , '2026-12-08 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 4
+),
+(
+    900152
+  , 'ETC'
+  , NULL
+  , NULL
+  , '연말 전산 장비 반납 일정 안내'
+  , '참조함 미리보기 샘플 문서입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1011
+  , 0
+  , '2026-12-10 13:20:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.854'
+  , 'SAMPLE_SEED'
+  , 1
+  , 'WCPS-총무-2026-0121'
+  , NULL
+  , NULL
+  , '2026-12-10 13:20:00.000'
+  , '2026-12-10 13:20:00.000'
+  , NULL
+  , 1
+  , 3
+),
+(
+    900153
+  , 'WORK'
+  , NULL
+  , NULL
+  , 'WCPS 포털 오픈 리허설 일정'
+  , '참조함 미리보기 샘플 문서입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1032
+  , 0
+  , '2026-12-02 18:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.855'
+  , 'SAMPLE_SEED'
+  , 1
+  , 'WCPS-기획-2026-0302'
+  , NULL
+  , NULL
+  , '2026-12-02 18:00:00.000'
+  , '2026-12-02 18:00:00.000'
+  , NULL
+  , 1
+  , 3
+),
+(
+    900154
+  , 'WORK'
+  , NULL
+  , NULL
+  , '사내 교육장 프로젝터 교체 품의'
+  , '참조함 미리보기 샘플 문서입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1009
+  , 0
+  , '2026-12-01 14:20:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.856'
+  , 'SAMPLE_SEED'
+  , 1
+  , 'D-20261201-0025'
+  , NULL
+  , NULL
+  , '2026-12-01 14:20:00.000'
+  , '2026-12-01 14:20:00.000'
+  , NULL
+  , 1
+  , 3
+),
+(
+    900155
+  , 'WORK'
+  , NULL
+  , NULL
+  , '사내 회의실 음향 설비 보강'
+  , '참조함 미리보기 샘플 문서입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1012
+  , 0
+  , '2026-11-28 11:10:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.856'
+  , 'SAMPLE_SEED'
+  , 1
+  , 'D-20261128-0020'
+  , NULL
+  , NULL
+  , '2026-11-28 11:10:00.000'
+  , '2026-11-28 11:10:00.000'
+  , NULL
+  , 1
+  , 3
+),
+(
+    900156
+  , 'WORK'
+  , NULL
+  , NULL
+  , '전산 자산 교체 계획 검토'
+  , '참조함 미리보기 샘플 문서입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1025
+  , 0
+  , '2026-11-25 16:40:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.857'
+  , 'SAMPLE_SEED'
+  , 1
+  , 'D-20261125-0018'
+  , NULL
+  , NULL
+  , '2026-11-25 16:40:00.000'
+  , '2026-11-25 16:40:00.000'
+  , NULL
+  , 1
+  , 3
+),
+(
+    900157
+  , 'WORK'
+  , NULL
+  , NULL
+  , '고객사 방문 일정 공유'
+  , '참조함 미리보기 샘플 문서입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1016
+  , 0
+  , '2026-11-20 09:30:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.858'
+  , 'SAMPLE_SEED'
+  , 1
+  , 'D-20261120-0016'
+  , NULL
+  , NULL
+  , '2026-11-20 09:30:00.000'
+  , '2026-11-20 09:30:00.000'
+  , NULL
+  , 1
+  , 3
+),
+(
+    900158
+  , 'WORK'
+  , NULL
+  , NULL
+  , '월간 업무 보고 결재'
+  , '2026년 12월 월간 업무 보고서를 결재 요청드립니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1003
+  , 0
+  , '2026-12-21 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.858'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-21 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900159
+  , 'ETC'
+  , NULL
+  , NULL
+  , '하반기 복지포인트 사용 품의'
+  , '복지포인트를 활용한 임직원 복지 항목 집행 품의입니다.'
+  , 'Y'
+  , 'PROGRESS'
+  , 1003
+  , 0
+  , '2026-12-21 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.858'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-21 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900160
+  , 'WORK'
+  , NULL
+  , NULL
+  , '11월 기술미팅 중식비 정산'
+  , '고객사 기술미팅 중식비 정산 품의입니다.'
+  , 'N'
+  , 'PROGRESS'
+  , 1003
+  , 0
+  , '2026-12-04 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.859'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-04 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900161
+  , 'ETC'
+  , NULL
+  , NULL
+  , '디지털혁신팀 개발장비 구매 요청'
+  , '개발장비 교체 및 추가 구매 요청입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.860'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900162
+  , 'ETC'
+  , NULL
+  , NULL
+  , '해외 교육 과정 참가 신청'
+  , '해외 교육 과정 참가 신청입니다.'
+  , 'N'
+  , 'REJECTED'
+  , 1003
+  , 0
+  , '2026-12-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.861'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-15 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900163
+  , 'WORK'
+  , NULL
+  , NULL
+  , '부서 워크숍 장소 대관'
+  , '부서 워크숍 장소 대관 품의입니다.'
+  , 'N'
+  , 'CANCEL'
+  , 1003
+  , 0
+  , '2026-12-14 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.862'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-14 09:00:00.000'
+  , NULL
+  , NULL
+  , 1
+  , 1
+),
+(
+    900164
+  , 'ETC'
+  , NULL
+  , NULL
+  , '결재 완료 이력 1'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-20 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.863'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-20 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900165
+  , 'WORK'
+  , NULL
+  , NULL
+  , '결재 완료 이력 2'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-19 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.863'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-19 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900166
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '결재 완료 이력 3'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.864'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900167
+  , 'ETC'
+  , NULL
+  , NULL
+  , '결재 완료 이력 4'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.864'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-17 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900168
+  , 'WORK'
+  , NULL
+  , NULL
+  , '결재 완료 이력 5'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-16 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.880'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-16 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900169
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '결재 완료 이력 6'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'Y'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.882'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-15 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900170
+  , 'ETC'
+  , NULL
+  , NULL
+  , '결재 완료 이력 7'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-14 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.883'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-14 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900171
+  , 'WORK'
+  , NULL
+  , NULL
+  , '결재 완료 이력 8'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-13 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.884'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-13 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900172
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '결재 완료 이력 9'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-12 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.885'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-12 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900173
+  , 'ETC'
+  , NULL
+  , NULL
+  , '결재 완료 이력 10'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.886'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-11 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900174
+  , 'WORK'
+  , NULL
+  , NULL
+  , '결재 완료 이력 11'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.886'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-10 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900175
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '결재 완료 이력 12'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.887'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-09 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900176
+  , 'ETC'
+  , NULL
+  , NULL
+  , '결재 완료 이력 13'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-08 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.887'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-08 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900177
+  , 'WORK'
+  , NULL
+  , NULL
+  , '결재 완료 이력 14'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-07 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.888'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-07 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900178
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '결재 완료 이력 15'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-12-06 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.888'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-06 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900179
+  , 'ETC'
+  , NULL
+  , NULL
+  , '결재 완료 이력 16'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-20 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.889'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-20 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900180
+  , 'WORK'
+  , NULL
+  , NULL
+  , '결재 완료 이력 17'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-19 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.890'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-19 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900181
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '결재 완료 이력 18'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-18 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.890'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-18 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900182
+  , 'ETC'
+  , NULL
+  , NULL
+  , '결재 완료 이력 19'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-17 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.891'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-17 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900183
+  , 'WORK'
+  , NULL
+  , NULL
+  , '결재 완료 이력 20'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-16 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.891'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-16 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900184
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '결재 완료 이력 21'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-15 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.892'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-15 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900185
+  , 'ETC'
+  , NULL
+  , NULL
+  , '결재 완료 이력 22'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-14 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.892'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-14 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900186
+  , 'WORK'
+  , NULL
+  , NULL
+  , '결재 완료 이력 23'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-13 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.893'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-13 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900187
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '결재 완료 이력 24'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-12 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.894'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-12 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900188
+  , 'ETC'
+  , NULL
+  , NULL
+  , '결재 완료 이력 25'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-11 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.894'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-11 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900189
+  , 'WORK'
+  , NULL
+  , NULL
+  , '결재 완료 이력 26'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-10 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.895'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-10 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+),
+(
+    900190
+  , 'AUTH'
+  , NULL
+  , NULL
+  , '결재 완료 이력 27'
+  , '완료된 결재 문서 미리보기 샘플입니다.'
+  , 'N'
+  , 'APPROVED'
+  , 1003
+  , 0
+  , '2026-11-09 09:00:00.000'
+  , 'SAMPLE_SEED'
+  , '2026-12-23 10:58:09.895'
+  , 'SAMPLE_SEED'
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-11-09 09:00:00.000'
+  , NULL
+  , NULL
+  , 2
+  , 2
+);
+
+
+-- tb_aprv_line (127행)
+MERGE INTO tb_aprv_line (
+    aprv_line_id
+  , aprv_doc_id
+  , approver_id
+  , step_no
+  , decision_code
+  , decision_comment
+  , decided_at
+  , created_at
+  , created_by
+  , appr_type_code
+  , act_user_id
+  , appr_dept_nm
+  , appr_pos_nm
+  , appr_stat_code
+  , proxy_yn
+  , delegate_yn
+  , read_yn
+)
+KEY (aprv_line_id)
+VALUES (
+    900041
+  , 900038
+  , 1004
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.527'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900042
+  , 900039
+  , 1004
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-21 09:00:00.000'
+  , '2026-12-23 10:15:49.527'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900043
+  , 900039
+  , 1006
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.527'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900044
+  , 900040
+  , 1013
+  , 1
+  , 'APPROVE'
+  , '합의 처리했습니다.'
+  , '2026-12-04 09:00:00.000'
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900045
+  , 900040
+  , 1021
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900046
+  , 900041
+  , 1004
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-18 09:00:00.000'
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900047
+  , 900041
+  , 1006
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-18 09:00:00.000'
+  , '2026-12-23 10:15:49.528'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900048
+  , 900042
+  , 1006
+  , 1
+  , 'REJECT'
+  , '예산 구분을 재확인해 주세요.'
+  , '2026-12-15 09:00:00.000'
+  , '2026-12-23 10:15:49.529'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'REJ'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900049
+  , 900043
+  , 1004
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.529'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900050
+  , 900044
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.529'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900051
+  , 900045
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.530'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900052
+  , 900046
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.530'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900053
+  , 900047
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.531'
+  , 'SAMPLE_SEED'
+  , 'AGREE'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900054
+  , 900048
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:15:49.531'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'Y'
+  , 'N'
+  , 'N'
+),
+(
+    900065
+  , 900059
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.378'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900066
+  , 900060
+  , 1003
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.378'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900067
+  , 900061
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.380'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900068
+  , 900062
+  , 1003
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.381'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900069
+  , 900063
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.382'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900070
+  , 900064
+  , 1003
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.383'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900071
+  , 900065
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.384'
+  , 'SAMPLE_SEED'
+  , 'AGREE'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900072
+  , 900066
+  , 1003
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.385'
+  , 'SAMPLE_SEED'
+  , 'AGREE'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900073
+  , 900067
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.386'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'Y'
+  , 'N'
+  , 'N'
+),
+(
+    900074
+  , 900068
+  , 1003
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:52:05.387'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'Y'
+  , 'N'
+  , 'N'
+),
+(
+    900093
+  , 900086
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.679'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900094
+  , 900086
+  , 1004
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.679'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900095
+  , 900087
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.680'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900096
+  , 900088
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.681'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900097
+  , 900089
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.682'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900098
+  , 900090
+  , 1004
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.683'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900099
+  , 900091
+  , 1005
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.683'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900100
+  , 900092
+  , 1004
+  , 1
+  , 'APPROVE'
+  , '승인합니다.'
+  , '2026-11-06 10:00:00.000'
+  , '2026-12-23 10:55:02.684'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900101
+  , 900093
+  , 1004
+  , 1
+  , 'REJECT'
+  , '필요 사유를 구체화해 주세요.'
+  , '2026-11-04 10:00:00.000'
+  , '2026-12-23 10:55:02.684'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'REJ'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900102
+  , 900094
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.685'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900103
+  , 900095
+  , 1002
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.686'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900104
+  , 900096
+  , 1004
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.686'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900105
+  , 900097
+  , 1004
+  , 1
+  , 'APPROVE'
+  , '승인합니다.'
+  , '2026-11-06 10:00:00.000'
+  , '2026-12-23 10:55:02.687'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900106
+  , 900098
+  , 1003
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.687'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900107
+  , 900099
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.688'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900108
+  , 900100
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:55:02.689'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900109
+  , 900101
+  , 1001
+  , 1
+  , 'APPROVE'
+  , '승인합니다.'
+  , '2026-11-06 10:00:00.000'
+  , '2026-12-23 10:55:02.690'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900110
+  , 900102
+  , 1004
+  , 1
+  , 'REJECT'
+  , '필요 사유를 구체화해 주세요.'
+  , '2026-11-04 10:00:00.000'
+  , '2026-12-23 10:55:02.690'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'REJ'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900219
+  , 900151
+  , 1021
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.853'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900220
+  , 900151
+  , 1001
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.853'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900221
+  , 900151
+  , 1002
+  , 3
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.853'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900222
+  , 900151
+  , 1003
+  , 4
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.853'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900223
+  , 900152
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.854'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900224
+  , 900152
+  , 1002
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.854'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900225
+  , 900152
+  , 1003
+  , 3
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.854'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900226
+  , 900153
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.855'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900227
+  , 900153
+  , 1002
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.855'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900228
+  , 900153
+  , 1003
+  , 3
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.855'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900229
+  , 900154
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.855'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900230
+  , 900154
+  , 1002
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.855'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900231
+  , 900154
+  , 1003
+  , 3
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.855'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900232
+  , 900155
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.856'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900233
+  , 900155
+  , 1002
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.856'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900234
+  , 900155
+  , 1003
+  , 3
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.856'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900235
+  , 900156
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.857'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900236
+  , 900156
+  , 1002
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.857'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900237
+  , 900156
+  , 1003
+  , 3
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.857'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900238
+  , 900157
+  , 1001
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.857'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900239
+  , 900157
+  , 1002
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.857'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900240
+  , 900157
+  , 1003
+  , 3
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.858'
+  , 'SAMPLE_SEED'
+  , 'CC'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'Y'
+),
+(
+    900241
+  , 900158
+  , 1004
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.858'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900242
+  , 900159
+  , 1004
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-21 10:00:00.000'
+  , '2026-12-23 10:58:09.859'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900243
+  , 900159
+  , 1006
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.859'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900244
+  , 900160
+  , 1013
+  , 1
+  , 'APPROVE'
+  , '합의 처리했습니다.'
+  , '2026-12-07 10:00:00.000'
+  , '2026-12-23 10:58:09.859'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900245
+  , 900160
+  , 1021
+  , 2
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.860'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'WAIT'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900246
+  , 900161
+  , 1004
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-18 10:00:00.000'
+  , '2026-12-23 10:58:09.861'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900247
+  , 900161
+  , 1006
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-19 10:00:00.000'
+  , '2026-12-23 10:58:09.861'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900248
+  , 900162
+  , 1006
+  , 1
+  , 'REJECT'
+  , '예산 구분을 재확인해 주세요.'
+  , '2026-12-15 10:00:00.000'
+  , '2026-12-23 10:58:09.861'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'REJ'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900249
+  , 900163
+  , 1004
+  , 1
+  , NULL
+  , NULL
+  , NULL
+  , '2026-12-23 10:58:09.862'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'READY'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900250
+  , 900164
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.863'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900251
+  , 900164
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.863'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900252
+  , 900165
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.863'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900253
+  , 900165
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.863'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900254
+  , 900166
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.864'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900255
+  , 900166
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.864'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900256
+  , 900167
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.865'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900257
+  , 900167
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.877'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900258
+  , 900168
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.882'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900259
+  , 900168
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.882'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900260
+  , 900169
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.883'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900261
+  , 900169
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.883'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900262
+  , 900170
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.884'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900263
+  , 900170
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.884'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900264
+  , 900171
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.885'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900265
+  , 900171
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.885'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900266
+  , 900172
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.885'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900267
+  , 900172
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.885'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900268
+  , 900173
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.886'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900269
+  , 900173
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.886'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900270
+  , 900174
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.886'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900271
+  , 900174
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.886'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900272
+  , 900175
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.887'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900273
+  , 900175
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.887'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900274
+  , 900176
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.887'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900275
+  , 900176
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.888'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900276
+  , 900177
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.888'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900277
+  , 900177
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.888'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900278
+  , 900178
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.889'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900279
+  , 900178
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.889'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900280
+  , 900179
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.889'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900281
+  , 900179
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.889'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900282
+  , 900180
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.890'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900283
+  , 900180
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.890'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900284
+  , 900181
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.890'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900285
+  , 900181
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.890'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900286
+  , 900182
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.891'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900287
+  , 900182
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.891'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900288
+  , 900183
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.891'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900289
+  , 900183
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.892'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900290
+  , 900184
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.892'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900291
+  , 900184
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.892'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900292
+  , 900185
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.893'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900293
+  , 900185
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.893'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900294
+  , 900186
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.893'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900295
+  , 900186
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.893'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900296
+  , 900187
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.894'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900297
+  , 900187
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.894'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900298
+  , 900188
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.894'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900299
+  , 900188
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.894'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900300
+  , 900189
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.895'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900301
+  , 900189
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.895'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900302
+  , 900190
+  , 1021
+  , 1
+  , 'APPROVE'
+  , NULL
+  , '2026-12-10 10:00:00.000'
+  , '2026-12-23 10:58:09.895'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+),
+(
+    900303
+  , 900190
+  , 1005
+  , 2
+  , 'APPROVE'
+  , NULL
+  , '2026-12-11 10:00:00.000'
+  , '2026-12-23 10:58:09.895'
+  , 'SAMPLE_SEED'
+  , 'APPR'
+  , NULL
+  , NULL
+  , NULL
+  , 'APPR'
+  , 'N'
+  , 'N'
+  , 'N'
+);
+
+
 ALTER TABLE tb_sys ALTER COLUMN sys_id RESTART WITH 10;
 ALTER TABLE tb_dept ALTER COLUMN dept_id RESTART WITH 120;
 ALTER TABLE tb_ntcn_tmpl ALTER COLUMN ntcn_tmpl_id RESTART WITH 50003;
@@ -78800,7 +92430,7 @@ ALTER TABLE tb_dev_milestone ALTER COLUMN ms_id RESTART WITH 920507;
 ALTER TABLE tb_dev_build ALTER COLUMN build_id RESTART WITH 920606;
 ALTER TABLE tb_faq ALTER COLUMN faq_id RESTART WITH 930211;
 ALTER TABLE tb_banner ALTER COLUMN banner_id RESTART WITH 930306;
-ALTER TABLE tb_aprv_form ALTER COLUMN aprv_form_id RESTART WITH 4;
+ALTER TABLE tb_aprv_form ALTER COLUMN aprv_form_id RESTART WITH 12;
 ALTER TABLE tb_meet_room ALTER COLUMN room_id RESTART WITH 4;
 ALTER TABLE tb_employee ALTER COLUMN employee_id RESTART WITH 900034;
 ALTER TABLE tb_sys_config ALTER COLUMN config_id RESTART WITH 12;
@@ -78812,12 +92442,12 @@ ALTER TABLE tb_cmmn_code_grp ALTER COLUMN code_grp_id RESTART WITH 1085;
 ALTER TABLE tb_cmmn_msg ALTER COLUMN cmmn_msg_id RESTART WITH 10006;
 ALTER TABLE tb_file_policy ALTER COLUMN file_policy_id RESTART WITH 30002;
 ALTER TABLE tb_file_grp ALTER COLUMN file_grp_id RESTART WITH 900004;
-ALTER TABLE tb_board ALTER COLUMN board_id RESTART WITH 8;
+ALTER TABLE tb_board ALTER COLUMN board_id RESTART WITH 9;
 ALTER TABLE tb_biz_calendar ALTER COLUMN cal_id RESTART WITH 900028;
 ALTER TABLE tb_category ALTER COLUMN category_id RESTART WITH 5;
 ALTER TABLE tb_batch_job ALTER COLUMN job_id RESTART WITH 8;
 ALTER TABLE tb_ops_check ALTER COLUMN check_id RESTART WITH 6;
-ALTER TABLE tb_notice ALTER COLUMN notice_id RESTART WITH 900031;
+ALTER TABLE tb_notice ALTER COLUMN notice_id RESTART WITH 900089;
 ALTER TABLE tb_std_term ALTER COLUMN term_id RESTART WITH 910114;
 ALTER TABLE tb_user ALTER COLUMN user_id RESTART WITH 1103;
 ALTER TABLE tb_author_menu ALTER COLUMN author_menu_id RESTART WITH 10476;
@@ -78829,11 +92459,11 @@ ALTER TABLE tb_user_group_auth ALTER COLUMN user_group_auth_id RESTART WITH 9000
 ALTER TABLE tb_file_policy_ext ALTER COLUMN file_policy_ext_id RESTART WITH 13;
 ALTER TABLE tb_batch_run ALTER COLUMN run_id RESTART WITH 930409;
 ALTER TABLE tb_user_author ALTER COLUMN user_author_id RESTART WITH 105;
-ALTER TABLE tb_ntcn_his ALTER COLUMN ntcn_his_id RESTART WITH 940107;
+ALTER TABLE tb_ntcn_his ALTER COLUMN ntcn_his_id RESTART WITH 940133;
 ALTER TABLE tb_sys_log ALTER COLUMN log_seq RESTART WITH 1000000;
 ALTER TABLE tb_user_group_member ALTER COLUMN user_group_member_id RESTART WITH 900025;
-ALTER TABLE tb_board_post ALTER COLUMN post_id RESTART WITH 960031;
-ALTER TABLE tb_personal_schedule ALTER COLUMN schedule_id RESTART WITH 900181;
+ALTER TABLE tb_board_post ALTER COLUMN post_id RESTART WITH 960393;
+ALTER TABLE tb_personal_schedule ALTER COLUMN schedule_id RESTART WITH 900236;
 ALTER TABLE tb_user_transfer ALTER COLUMN transfer_id RESTART WITH 900016;
 ALTER TABLE tb_aprv_doc ALTER COLUMN aprv_doc_id RESTART WITH 960351;
 ALTER TABLE tb_user_leave ALTER COLUMN leave_id RESTART WITH 900009;
@@ -78846,5 +92476,117 @@ ALTER TABLE tb_dept_manager ALTER COLUMN manager_id RESTART WITH 930105;
 ALTER TABLE tb_svc_request ALTER COLUMN svc_req_id RESTART WITH 940007;
 ALTER TABLE tb_inquiry ALTER COLUMN inquiry_id RESTART WITH 930506;
 ALTER TABLE tb_aprv_line ALTER COLUMN aprv_line_id RESTART WITH 960371;
+ALTER TABLE tb_event ALTER COLUMN event_id RESTART WITH 29;
+ALTER TABLE tb_event_application ALTER COLUMN application_id RESTART WITH 19;
+ALTER TABLE tb_board_comment ALTER COLUMN comment_id RESTART WITH 9;
 ALTER TABLE tb_leave_request ALTER COLUMN leave_req_id RESTART WITH 900509;
-ALTER TABLE tb_survey_event_rsp ALTER COLUMN rsp_id RESTART WITH 123;
+ALTER TABLE tb_survey_event_rsp ALTER COLUMN rsp_id RESTART WITH 1018;
+
+-- [2026-12-23] general(1003) 결재 대기함 샘플: 긴급 3 · 결재 5 · 합의 3 · 대결 3 · 지연 1 (SAMPLE_SEED 보정)
+UPDATE tb_aprv_doc SET urgent_yn = 'Y', created_at = '2026-12-22 09:00:00', draft_dt = '2026-12-22 09:00:00' WHERE aprv_doc_id = 900060;
+UPDATE tb_aprv_doc SET urgent_yn = 'Y', created_at = '2026-11-18 09:00:00', draft_dt = '2026-11-18 09:00:00' WHERE aprv_doc_id = 900098;
+UPDATE tb_aprv_doc SET urgent_yn = 'N', created_at = '2026-12-21 09:00:00', draft_dt = '2026-12-21 09:00:00' WHERE aprv_doc_id = 900062;
+UPDATE tb_aprv_doc SET urgent_yn = 'N', created_at = '2026-12-22 14:00:00', draft_dt = '2026-12-22 14:00:00' WHERE aprv_doc_id = 900064;
+UPDATE tb_aprv_doc SET urgent_yn = 'N', created_at = '2026-12-21 16:30:00', draft_dt = '2026-12-21 16:30:00' WHERE aprv_doc_id = 900068;
+UPDATE tb_aprv_doc SET urgent_yn = 'Y', created_at = '2026-12-21 11:00:00', draft_dt = '2026-12-21 11:00:00' WHERE aprv_doc_id = 900066;
+UPDATE tb_aprv_line SET appr_type_code = 'APPR',  proxy_yn = 'N', appr_stat_code = 'WAIT' WHERE aprv_doc_id IN (900060, 900098, 900064) AND approver_id = 1003;
+UPDATE tb_aprv_line SET appr_type_code = 'APPR',  proxy_yn = 'Y', appr_stat_code = 'WAIT' WHERE aprv_doc_id IN (900062, 900068) AND approver_id = 1003;
+UPDATE tb_aprv_line SET appr_type_code = 'AGREE', proxy_yn = 'N', appr_stat_code = 'WAIT' WHERE aprv_doc_id = 900066 AND approver_id = 1003;
+MERGE INTO tb_aprv_doc (aprv_doc_id, aprv_type_code, title, content, urgent_yn, status_code, drafter_id, created_at, created_by, updated_by, draft_dt, curr_step_no, tot_step_cnt, form_id) KEY (aprv_doc_id) VALUES (900193, 'WORK', '2027년 상반기 예산안 합의 요청', '2027년 상반기 부서별 예산안에 대한 합의를 요청드립니다.', 'N', 'PROGRESS', 1013, '2026-12-22 10:30:00', 'SAMPLE_SEED', 'SAMPLE_SEED', '2026-12-22 10:30:00', 1, 1, (SELECT aprv_form_id FROM tb_aprv_form WHERE form_code = 'GENERAL'));
+MERGE INTO tb_aprv_line (aprv_line_id, aprv_doc_id, approver_id, step_no, created_by, appr_stat_code, appr_type_code, proxy_yn) KEY (aprv_line_id) VALUES (900306, 900193, 1003, 1, 'SAMPLE_SEED', 'WAIT', 'AGREE', 'N');
+MERGE INTO tb_aprv_doc (aprv_doc_id, aprv_type_code, title, content, urgent_yn, status_code, drafter_id, created_at, created_by, updated_by, draft_dt, curr_step_no, tot_step_cnt, form_id) KEY (aprv_doc_id) VALUES (900194, 'WORK', '신규 서비스 오픈 일정 합의 요청', '신규 서비스 오픈 일정 조율 결과에 대한 합의 요청입니다.', 'N', 'PROGRESS', 1025, '2026-12-21 15:00:00', 'SAMPLE_SEED', 'SAMPLE_SEED', '2026-12-21 15:00:00', 1, 1, (SELECT aprv_form_id FROM tb_aprv_form WHERE form_code = 'GENERAL'));
+MERGE INTO tb_aprv_line (aprv_line_id, aprv_doc_id, approver_id, step_no, created_by, appr_stat_code, appr_type_code, proxy_yn) KEY (aprv_line_id) VALUES (900307, 900194, 1003, 1, 'SAMPLE_SEED', 'WAIT', 'AGREE', 'Y');
+
+-- [샘플] 게시판 역할별 기본 권한(tb_board_author) - 읽기/쓰기/댓글/관리
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'FREE' AND g.author_grp_code = 'SYS_ADMIN';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'FREE' AND g.author_grp_code = 'CONTENT_MGR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'FREE' AND g.author_grp_code = 'DEPT_MANAGER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'FREE' AND g.author_grp_code = 'GEN_USER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'FREE' AND g.author_grp_code = 'DEVELOPER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'FREE' AND g.author_grp_code = 'AUDITOR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'FREE' AND g.author_grp_code = 'EXT_PARTNER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'QNA' AND g.author_grp_code = 'SYS_ADMIN';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'QNA' AND g.author_grp_code = 'CONTENT_MGR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'QNA' AND g.author_grp_code = 'DEPT_MANAGER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'QNA' AND g.author_grp_code = 'GEN_USER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'QNA' AND g.author_grp_code = 'DEVELOPER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'QNA' AND g.author_grp_code = 'AUDITOR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'QNA' AND g.author_grp_code = 'EXT_PARTNER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'DEPT' AND g.author_grp_code = 'SYS_ADMIN';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'DEPT' AND g.author_grp_code = 'CONTENT_MGR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'DEPT' AND g.author_grp_code = 'DEPT_MANAGER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'DEPT' AND g.author_grp_code = 'GEN_USER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'DEPT' AND g.author_grp_code = 'DEVELOPER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'DEPT' AND g.author_grp_code = 'AUDITOR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_GALLERY' AND g.author_grp_code = 'SYS_ADMIN';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_GALLERY' AND g.author_grp_code = 'CONTENT_MGR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_GALLERY' AND g.author_grp_code = 'DEPT_MANAGER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_GALLERY' AND g.author_grp_code = 'GEN_USER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_GALLERY' AND g.author_grp_code = 'DEVELOPER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_GALLERY' AND g.author_grp_code = 'AUDITOR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_GALLERY' AND g.author_grp_code = 'EXT_PARTNER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_LIBRARY' AND g.author_grp_code = 'SYS_ADMIN';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_LIBRARY' AND g.author_grp_code = 'CONTENT_MGR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_LIBRARY' AND g.author_grp_code = 'DEPT_MANAGER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_LIBRARY' AND g.author_grp_code = 'GEN_USER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_LIBRARY' AND g.author_grp_code = 'DEVELOPER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_LIBRARY' AND g.author_grp_code = 'AUDITOR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_LIBRARY' AND g.author_grp_code = 'EXT_PARTNER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_NOTICE' AND g.author_grp_code = 'SYS_ADMIN';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_NOTICE' AND g.author_grp_code = 'CONTENT_MGR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_NOTICE' AND g.author_grp_code = 'DEPT_MANAGER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_NOTICE' AND g.author_grp_code = 'GEN_USER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_NOTICE' AND g.author_grp_code = 'DEVELOPER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_NOTICE' AND g.author_grp_code = 'AUDITOR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_NOTICE' AND g.author_grp_code = 'EXT_PARTNER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_EVENT' AND g.author_grp_code = 'SYS_ADMIN';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_EVENT' AND g.author_grp_code = 'CONTENT_MGR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_EVENT' AND g.author_grp_code = 'DEPT_MANAGER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_EVENT' AND g.author_grp_code = 'GEN_USER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_EVENT' AND g.author_grp_code = 'DEVELOPER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_EVENT' AND g.author_grp_code = 'AUDITOR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_SURVEY' AND g.author_grp_code = 'SYS_ADMIN';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','Y','Y','Y', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_SURVEY' AND g.author_grp_code = 'CONTENT_MGR';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_SURVEY' AND g.author_grp_code = 'DEPT_MANAGER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_SURVEY' AND g.author_grp_code = 'GEN_USER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_SURVEY' AND g.author_grp_code = 'DEVELOPER';
+MERGE INTO tb_board_author (board_id, author_grp_id, read_yn, write_yn, comment_yn, manage_yn, created_by, updated_by) KEY (board_id, author_grp_id) SELECT b.board_id, g.author_grp_id, 'Y','N','N','N', 'SAMPLE_SEED', 'SAMPLE_SEED' FROM tb_board b, tb_author_grp g WHERE b.board_code = 'BRD_SURVEY' AND g.author_grp_code = 'AUDITOR';
+
+
+-- 2026.12.28 거래처 구분 기준값. H2 시드의 기존 명시 PK와 충돌하지 않는 예약 범위를 사용한다.
+MERGE INTO tb_cmmn_code_grp (code_grp_id, sys_id, code_grp_code, code_grp_nm, created_by, updated_by)
+KEY (sys_id, code_grp_code)
+SELECT 3900000100, sys_id, 'BP_TYPE', '거래처 구분', 'SYSTEM', 'SYSTEM' FROM tb_sys WHERE sys_code = 'WCP';
+
+MERGE INTO tb_cmmn_code (cmmn_code_id, code_grp_id, code_val, code_nm, sort_ordr, created_by, updated_by)
+KEY (code_grp_id, code_val)
+SELECT 3900000100 + x.sort_order, g.code_grp_id, x.code_value, x.code_name, x.sort_order, 'SYSTEM', 'SYSTEM'
+FROM tb_cmmn_code_grp g JOIN tb_sys s ON s.sys_id = g.sys_id
+CROSS JOIN (VALUES ('CUSTOMER','매출처',1), ('SUPPLIER','매입처',2), ('BOTH','매출·매입',3)) x(code_value, code_name, sort_order)
+WHERE s.sys_code = 'WCP' AND g.code_grp_code = 'BP_TYPE';
+
+-- 2026-12-28 OAM_BAK_MGT 화면 폐기. 메뉴 권한과 감사 이력 참조를 보존하는 논리 삭제.
+UPDATE tb_menu
+   SET display_yn = 'N', use_yn = 'N'
+ WHERE menu_code = 'OAM_BAK_MGT'
+   AND sys_id = (SELECT sys_id FROM tb_sys WHERE sys_code = 'WCP')
+   AND (display_yn <> 'N' OR use_yn <> 'N');
+
+-- 2026-12-29 거래처 조회 메뉴와 결재 양식(BP_REQ). 원본: CHANGESQL_2026-12.sql (생성기 입력 누락으로 직접 보완)
+INSERT INTO tb_menu (menu_id, sys_id, parent_menu_id, menu_code, menu_nm, menu_type_code, menu_url, sort_ordr, display_yn, use_yn, portal_type_code, created_by, updated_by)
+SELECT 108013000, sys_id, 211000000, 'MYW_BP_INQ', '거래처 조회', 'main', '/pages/myw/partner-inq.html', 4, 'Y', 'Y', 'USER', 'menu-patch', 'menu-patch'
+  FROM tb_sys WHERE sys_code = 'WCP' AND NOT EXISTS (SELECT 1 FROM tb_menu WHERE menu_id = 108013000 OR menu_code = 'MYW_BP_INQ');
+INSERT INTO tb_author_menu (author_menu_id, author_grp_id, menu_id, inquire_yn, create_yn, update_yn, delete_yn, export_yn, created_by, updated_by)
+SELECT 3900000200 + g.author_grp_id, g.author_grp_id, 108013000, 'Y', 'N', 'N', 'N', 'N', 'menu-patch-user', 'menu-patch-user'
+  FROM tb_author_grp g
+ WHERE g.author_grp_code IN ('SYS_ADMIN', 'GEN_USER', 'DEVELOPER', 'STD_STEWARD')
+   AND NOT EXISTS (SELECT 1 FROM tb_author_menu b WHERE b.menu_id = 108013000 AND b.author_grp_id = g.author_grp_id);
+INSERT INTO tb_aprv_form (aprv_form_id, form_code, form_nm, aprv_type_code, form_desc, sort_ordr, use_yn, default_line_json, created_by, updated_by)
+SELECT 3900000200, 'BP_REQ', '거래처 등록·변경 요청', 'WORK', '거래처 조회 화면 전용 결재 양식', 90, 'Y',
+       CONCAT('[{"defaultLine":true,"members":[{"userId":', x.user_id, ',"type":"APPR"}]}]'), 'bp-req-seed', 'bp-req-seed'
+  FROM (SELECT MIN(u.user_id) AS user_id
+          FROM tb_user u
+          JOIN tb_user_author ua ON ua.user_id = u.user_id
+          JOIN tb_author_grp g ON g.author_grp_id = ua.author_grp_id
+         WHERE g.author_grp_code = 'SYS_ADMIN' AND u.use_yn = 'Y' AND u.status_code = 'ACTIVE') x
+ WHERE x.user_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tb_aprv_form WHERE form_code = 'BP_REQ');

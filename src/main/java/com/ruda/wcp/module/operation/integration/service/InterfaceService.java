@@ -8,13 +8,13 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
 import com.ruda.wcp.global.exception.*;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.DateTimeUtils;
 import com.ruda.wcp.global.util.MaskingUtils;
 import com.ruda.wcp.module.operation.integration.dto.InterfaceDtos.*;
 import com.ruda.wcp.module.operation.integration.mapper.InterfaceMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 import lombok.RequiredArgsConstructor;
 import com.ruda.wcp.global.validation.YesNo;
 

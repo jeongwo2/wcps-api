@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    파일명      : AttachmentMapper.xml
+    프로그램 목적: 게시판·공지 첨부파일
+    변경이력    : 2026.12.29 WCPS 게시판·공지 포털 설계 구현
+-->
+<mapper namespace="com.ruda.wcp.module.content.attachment.mapper.AttachmentMapper">
+
+    <!--
+    .쿼리 Id : insertGroup / linkGroup
+    .목적    : 업로드 묶음 생성과 게시글 연결
+    .사용처  : AttachmentService
+    .Request : refType, refId, createdBy
+    -->
+    <insert id="insertGroup" useGeneratedKeys="true" keyProperty="fileGrpId" keyColumn="file_grp_id">
+        /* insertGroup: 첨부 묶음 생성 - 값: refType, refId, createdBy */
+        INSERT INTO tb_file_grp (sys_id, ref_type, ref_id, created_by)   /* [파일 그룹] */
+        VALUES (<include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>, #{refType}, #{refId}, #{createdBy})
+    </insert>
+    <select id="selectGroup" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectGroup: 첨부 묶음 1건 - 조건: fileGrpId, 시스템 */
+        SELECT file_grp_id, ref_type, ref_id, created_by FROM tb_file_grp
+         WHERE file_grp_id = #{fileGrpId}
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
+    </select>
+    <update id="linkGroup">
+        /* linkGroup: 첨부 묶음 소유 자원 기록 - 조건: fileGrpId */
+        UPDATE tb_file_grp SET ref_type = #{refType}, ref_id = #{refId} WHERE file_grp_id = #{fileGrpId}
+    </update>
+    <!--
+    .쿼리 Id : insertFile / selectFiles / selectFile
+    .목적    : 파일 메타 저장과 조회(삭제 제외)
+    .사용처  : AttachmentService, AttachmentDownloadService
+    -->
+    <insert id="insertFile" useGeneratedKeys="true" keyProperty="fileId" keyColumn="file_id">
+        /* insertFile: 파일 등록 - 값: 업로드 결과 */
+        INSERT INTO tb_file (file_grp_id, file_sort_ordr, orgnl_file_nm, srvr_file_nm, storage_key, file_sz_cnt, file_extn
+             , mime_type, sha256_hash, created_by, updated_by)
+        VALUES (#{fileGrpId}, #{sortOrdr}, #{orgnlFileNm}, #{storageKey}, #{storageKey}, #{fileSzCnt}, #{fileExtn}
+             , #{mimeType}, #{sha256}, #{createdBy}, #{createdBy})
+    </insert>
+    <sql id="fileColumns">file_id, file_grp_id, orgnl_file_nm, storage_key, file_sz_cnt, file_extn, mime_type, scan_status_code</sql>
+    <select id="selectFiles" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectFiles: 묶음의 파일 - 조건: fileGrpId, 정상, 감염 제외 */
+        SELECT <include refid="fileColumns"/> FROM tb_file
+         WHERE file_grp_id = #{fileGrpId} AND del_yn = 'N' AND file_status_code = 'ACTIVE' AND scan_status_code &lt;&gt; 'INFECTED'
+         ORDER BY file_sort_ordr, file_id
+    </select>
+    <select id="selectFile" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectFile: 파일 1건 - 조건: fileId, 정상 */
+        SELECT <include refid="fileColumns"/> FROM tb_file
+         WHERE file_id = #{fileId} AND del_yn = 'N' AND file_status_code = 'ACTIVE'
+    </select>
+    <update id="softDeleteFilesExcept">
+        /* softDeleteFilesExcept: 남기지 않는 파일 논리 삭제 - 조건: fileGrpId, keepIds */
+        UPDATE tb_file SET del_yn = 'Y', updated_at = CURRENT_TIMESTAMP(3) WHERE file_grp_id = #{fileGrpId}
+        <if test="keepIds != null and keepIds.size() > 0">
+           AND file_id NOT IN <foreach collection="keepIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+    </update>
+    <update id="increaseDownloadCount">
+        /* increaseDownloadCount: 다운로드 수 - 조건: fileId */
+        UPDATE tb_file SET dwn_cnt = dwn_cnt + 1, updated_at = updated_at WHERE file_id = #{fileId}
+    </update>
+    <!--
+    .쿼리 Id : selectNoticeIds / selectPostIds
+    .목적    : 이 첨부 묶음을 쓰는 공지·게시글(다운로드 권한 판정)
+    .사용처  : AttachmentDownloadService
+    -->
+    <select id="selectNoticeIds" resultType="long">
+        /* selectNoticeIds: 첨부를 쓰는 공지 - 조건: fileGrpId */
+        SELECT notice_id FROM tb_notice WHERE file_grp_id = #{fileGrpId}
+    </select>
+    <select id="selectPostIds" resultType="long">
+        /* selectPostIds: 첨부를 쓰는 게시글 - 조건: fileGrpId */
+        SELECT post_id FROM tb_board_post WHERE file_grp_id = #{fileGrpId}
+    </select>
+</mapper>
+
+<!--
+[코드 리뷰]
+- 기능: 첨부 메타 관리. 데이터 흐름: 업로드 → 묶음/파일 → 연결.
+[초보자 핵심 개념]
+1) 동적 IN : foreach 로 목록을 안전하게 바인딩한다.
+2) #{} 바인딩 : 값이 SQL 로 해석되지 않는다.
+-->

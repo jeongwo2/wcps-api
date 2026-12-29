@@ -22,7 +22,7 @@ import com.ruda.wcp.module.access.usergroup.dto.admin.GroupAdminResponses.SyncPe
 import com.ruda.wcp.module.access.usergroup.dto.admin.GroupAdminResponses.SyncPreview;
 import com.ruda.wcp.module.access.usergroup.dto.admin.GroupAdminResponses.SyncResult;
 import com.ruda.wcp.module.access.usergroup.mapper.UserGroupAdminMapper;
-import com.ruda.wcp.shared.history.HistoryRecorder;
+import com.ruda.wcp.global.audit.HistoryRecorder;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

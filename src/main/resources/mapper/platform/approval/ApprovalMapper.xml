@@ -28,11 +28,7 @@
       , d.updated_by                                                 /* 수정자 */
     </sql>
 
-    <select id="selectApprovers" resultType="com.ruda.wcp.global.util.CamelHashMap">
-        SELECT u.user_id                                             /* 결재자 후보 사용자 ID */
-             , COALESCE(ue.employee_nm, u.user_nm) AS user_nm                                             /* 사용자명 */
-             , COALESCE(d.dept_nm, '') AS dept_nm                    /* 부서명 */
-             , COALESCE(pc.code_nm, ue.position_code, u.position_code, '') AS position_nm /* 직급명(공통코드) */
+    <sql id="approverCandidateFrom">
           FROM tb_user u                                             /* [사용자] */
           LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id /* [직원] */
           LEFT JOIN tb_dept d ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)   /* [부서] 소속 부서 */
@@ -40,12 +36,45 @@
                        FROM tb_cmmn_code c
                        JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id
                       WHERE g.code_grp_code = 'POSI_CODE'
-                        AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>) pc /* [공통코드] 직급명 */
+                        AND g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>) pc /* [공통코드] 직급명 */
             ON pc.code_val = COALESCE(ue.position_code, u.position_code)
          WHERE u.use_yn = 'Y'                                        /* 사용 여부 */
            AND u.status_code = 'ACTIVE'                              /* 재직 상태만 */
            AND u.user_id != #{excludeUserId}                         /* 기안자 본인 제외 */
+    </sql>
+
+    <sql id="portalDirectoryFilter">
+        AND u.lock_yn = 'N' AND CURRENT_DATE BETWEEN u.valid_from AND u.valid_to
+        AND (u.employee_id IS NULL OR (ue.use_yn = 'Y' AND ue.status_code = 'ACTIVE'))
+        <if test="keyword != null">
+            AND (COALESCE(ue.employee_nm, u.user_nm) LIKE CONCAT('%', #{keyword}, '%')
+                 OR COALESCE(d.dept_nm, '') LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="deptId != null">AND COALESCE(ue.dept_id, u.dept_id) = #{deptId}</if>
+    </sql>
+
+    <select id="selectApprovers" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT u.user_id, COALESCE(ue.employee_nm, u.user_nm) AS user_nm,
+               COALESCE(d.dept_nm, '') AS dept_nm,
+               COALESCE(pc.code_nm, ue.position_code, u.position_code, '') AS position_nm
+        <include refid="approverCandidateFrom"/>
          ORDER BY d.sort_ordr, COALESCE(ue.employee_nm, u.user_nm), u.user_id                  /* 부서 정렬순서, 사용자명 */
+    </select>
+
+    <select id="countPortalDirectory" resultType="java.lang.Long">
+        SELECT COUNT(*) <include refid="approverCandidateFrom"/>
+        <include refid="portalDirectoryFilter"/>
+    </select>
+
+    <select id="selectPortalDirectory" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT u.user_id, COALESCE(ue.employee_nm, u.user_nm) AS user_nm,
+               COALESCE(ue.dept_id, u.dept_id) AS dept_id,
+               COALESCE(d.dept_nm, '') AS dept_nm,
+               COALESCE(pc.code_nm, ue.position_code, u.position_code, '') AS position_nm
+        <include refid="approverCandidateFrom"/>
+        <include refid="portalDirectoryFilter"/>
+         ORDER BY d.sort_ordr, COALESCE(ue.employee_nm, u.user_nm), u.user_id
+        <if test="size != null">LIMIT #{size} OFFSET #{offset}</if>
     </select>
 
     <select id="countActiveUsers" resultType="int">
@@ -157,7 +186,14 @@
           JOIN tb_user u ON u.user_id = d.drafter_id
           LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id                 /* [사용자] 기안자 */
           JOIN tb_aprv_line current_line ON current_line.aprv_doc_id = d.aprv_doc_id   /* [결재선] 내 결재선 */
-                                      AND current_line.approver_id = #{approverId}     /* 결재자 본인 */
+                                      AND (current_line.approver_id = #{approverId} OR EXISTS (
+                 SELECT 1 FROM tb_aprv_proxy p JOIN tb_user deputy ON deputy.user_id=p.proxy_user_id
+                  WHERE p.user_id=current_line.approver_id AND p.proxy_user_id=#{approverId}
+                    AND deputy.use_yn='Y' AND p.status_code='ACTIVE'
+                    AND p.start_at&lt;=UTC_TIMESTAMP(3) AND p.end_at&gt;UTC_TIMESTAMP(3)
+                    AND NOT EXISTS (SELECT 1 FROM tb_aprv_line member_line
+                                     WHERE member_line.aprv_doc_id=current_line.aprv_doc_id
+                                       AND member_line.approver_id=#{approverId})))
                                       AND current_line.decision_code IS NULL           /* 아직 처리 전 */
                                       AND current_line.appr_type_code &lt;&gt; 'CC'        /* 참조자는 결재 대기 제외 */
          WHERE d.status_code = 'PROGRESS'                            /* 진행 중 문서 */
@@ -168,6 +204,32 @@
                   AND prior_line.decision_code IS NULL               /* 앞 결재자가 미처리 */
            )
          ORDER BY d.urgent_yn DESC, d.created_at, d.aprv_doc_id      /* 긴급 우선, 오래된 순 */
+    </select>
+
+    <select id="selectWaitingLineMeta" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectWaitingLineMeta: 내 미처리 결재선의 구분·대결 여부 - 조건: approverId */
+        SELECT l.aprv_doc_id                                         /* 결재 문서 ID */
+             , l.appr_type_code                                      /* 결재 구분(APPR/AGREE/REVIEW) */
+             , l.approver_id
+             , CASE WHEN l.approver_id = #{approverId} THEN 'N' ELSE 'Y' END AS proxy_yn
+          FROM tb_aprv_line l                                        /* [결재선] */
+         WHERE (l.approver_id = #{approverId} OR EXISTS (
+                 SELECT 1 FROM tb_aprv_proxy p JOIN tb_user deputy ON deputy.user_id=p.proxy_user_id
+                  WHERE p.user_id=l.approver_id AND p.proxy_user_id=#{approverId}
+                    AND deputy.use_yn='Y' AND p.status_code='ACTIVE'
+                    AND p.start_at&lt;=UTC_TIMESTAMP(3) AND p.end_at&gt;UTC_TIMESTAMP(3)
+                    AND NOT EXISTS (SELECT 1 FROM tb_aprv_line member_line
+                                     WHERE member_line.aprv_doc_id=l.aprv_doc_id
+                                       AND member_line.approver_id=#{approverId})))
+           AND l.decision_code IS NULL                               /* 아직 처리 전 */
+           AND l.appr_type_code &lt;&gt; 'CC'                          /* 참조자 제외 */
+           AND l.appr_stat_code &lt;&gt; 'SKIP'                        /* 생략 제외 */
+           AND NOT EXISTS (
+               SELECT 1 FROM tb_aprv_line prior_line
+                WHERE prior_line.aprv_doc_id = l.aprv_doc_id
+                  AND prior_line.step_no &lt; l.step_no
+                  AND prior_line.decision_code IS NULL
+           )
     </select>
 
     <select id="selectMyDocuments" resultType="com.ruda.wcp.module.platform.approval.model.ApprovalDocument">
@@ -184,6 +246,26 @@
     <sql id="portalBoxWhere">
         <choose>
             <when test="q.box == 'DRAFT'">d.drafter_id = #{q.userId} AND d.status_code = 'DRAFT'</when>
+            <when test="q.box == 'WAIT'">d.status_code = 'PROGRESS'
+                AND EXISTS (SELECT 1 FROM tb_aprv_line current_line
+                    WHERE current_line.aprv_doc_id = d.aprv_doc_id
+                      AND (current_line.approver_id = #{q.userId} OR EXISTS (
+                 SELECT 1 FROM tb_aprv_proxy p JOIN tb_user deputy ON deputy.user_id=p.proxy_user_id
+                  WHERE p.user_id=current_line.approver_id AND p.proxy_user_id=#{q.userId}
+                    AND deputy.use_yn='Y' AND p.status_code='ACTIVE'
+                    AND p.start_at&lt;=UTC_TIMESTAMP(3) AND p.end_at&gt;UTC_TIMESTAMP(3)
+                    AND NOT EXISTS (SELECT 1 FROM tb_aprv_line member_line
+                                     WHERE member_line.aprv_doc_id=current_line.aprv_doc_id
+                                       AND member_line.approver_id=#{q.userId})))
+                      AND current_line.decision_code IS NULL
+                      AND current_line.appr_type_code &lt;&gt; 'CC'
+                      AND current_line.appr_stat_code &lt;&gt; 'SKIP'
+                      AND NOT EXISTS (SELECT 1 FROM tb_aprv_line prior_line
+                          WHERE prior_line.aprv_doc_id = d.aprv_doc_id
+                            AND prior_line.step_no &lt; current_line.step_no
+                            AND prior_line.decision_code IS NULL
+                            AND prior_line.appr_type_code &lt;&gt; 'CC'
+                            AND prior_line.appr_stat_code &lt;&gt; 'SKIP'))</when>
             <when test="q.box == 'MY_ING'">d.drafter_id = #{q.userId} AND d.status_code = 'PROGRESS'</when>
             <when test="q.box == 'MY_RETURNED'">d.drafter_id = #{q.userId} AND d.status_code IN ('REJECTED', 'CANCEL')</when>
             <when test="q.box == 'MY_DONE'">
@@ -223,6 +305,54 @@
         SELECT COUNT(*) FROM tb_aprv_doc d WHERE <include refid="portalBoxWhere"/>
     </select>
 
+    <select id="countApprovalExportPermission" resultType="int">
+        SELECT COUNT(DISTINCT am.author_grp_id)
+          FROM tb_user_author ua
+          JOIN tb_author_grp ag ON ag.author_grp_id = ua.author_grp_id AND ag.sys_id = ua.sys_id
+          JOIN tb_author_menu am ON am.author_grp_id = ag.author_grp_id
+          JOIN tb_menu m ON m.menu_id = am.menu_id AND m.sys_id = ag.sys_id
+         WHERE ua.user_id = #{userId}
+           AND (ua.valid_from IS NULL OR ua.valid_from &lt;= CURRENT_DATE)
+           AND (ua.valid_to IS NULL OR ua.valid_to &gt;= CURRENT_DATE)
+           AND ag.use_yn = 'Y' AND m.use_yn = 'Y' AND m.supp_excel_yn = 'Y'
+           AND m.menu_code = 'APR_BOX_DONE' AND am.inquire_yn = 'Y' AND am.export_yn = 'Y'
+    </select>
+
+    <select id="selectMyExportDocuments" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT d.aprv_doc_id, d.doc_no, COALESCE(f.form_nm, d.aprv_type_code) AS form_nm,
+               d.title, d.status_code, COALESCE(d.draft_dt, d.created_at) AS submitted_at,
+               d.comp_dt AS completed_at,
+               (SELECT COALESCE(e.employee_nm, u.user_nm)
+                  FROM tb_aprv_line l
+                  JOIN tb_user u ON u.user_id = l.approver_id
+                  LEFT JOIN tb_employee e ON e.employee_id = u.employee_id
+                 WHERE l.aprv_doc_id = d.aprv_doc_id AND l.appr_type_code &lt;&gt; 'CC'
+                   AND l.decision_code IS NULL AND l.appr_stat_code &lt;&gt; 'SKIP'
+                 ORDER BY l.step_no LIMIT 1) AS current_approver
+          FROM tb_aprv_doc d
+          LEFT JOIN tb_aprv_form f ON f.aprv_form_id = d.form_id
+         WHERE d.drafter_id = #{userId}
+           AND d.aprv_doc_id IN
+           <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+           <choose>
+               <when test="box == 'MY_ING'">AND d.status_code IN ('DRAFT', 'PROGRESS')</when>
+               <when test="box == 'MY_DONE'">AND d.status_code = 'APPROVED'</when>
+               <when test="box == 'MY_RETURNED'">AND d.status_code IN ('REJECTED', 'CANCEL', 'WITHDRAWN')</when>
+               <otherwise>AND 1 = 0</otherwise>
+           </choose>
+         <choose>
+             <when test="sort == 'oldest'">ORDER BY d.created_at ASC, d.aprv_doc_id ASC</when>
+             <otherwise>ORDER BY d.created_at DESC, d.aprv_doc_id DESC</otherwise>
+         </choose>
+    </select>
+
+    <!-- 완료 탭 배지는 최근 1개월의 실제 완료일 기준이다. -->
+    <select id="countRecentMyDone" resultType="long">
+        SELECT COUNT(*) FROM tb_aprv_doc d
+         WHERE d.drafter_id = #{userId} AND d.status_code = 'APPROVED'
+           AND d.comp_dt &gt;= #{fromAt} AND d.comp_dt &lt; #{toExclusive}
+    </select>
+
     <select id="selectCurrentLine" resultType="com.ruda.wcp.module.platform.approval.model.ApprovalLine">
         SELECT l.aprv_line_id                                        /* 결재선 ID */
              , l.aprv_doc_id                                         /* 결재 문서 ID */
@@ -243,16 +373,44 @@
     </select>
 
     <update id="updateLineDecision">
+        <bind name="actorId" value="approverId"/>
+        <include refid="lineDecisionUpdate"/>
+    </update>
+
+    <update id="updateDeputyDecision">
+        <include refid="lineDecisionUpdate"/>
+    </update>
+
+    <sql id="lineDecisionUpdate">
         UPDATE tb_aprv_line                                          /* [결재선] */
            SET decision_code = #{decision}                           /* 결재 결과 */
              , appr_stat_code = CASE WHEN #{decision} = 'APPROVE' THEN 'APPR' ELSE 'REJ' END /* 처리 상태 */
              , decision_comment = #{comment}                         /* 결재 의견 */
              , decided_at = CURRENT_TIMESTAMP(3)                     /* 결재 처리 일시 */
-             , act_user_id = #{approverId}                           /* 실제 처리자(대결 도입 전에는 결재자 본인) */
+             , act_user_id = #{actorId} /* 원결재자와 실제 처리자를 각각 기록 */
+             , proxy_yn = CASE WHEN #{actorId} = #{approverId} THEN 'N' ELSE 'Y' END
          WHERE aprv_line_id = #{aprvLineId}                          /* PK 조건 */
-           AND approver_id = #{approverId}                           /* 결재자 본인 */
+           AND approver_id = #{approverId}
+           AND (#{actorId} = #{approverId} OR EXISTS (
+               SELECT 1 FROM tb_aprv_proxy p JOIN tb_user deputy ON deputy.user_id=p.proxy_user_id
+                WHERE p.user_id=#{approverId} AND p.proxy_user_id=#{actorId} AND deputy.use_yn='Y'
+                  AND p.status_code='ACTIVE' AND p.start_at&lt;=UTC_TIMESTAMP(3) AND p.end_at&gt;UTC_TIMESTAMP(3)))
            AND decision_code IS NULL                                 /* 미처리 건만 */
-    </update>
+    </sql>
+
+    <select id="isActiveDeputy" resultType="boolean">
+        SELECT CASE WHEN EXISTS (SELECT 1 FROM tb_aprv_line l
+                                  WHERE l.aprv_doc_id=#{docId} AND l.approver_id=#{ownerId}
+                                    AND EXISTS (
+                 SELECT 1 FROM tb_aprv_proxy p JOIN tb_user deputy ON deputy.user_id=p.proxy_user_id
+                  WHERE p.user_id=l.approver_id AND p.proxy_user_id=#{actorId}
+                    AND deputy.use_yn='Y' AND p.status_code='ACTIVE'
+                    AND p.start_at&lt;=UTC_TIMESTAMP(3) AND p.end_at&gt;UTC_TIMESTAMP(3)
+                    AND NOT EXISTS (SELECT 1 FROM tb_aprv_line member_line
+                                     WHERE member_line.aprv_doc_id=l.aprv_doc_id
+                                       AND member_line.approver_id=#{actorId})))
+                    THEN TRUE ELSE FALSE END
+    </select>
 
     <update id="updateLineStatus">
         UPDATE tb_aprv_line                                          /* [결재선] */
@@ -346,7 +504,7 @@
         SELECT COUNT(*) FROM tb_file_grp g
         WHERE g.file_grp_id = #{fileGrpId} AND g.created_by = #{loginId}
           AND g.ref_type = 'APPR_DOC'
-          AND g.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+          AND g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
     </select>
 
     <select id="countGroupFiles" resultType="int">

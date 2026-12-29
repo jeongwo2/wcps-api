@@ -29,7 +29,7 @@
     </sql>
 
     <sql id="noticeBaseWhere">
-            AND n.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 공지 */
+            AND n.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 공지 */
             AND COALESCE(n.publish_from, n.created_at) &lt; #{toExcl}   /* 기간 겹침: 시작이 조회 종료 전 */
             AND (n.publish_to IS NULL OR n.publish_to &gt;= #{fromDt})  /* 기간 겹침: 종료가 조회 시작 이후 */
             <if test="c.scope != null">
@@ -146,7 +146,7 @@
              , n.updated_at, n.updated_at AS version
         <include refid="noticeFrom"/>
          WHERE n.notice_id = #{noticeId}
-           AND n.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND n.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
     </select>
 
     <select id="selectNoticeForUpdate" resultType="com.ruda.wcp.global.util.CamelHashMap">
@@ -155,7 +155,7 @@
              , n.publish_from, n.publish_to, n.pin_to, n.scope_code AS scope, n.file_grp_id, n.notified_at, n.updated_at AS version
           FROM tb_notice n
          WHERE n.notice_id = #{noticeId}
-           AND n.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND n.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            FOR UPDATE
     </select>
 
@@ -183,7 +183,7 @@
         INSERT INTO tb_notice (sys_id, category_nm, notice_title, notice_cntnt, pin_yn, pin_ordr, pin_to, notice_status_code, view_cnt
                              , scope_code, target_dept_id, urgent_yn, post_start_date, post_end_date, file_grp_id
                              , publish_from, publish_to, notify_yn, post_dept_id, created_by, updated_by)
-        VALUES (<include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, #{row.categoryNm}, #{row.title}, #{row.body}, #{row.pinYn}, #{row.pinOrdr}
+        VALUES (<include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>, #{row.categoryNm}, #{row.title}, #{row.body}, #{row.pinYn}, #{row.pinOrdr}
               , #{row.pinTo}, #{row.status}, 0, #{row.scope}, #{row.targetDeptId}, #{row.urgentYn}, #{row.postStartDate}, #{row.postEndDate}
               , #{row.fileGrpId}, #{row.publishFrom}, #{row.publishTo}, #{row.notifyYn}, #{row.postDeptId}, #{row.actor}, #{row.actor})
     </insert>
@@ -198,7 +198,7 @@
              , publish_from = #{row.publishFrom}, publish_to = #{row.publishTo}, notify_yn = #{row.notifyYn}
              , post_dept_id = #{row.postDeptId}, updated_by = #{row.actor}, updated_at = CURRENT_TIMESTAMP(3)
          WHERE notice_id = #{noticeId} AND updated_at = #{version}
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
     </update>
 
     <delete id="deleteNoticeTargets">
@@ -224,7 +224,7 @@
         </if>
              , updated_by = #{actor}, updated_at = CURRENT_TIMESTAMP(3)
          WHERE notice_id = #{noticeId} AND updated_at = #{version}
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
     </update>
 
     <update id="updateNoticePin">
@@ -236,7 +236,7 @@
         </if>
              , updated_by = #{actor}, updated_at = CURRENT_TIMESTAMP(3)
          WHERE notice_id = #{noticeId} AND updated_at = #{version}
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
     </update>
 
     <select id="lockPlatform" resultType="long">
@@ -248,7 +248,7 @@
         /* countOverlapPinned: 기간이 겹치는 고정 공지 수 - 조건: selfId 제외, from, to(없으면 무기한) */
         SELECT COUNT(*)
           FROM tb_notice n                                           /* [공지사항] */
-         WHERE n.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE n.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND n.notice_status_code = 'PUBLISHED' AND n.pin_yn = 'Y'
         <if test="selfId != null">
            AND n.notice_id &lt;&gt; #{selfId}

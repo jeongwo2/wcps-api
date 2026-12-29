@@ -1,5 +1,6 @@
 package com.ruda.wcp.module.devportal.standard.mapper;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
@@ -7,6 +8,9 @@ import org.apache.ibatis.annotations.Param;
 
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.module.devportal.standard.dto.request.StandardSearchRequest;
+import com.ruda.wcp.module.devportal.standard.dto.request.StandardRequestSearch;
+import com.ruda.wcp.module.devportal.standard.dto.request.StandardReviewQuery;
+
 
 /* ============================================================================
  * 파일명: com.ruda.wcp.module.devportal.standard.mapper.StandardMapper
@@ -18,11 +22,36 @@ import com.ruda.wcp.module.devportal.standard.dto.request.StandardSearchRequest;
  * -----------------------------------------------------------------------
  * 변경이력
  * -----------------------------------------------------------------------
+ * 2026.12.28  검토 탭 서버 페이징·상세·요약 쿼리 연결
  * 2026.11.20  WCPS    최초작성
  * ============================================================================
  */
 @Mapper // MyBatis Mapper 인터페이스 등록
 public interface StandardMapper {
+    /** 검토 목록과 전체 건수는 같은 담당 범위와 검색 조건을 사용한다. */
+    long countReviewPage(@Param("c") StandardReviewQuery query, @Param("userId") Long reviewerId,
+            @Param("admin") boolean admin, @Param("today") LocalDate today, @Param("tomorrow") LocalDate tomorrow);
+
+    List<CamelHashMap> selectReviewPage(@Param("c") StandardReviewQuery query, @Param("userId") Long reviewerId,
+            @Param("admin") boolean admin, @Param("today") LocalDate today, @Param("tomorrow") LocalDate tomorrow);
+
+    /** 상세와 요약에도 목록과 동일한 검토 가시 범위를 적용한다. */
+    CamelHashMap selectReviewDetail(@Param("id") Long id, @Param("userId") Long reviewerId, @Param("admin") boolean admin);
+
+    CamelHashMap selectReviewSummary(@Param("userId") Long reviewerId, @Param("admin") boolean admin,
+            @Param("today") LocalDate today, @Param("tomorrow") LocalDate tomorrow);
+
+    List<CamelHashMap> selectWordsByNames(@Param("names") List<String> names);
+
+    long countOwnedRequests(@Param("requesterId") Long requesterId, @Param("c") StandardRequestSearch query);
+
+    List<CamelHashMap> selectOwnedRequests(@Param("requesterId") Long requesterId, @Param("c") StandardRequestSearch query);
+
+    List<CamelHashMap> countOwnedByStatus(@Param("requesterId") Long requesterId);
+
+    CamelHashMap selectDomain(@Param("id") Long id);
+
+    List<CamelHashMap> selectCodeGroup(@Param("group") String group);
 
 
     // ---- 표준 조회 ----

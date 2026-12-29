@@ -92,6 +92,15 @@
          ORDER BY r.created_at DESC, r.leave_req_id DESC
     </select>
 
+    <select id="findMine" resultType="com.ruda.wcp.module.mywork.leave.model.LeaveRequest">
+        /* findMine: 본인 휴가 신청 상세 */
+        SELECT <include refid="requestColumns"/>
+          FROM tb_leave_request r
+         WHERE r.leave_req_id = #{leaveReqId}
+           AND r.user_id = #{userId}
+           AND r.rec_type_code = 'LEAVE'
+    </select>
+
     <select id="listPending" resultType="com.ruda.wcp.module.mywork.leave.model.LeaveRequest">
         /* listPending: 처리 대기 신청 목록(관리자) - 조건: REQUESTED */
         SELECT <include refid="requestColumns"/>, COALESCE(ue.employee_nm, u.user_nm) AS applicant_name   /* 신청자명 */

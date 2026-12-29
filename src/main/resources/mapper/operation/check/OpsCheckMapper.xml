@@ -30,7 +30,7 @@
 
     <sql id="checkSearchWhere">
         <where>
-            AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
             <if test="name != null and name != ''">
             AND check_nm LIKE CONCAT('%', #{name}, '%')              /* 점검명 부분 일치 */
             </if>
@@ -66,7 +66,7 @@
         SELECT <include refid="checkColumns"/>
           FROM tb_ops_check                                          /* [점검 항목] */
          WHERE check_id = #{checkId}                                 /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </select>
 
     <update id="saveCheckResult">
@@ -78,7 +78,7 @@
              , updated_at       = CURRENT_TIMESTAMP(3)               /* 변경 일시 */
              , updated_by       = #{updatedBy}                       /* 실행자 */
          WHERE check_id = #{checkId}                                 /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </update>
 
     <update id="requestRun">
@@ -88,7 +88,7 @@
              , updated_at       = CURRENT_TIMESTAMP(3)               /* 변경 일시 */
              , updated_by       = #{updatedBy}                       /* 요청자 */
          WHERE check_id = #{checkId}                                 /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </update>
 
     <select id="countUsersWithMissingDept" resultType="long">
@@ -113,7 +113,7 @@
         /* countMenusWithoutPermission: 어느 권한그룹에도 허용되지 않은 사용 중 화면 메뉴 수 - 조건: 시스템 WCP */
         SELECT COUNT(*)
           FROM tb_menu m                                             /* [메뉴] */
-         WHERE m.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+         WHERE m.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
            AND m.use_yn = 'Y'                                        /* 사용 중인 메뉴 */
            AND m.menu_url IS NOT NULL                                /* 화면 경로가 있는 메뉴만 (폴더 제외) */
            AND NOT EXISTS (SELECT 1 FROM tb_author_menu am WHERE am.menu_id = m.menu_id AND am.inquire_yn = 'Y')   /* 조회 허용 그룹 없음 */

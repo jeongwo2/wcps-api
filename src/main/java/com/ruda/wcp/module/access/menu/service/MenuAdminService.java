@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.JsonUtils;
 import com.ruda.wcp.global.util.ListUtils;
@@ -31,8 +31,8 @@ import com.ruda.wcp.module.access.menu.dto.admin.MenuAdminResponses;
 import com.ruda.wcp.module.access.menu.mapper.MenuAdminMapper;
 import com.ruda.wcp.module.access.menu.mapper.MenuMapper;
 import com.ruda.wcp.module.system.application.service.ApplicationService;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.history.HistoryRecorder;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.audit.HistoryRecorder;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -291,8 +291,14 @@ public class MenuAdminService {
         menuMapper.lockMenuNamespace();
         List<CamelHashMap> tree = adminMapper.selectTree(sysId);
         Map<Long, CamelHashMap> byId = ListUtils.toMap(tree, row -> row.getLong("menuId"));
+        Set<Long> seenParents = new HashSet<>();
+        Set<Long> changedParents = new HashSet<>();
         Map<Long, int[]> plan = new HashMap<>(); // menuId -> {정렬값, 요청 버전}
         for (MenuAdminRequests.SortGroup group : request.groups()) {
+            // 같은 형제 묶음의 두 번째 요청이 앞선 순서·버전을 덮어쓰지 않도록 한다.
+            if (!seenParents.add(group.parentMenuId())) {
+                throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+            }
             Set<Long> siblings = new HashSet<>();
             for (CamelHashMap row : tree) {
                 if (Objects.equals(row.getLong("parentMenuId"), group.parentMenuId())) {
@@ -324,9 +330,13 @@ public class MenuAdminService {
             if (adminMapper.updateSortVersioned(id, value[0], value[1], actor) == 0) {
                 throw new BusinessException(MenuErrorCode.VERSION_CONFLICT);
             }
+            changedParents.add(current.getLong("parentMenuId"));
             updated++;
         }
         for (MenuAdminRequests.SortGroup group : request.groups()) {
+            if (!changedParents.contains(group.parentMenuId())) {
+                continue;
+            }
             String key = group.parentMenuId() == null ? "ROOT_" + sysId : byId.get(group.parentMenuId()).getString("menuCode");
             Long refId = group.parentMenuId() == null ? sysId : group.parentMenuId();
             historyRecorder.recordMasterChange(TARGET_CODE, key, refId, ACTION_SORT, null, StringUtils.truncate("형제 " + group.items().size() + "건 순서 저장", HISTORY_VALUE_MAX));

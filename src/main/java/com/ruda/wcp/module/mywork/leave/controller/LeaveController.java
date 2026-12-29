@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.mywork.leave.dto.request.LeaveCreateRequest;
 import com.ruda.wcp.module.mywork.leave.dto.request.LeaveDecisionRequest;
 import com.ruda.wcp.module.mywork.leave.dto.response.LeaveBalanceResponse;
@@ -106,6 +106,12 @@ public class LeaveController {
     public CommonResponse<List<LeaveRequestResponse>> listMine(@RequestParam @Min(2000) @Max(2100) int year) {
         log.info("[Controller] LeaveController.listMine request");
         return CommonResponse.ok(leaveService.listMine(year));
+    }
+
+    /** 본인 휴가 신청 상세. */
+    @GetMapping("/{leaveReqId}")
+    public CommonResponse<LeaveRequestResponse> detailMine(@PathVariable @Positive Long leaveReqId) {
+        return CommonResponse.ok(leaveService.detailMine(leaveReqId));
     }
 
     /**

@@ -19,9 +19,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.ExportFile;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.ExportFile;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.global.util.WebRequestUtils;
 import com.ruda.wcp.module.system.appointment.dto.request.AppointmentBulkRequest;
@@ -116,7 +116,7 @@ public class AppointmentController {
     }
 
     @Operation(summary = "겸직 현황 조회")
-    @GetMapping("/concurrent-assignments")
+    @GetMapping({ "/concurrent-assignments", "/appointments/concurrents" })
     public CommonResponse<PageResponse<AppointmentResponses.Concurrent>> getConcurrents(
             @Valid @ModelAttribute ConcurrentSearchRequest condition) {
         return CommonResponse.ok(appointmentService.getConcurrents(condition));
@@ -127,6 +127,12 @@ public class AppointmentController {
     public CommonResponse<AppointmentResponses.Assignment> getAssignments(@PathVariable("id") @Positive Long userId,
             @RequestParam(name = "base_date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate baseDate) {
         return CommonResponse.ok(appointmentService.getAssignments(userId, baseDate));
+    }
+
+    @GetMapping("/appointments/targets/{id}")
+    public CommonResponse<AppointmentResponses.Assignment> getTargetAssignments(@PathVariable("id") @Positive Long userId,
+            @RequestParam(name = "apply_date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate applyDate) {
+        return CommonResponse.ok(appointmentService.getAssignments(userId, applyDate));
     }
 
     @Operation(summary = "발령 엑셀 다운로드(조회 조건 유지)")

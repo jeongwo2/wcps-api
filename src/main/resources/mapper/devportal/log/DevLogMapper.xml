@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.devportal.log.DevLogMapper">
+    <!-- 감사·연계 시스템에서 전문과 사용자 식별정보를 제외한 공통 추적 정보만 읽는다. -->
+    <sql id="events">
+        SELECT 'AUDIT' AS kind, log_seq AS source_id, created_at AS occurred_at, trace_id, target_type AS target,
+               CAST(NULL AS CHAR(64)) AS if_code,
+               CASE WHEN UPPER(result_code) IN ('SUCCESS','OK') THEN 'SUCCESS'
+                    WHEN UPPER(result_code) IN ('FAILED','FAIL','ERROR','DENIED') THEN 'FAIL'
+                    ELSE 'WAIT' END AS result_code,
+               result_code AS src_status, elapsed_ms, error_code, http_status
+          FROM tb_sys_log WHERE log_cat_cd = 'AUDIT'
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
+        UNION ALL
+        SELECT 'IF_RUN', run_id, created_at, trace_id, job_code, job_code,
+               CASE WHEN status_code = 'SUCCESS' THEN 'SUCCESS'
+                    WHEN status_code IN ('FAILED','PARTIAL') THEN 'FAIL' ELSE 'WAIT' END,
+               status_code, NULL, error_code, NULL
+          FROM tb_if_run
+    </sql>
+
+    <sql id="conditions">
+        WHERE e.occurred_at &gt;= #{c.fromLocal} AND e.occurred_at &lt; #{c.toLocal}
+        <if test="c.traceId != null">AND e.trace_id = #{c.traceId}</if>
+        <if test="c.ifCode != null">AND e.if_code = #{c.ifCode}</if>
+        <if test="c.result != null">AND e.result_code = #{c.result}</if>
+        <if test="c.kind != null and !c.kind.isEmpty()">
+            AND e.kind IN
+            <foreach collection="c.kind" item="kind" open="(" separator="," close=")">#{kind}</foreach>
+        </if>
+        <if test="c.slowOnly">AND e.elapsed_ms &gt;= 1000</if>
+    </sql>
+
+    <select id="page" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT e.* FROM (<include refid="events"/>) e <include refid="conditions"/>
+        <choose>
+            <when test="c.sort == 'occurred_at,asc'">ORDER BY e.occurred_at, e.kind, e.source_id</when>
+            <otherwise>ORDER BY e.occurred_at DESC, e.kind, e.source_id DESC</otherwise>
+        </choose>
+        LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+
+    <select id="summary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT kind, result_code, COUNT(*) AS event_count
+          FROM (<include refid="events"/>) e
+        <include refid="conditions"/>
+         GROUP BY kind, result_code
+    </select>
+
+    <select id="trace" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT e.* FROM (<include refid="events"/>) e
+         WHERE trace_id = #{trace} AND occurred_at &gt;= #{since}
+         ORDER BY occurred_at, kind, source_id
+         LIMIT 101
+    </select>
+
+    <select id="detail" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT e.* FROM (<include refid="events"/>) e WHERE kind = #{kind} AND source_id = #{id}
+    </select>
+</mapper>

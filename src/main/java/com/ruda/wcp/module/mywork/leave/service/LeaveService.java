@@ -24,9 +24,9 @@ import com.ruda.wcp.module.mywork.leave.dto.response.LeaveBalanceResponse;
 import com.ruda.wcp.module.mywork.leave.dto.response.LeaveRequestResponse;
 import com.ruda.wcp.module.mywork.leave.mapper.LeaveMapper;
 import com.ruda.wcp.module.mywork.leave.model.LeaveRequest;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.auth.UserIdResolver;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.security.UserIdResolver;
+import com.ruda.wcp.global.security.CurrentUserProvider;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,7 +40,7 @@ import lombok.extern.slf4j.Slf4j;
  * 주요 기능 : 1) 잔여일 조회  2) 신청(검증·차감 일수 계산)  3) 내 신청 현황·취소  4) 관리자 승인·반려
  * 코딩 순서 : ① 로그인 사용자 → ② 입력 검증·일수 계산 → ③ 잔여 행 잠금 → ④ 잔여·중복 검사 → ⑤ 저장
  *  - 책임      : 휴가 업무 규칙 (SQL 은 LeaveMapper)
- *  - 허용 의존 : global, shared.auth, module.mywork.leave 내부
+ *  - 허용 의존 : global, module.mywork.leave 내부
  *  - 변경 영향 : /api/portal/leaves, tb_leave_request, tb_leave_balance
  * -----------------------------------------------------------------------
  * 변경이력 (최근 중요 3건)
@@ -117,6 +117,14 @@ public class LeaveService {
     public List<LeaveRequestResponse> listMine(int year) {
         Long userId = userIdResolver.requireUserId(currentUserProvider.getLoginId());
         return mapper.listMine(userId, firstDay(year), lastDay(year)).stream().map(LeaveRequestResponse::from).toList();
+    }
+
+    /** 본인 휴가 신청의 저장된 상세를 조회한다. */
+    public LeaveRequestResponse detailMine(Long leaveReqId) {
+        Long userId = userIdResolver.requireUserId(currentUserProvider.getLoginId());
+        LeaveRequest item = mapper.findMine(userId, leaveReqId);
+        if (item == null) throw new BusinessException(LeaveRequestErrorCode.REQUEST_NOT_FOUND);
+        return LeaveRequestResponse.from(item);
     }
 
     /**

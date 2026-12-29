@@ -141,7 +141,7 @@
         SELECT u.user_id, COALESCE(u.user_nm, u.login_id) AS user_nm
              , COALESCE(ue.email, u.email) AS email, COALESCE(ue.mobile_no, u.mobile_no) AS mobile_no
           FROM tb_user u                                             /* [사용자] */
-        <include refid="com.ruda.wcp.shared.code.PlatformSql.userProfileJoin"/>
+        <include refid="com.ruda.wcp.global.code.PlatformSql.userProfileJoin"/>
          WHERE u.login_id = #{loginId}
     </select>
 
@@ -193,7 +193,7 @@
         /* selectConfigs: 채널 공통 설정 전체 - 조건: 이 플랫폼, 분류 NOTIF */
         SELECT config_key, config_val, updated_at
           FROM tb_sys_config                                         /* [시스템 운영 설정] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND conf_cat_code = 'NOTIF'
     </select>
 
@@ -201,7 +201,7 @@
         /* selectConfigsForUpdate: 설정 저장 직전 행 잠금 */
         SELECT config_key, config_val, updated_at
           FROM tb_sys_config                                         /* [시스템 운영 설정] */
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND conf_cat_code = 'NOTIF'
            FOR UPDATE
     </select>
@@ -210,7 +210,7 @@
         /* updateConfig: 설정 값 변경 - 조건: config_key */
         UPDATE tb_sys_config                                         /* [시스템 운영 설정] */
            SET config_val = #{val}, updated_at = CURRENT_TIMESTAMP(3), updated_by = #{actor}
-         WHERE sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND config_key = #{key}
     </update>
 
@@ -219,7 +219,7 @@
         INSERT INTO tb_sys_config (                                  /* [시스템 운영 설정] */
                sys_id, config_key, config_val, value_type_code, secret_yn, config_desc, use_yn, conf_cat_code, created_by, updated_by
         ) VALUES (
-               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+               <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
              , #{key}, #{val}, #{type}, 'N', #{desc}, 'Y', 'NOTIF', #{actor}, #{actor}
         )
     </insert>

@@ -1,6 +1,6 @@
 package com.ruda.wcp.module.access.program.model;
 
-import com.ruda.wcp.global.model.BaseAuditModel;
+import com.ruda.wcp.global.audit.BaseAuditModel;
 
 import lombok.Getter;
 import lombok.Setter;

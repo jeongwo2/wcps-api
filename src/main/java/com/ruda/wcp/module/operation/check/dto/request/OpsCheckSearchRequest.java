@@ -1,6 +1,6 @@
 package com.ruda.wcp.module.operation.check.dto.request;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;

@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    파일명      : NoticePortalMapper.xml
+    프로그램 목적: 사용자 공지 목록·요약·상세·이웃글
+    변경이력    : 2026.12.29 WCPS 게시판·공지 포털 설계 구현
+-->
+<mapper namespace="com.ruda.wcp.module.content.notice.mapper.NoticePortalMapper">
+
+    <sql id="noticeFrom">
+          FROM tb_notice n                                                   /* [공지사항] */
+          LEFT JOIN tb_notice_read r ON r.notice_id = n.notice_id AND r.user_id = #{scope.userId}   /* [열람] */
+          LEFT JOIN tb_dept d ON d.dept_id = n.post_dept_id                  /* [부서] 작성부서 */
+    </sql>
+    <!-- 노출 조건 : 게시 중 + 게시기간 + (전사 또는 내 부서 대상) -->
+    <sql id="visible">
+            n.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
+        AND n.notice_status_code = 'PUBLISHED'
+        AND (n.publish_from IS NULL OR n.publish_from &lt;= CURRENT_TIMESTAMP(3))
+        AND (n.publish_to IS NULL OR n.publish_to &gt;= CURRENT_TIMESTAMP(3))
+        AND (n.scope_code = 'ALL'
+             OR n.target_dept_id IN <foreach collection="scope.deptIds" item="d" open="(" separator="," close=")">#{d}</foreach>
+             OR EXISTS (SELECT 1 FROM tb_notice_target t                     /* [공지 대상 부서] */
+                         WHERE t.notice_id = n.notice_id
+                           AND (t.dept_id IN <foreach collection="scope.deptIds" item="d" open="(" separator="," close=")">#{d}</foreach>
+                                OR (t.include_sub_yn = 'Y' AND t.dept_id IN <foreach collection="scope.ancestorDeptIds" item="d" open="(" separator="," close=")">#{d}</foreach>))))
+    </sql>
+    <sql id="pinnedNow">(n.pin_yn = 'Y' AND (n.pin_to IS NULL OR n.pin_to &gt;= CURRENT_TIMESTAMP(3)))</sql>
+    <sql id="publishedAt">COALESCE(n.publish_from, n.created_at)</sql>
+    <!-- 범위(scope)를 뺀 검색 조건 : 요약 건수와 목록이 함께 쓴다 -->
+    <sql id="filter">
+        <if test="c.title != null and c.title != ''">
+            AND LOCATE(LOWER(#{c.title}), LOWER(n.notice_title)) &gt; 0
+        </if>
+        <if test="c.category != null and c.category != ''">AND n.category_nm = #{c.category}</if>
+        <if test="c.from != null">AND <include refid="publishedAt"/> &gt;= #{c.from}</if>
+        <if test="c.to != null">AND <include refid="publishedAt"/> &lt; TIMESTAMPADD(DAY, 1, CAST(#{c.to} AS DATE))</if>
+        <if test="c.keyword != null and c.keyword != ''">
+          <choose>
+            <when test="c.searchType == 'TITLE'">
+            AND LOCATE(LOWER(#{c.keyword}), LOWER(n.notice_title)) &gt; 0
+            </when>
+            <when test="c.searchType == 'DEPT'">
+            AND LOCATE(LOWER(#{c.keyword}), LOWER(d.dept_nm)) &gt; 0
+            </when>
+            <otherwise>
+            AND (LOCATE(LOWER(#{c.keyword}), LOWER(n.notice_title)) &gt; 0
+                 OR LOCATE(LOWER(#{c.keyword}), LOWER(n.notice_cntnt)) &gt; 0)
+            </otherwise>
+          </choose>
+        </if>
+    </sql>
+    <sql id="scopeFilter">
+        <if test="c.scope == 'COMPANY'">AND n.scope_code = 'ALL'</if>
+        <if test="c.scope == 'MY_DEPT'">AND n.scope_code = 'DEPT'</if>
+        <if test="c.scope == 'UNREAD'">AND r.notice_id IS NULL</if>
+        <if test="c.deptId != null">
+            AND (n.target_dept_id = #{c.deptId}
+                 OR EXISTS (SELECT 1 FROM tb_notice_target t2 WHERE t2.notice_id = n.notice_id AND t2.dept_id = #{c.deptId}))
+        </if>
+    </sql>
+    <sql id="columns">
+          n.notice_id, n.category_nm, n.notice_title, n.pin_yn, n.notice_status_code, n.view_cnt, n.created_at
+        , n.publish_from, n.urgent_yn, n.scope_code, d.dept_nm, n.file_grp_id, r.first_read_at
+        , CASE WHEN <include refid="pinnedNow"/> THEN 'Y' ELSE 'N' END AS pinned_yn
+        , CASE WHEN <include refid="publishedAt"/> &gt;= TIMESTAMPADD(DAY, -3, CURRENT_TIMESTAMP(3)) THEN 'Y' ELSE 'N' END AS new_yn
+        , (SELECT COUNT(*) FROM tb_file f WHERE f.file_grp_id = n.file_grp_id AND f.del_yn = 'N'
+              AND f.file_status_code = 'ACTIVE' AND f.scan_status_code &lt;&gt; 'INFECTED') AS file_cnt
+    </sql>
+    <sql id="listWhere">
+        <include refid="visible"/> <include refid="filter"/> <include refid="scopeFilter"/>
+        <if test="c.separatePinned">AND NOT <include refid="pinnedNow"/></if>
+    </sql>
+    <!--
+    .쿼리 Id : countNotices / selectNotices
+    .목적    : 공지 목록(필독 먼저)
+    .사용처  : NoticePortalService.list
+    .Request : c(검색 조건), scope
+    .Response: CamelHashMap 목록
+    -->
+    <select id="countNotices" resultType="long">
+        /* countNotices: 공지 건수 - 조건: 목록과 동일 */
+        SELECT COUNT(*) <include refid="noticeFrom"/> WHERE <include refid="listWhere"/>
+    </select>
+    <select id="selectNotices" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectNotices: 공지 목록 - 조건: 범위·분류·기간·검색어, 정렬, 페이지 */
+        SELECT <include refid="columns"/>
+        <include refid="noticeFrom"/>
+         WHERE <include refid="listWhere"/>
+         ORDER BY CASE WHEN <include refid="pinnedNow"/> THEN 0 ELSE 1 END
+                , CASE WHEN <include refid="pinnedNow"/> THEN COALESCE(n.pin_ordr, 999) ELSE 0 END
+        <if test="c.sort == 'VIEWS'">, n.view_cnt DESC</if>
+                , <include refid="publishedAt"/> DESC, n.notice_id DESC
+         LIMIT #{c.size} OFFSET #{c.offset}
+    </select>
+    <select id="selectPinned" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectPinned: 필독 최대 5건 - 조건: 목록 조건 + 고정 중 */
+        SELECT <include refid="columns"/>
+        <include refid="noticeFrom"/>
+         WHERE <include refid="visible"/> <include refid="filter"/> <include refid="scopeFilter"/>
+           AND <include refid="pinnedNow"/>
+         ORDER BY COALESCE(n.pin_ordr, 999), <include refid="publishedAt"/> DESC
+         LIMIT 5
+    </select>
+    <!--
+    .쿼리 Id : selectSummary
+    .목적    : 탭 건수(범위 조건 제외)
+    .사용처  : NoticePortalService.summary
+    -->
+    <select id="selectSummary" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectSummary: 탭 건수 - 조건: 분류·기간·검색어 */
+        SELECT COUNT(*) AS all_cnt
+             , COALESCE(SUM(CASE WHEN n.scope_code = 'ALL' THEN 1 ELSE 0 END), 0) AS company_cnt
+             , COALESCE(SUM(CASE WHEN n.scope_code = 'DEPT' THEN 1 ELSE 0 END), 0) AS my_dept_cnt
+             , COALESCE(SUM(CASE WHEN r.notice_id IS NULL THEN 1 ELSE 0 END), 0) AS unread_cnt
+             , COALESCE(SUM(CASE WHEN r.notice_id IS NULL AND <include refid="pinnedNow"/> THEN 1 ELSE 0 END), 0) AS pinned_unread_cnt
+        <include refid="noticeFrom"/>
+         WHERE <include refid="visible"/> <include refid="filter"/>
+    </select>
+    <!--
+    .쿼리 Id : selectNotice / selectNeighbor
+    .목적    : 상세와 이전(older)·다음 공지
+    .사용처  : NoticePortalService.detail, 첨부 다운로드 판정
+    -->
+    <select id="selectNotice" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectNotice: 공지 상세 - 조건: noticeId, 노출 조건 */
+        SELECT <include refid="columns"/>, n.notice_cntnt AS body
+        <include refid="noticeFrom"/>
+         WHERE <include refid="visible"/> AND n.notice_id = #{noticeId}
+    </select>
+    <select id="selectNeighbor" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectNeighbor: 이웃 공지(게시일 기준) - 조건: noticeId, older, 목록 조건 */
+        SELECT n.notice_id, n.notice_title
+        <include refid="noticeFrom"/>
+          JOIN tb_notice cur ON cur.notice_id = #{noticeId}                  /* [공지사항] 기준 글 */
+         WHERE <include refid="visible"/> <include refid="filter"/> <include refid="scopeFilter"/>
+        <choose>
+            <when test="older">
+           AND (<include refid="publishedAt"/> &lt; COALESCE(cur.publish_from, cur.created_at)
+                OR (<include refid="publishedAt"/> = COALESCE(cur.publish_from, cur.created_at) AND n.notice_id &lt; cur.notice_id))
+         ORDER BY <include refid="publishedAt"/> DESC, n.notice_id DESC
+            </when>
+            <otherwise>
+           AND (<include refid="publishedAt"/> &gt; COALESCE(cur.publish_from, cur.created_at)
+                OR (<include refid="publishedAt"/> = COALESCE(cur.publish_from, cur.created_at) AND n.notice_id &gt; cur.notice_id))
+         ORDER BY <include refid="publishedAt"/>, n.notice_id
+            </otherwise>
+        </choose>
+         LIMIT 1
+    </select>
+    <select id="selectDepts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectDepts: 내 소속 부서 이름 - 조건: deptIds */
+        SELECT dept_id, dept_nm FROM tb_dept                                /* [부서] */
+         WHERE dept_id IN <foreach collection="scope.deptIds" item="d" open="(" separator="," close=")">#{d}</foreach>
+         ORDER BY dept_id
+    </select>
+    <select id="countReadToday" resultType="int">
+        /* countReadToday: 오늘 이미 읽었는지 - 조건: noticeId, userId */
+        SELECT COUNT(*) FROM tb_notice_read
+         WHERE notice_id = #{noticeId} AND user_id = #{userId} AND last_read_at &gt;= CURRENT_DATE
+    </select>
+</mapper>
+
+<!--
+[코드 리뷰]
+- 기능: 노출 조건 공유. 데이터 흐름: UserScope → 대상 판정.
+[초보자 핵심 개념]
+1) include_sub_yn : 상위 부서 대상 공지를 하위 부서원도 보게 한다.
+2) LEFT JOIN : 열람 기록이 없으면 NULL 이 되어 "안 읽음"이 된다.
+-->

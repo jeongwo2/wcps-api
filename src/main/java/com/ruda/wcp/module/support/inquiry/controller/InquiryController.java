@@ -13,11 +13,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
-import com.ruda.wcp.global.response.SaveResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
+import com.ruda.wcp.global.api.SaveResponse;
 import com.ruda.wcp.module.support.inquiry.dto.request.InquiryBaseRequest;
 import com.ruda.wcp.module.support.inquiry.dto.request.InquiryCancelRequest;
+import com.ruda.wcp.module.support.inquiry.dto.request.InquiryCloseRequest;
 import com.ruda.wcp.module.support.inquiry.dto.request.InquirySearchRequest;
 import com.ruda.wcp.module.support.inquiry.dto.request.InquiryUpdateRequest;
 import com.ruda.wcp.module.support.inquiry.dto.response.InquiryDetailResponse;
@@ -127,6 +128,24 @@ public class InquiryController {
                                                    @Valid @RequestBody InquiryCancelRequest request) {
         log.info("[Controller] InquiryController.cancelInquiry request");
         return CommonResponse.ok(service.cancelInquiry(inquiryId, request));
+    }
+
+    /**
+     * 메소드명 : closeInquiry
+     * 하는 일  : PATCH /api/support/inquiries/{inquiryId}/close 요청을 받아 답변 완료 문의를 종료(해결 처리)한다.
+     * @param inquiryId 경로 변수
+     * @param request 요청 본문(버전)
+     * @return 공통 응답(CommonResponse) - SaveResponse
+     * <pre>
+     *  [사용처] 화면(프런트)에서 [해결됐어요] 버튼
+     * </pre>
+     */
+    @Operation(summary = "답변 완료 문의 종료(해결됐어요)")
+    @PatchMapping("/{inquiryId}/close") // 본인·답변 완료·버전 조건
+    public CommonResponse<SaveResponse> closeInquiry(@PathVariable @Positive Long inquiryId,
+                                                  @Valid @RequestBody InquiryCloseRequest request) {
+        log.info("[Controller] InquiryController.closeInquiry request");
+        return CommonResponse.ok(service.closeInquiry(inquiryId, request));
     }
 }
 

@@ -38,7 +38,19 @@ public enum BoardErrorCode implements ErrorCode {
     ROLE_INVALID(HttpStatus.BAD_REQUEST, "BRD_013", "사용할 수 없는 권한그룹이 포함되어 있습니다."),
     TYPE_UNSUPPORTED(HttpStatus.BAD_REQUEST, "BRD_014", "지원하지 않는 게시판 유형입니다."),
     EMPTY_AUTHORS(HttpStatus.BAD_REQUEST, "BRD_015", "권한이 하나도 없으면 포털에 보이지 않습니다. 확인 후 다시 저장해 주세요."),
-    PIN_MAX_BELOW(HttpStatus.CONFLICT, "BRD_016", "고정 상한이 현재 고정된 글 수보다 작습니다.");
+    PIN_MAX_BELOW(HttpStatus.CONFLICT, "BRD_016", "고정 상한이 현재 고정된 글 수보다 작습니다."),
+    // 사용자 게시판(CMN_BRD_POST)
+    WRITE_DENIED(HttpStatus.FORBIDDEN, "BRD_017", "이 게시판에 글을 쓸 권한이 없습니다."),
+    COMMENT_DENIED(HttpStatus.FORBIDDEN, "BRD_018", "댓글을 쓸 수 없는 글입니다."),
+    POLICY_VIOLATION(HttpStatus.BAD_REQUEST, "BRD_019", "이 게시판에서 허용하지 않는 설정입니다."),
+    CATEGORY_INVALID(HttpStatus.BAD_REQUEST, "BRD_020", "말머리를 확인해 주세요."),
+    DEPT_INVALID(HttpStatus.BAD_REQUEST, "BRD_021", "내 소속 부서만 선택할 수 있습니다."),
+    BODY_REQUIRED(HttpStatus.BAD_REQUEST, "BRD_022", "본문을 입력해 주세요."),
+    DRAFT_LIMIT(HttpStatus.CONFLICT, "BRD_023", "임시저장은 게시판당 10건까지입니다."),
+    TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "BRD_024", "잠시 후 다시 등록해 주세요."),
+    REPLY_DEPTH(HttpStatus.BAD_REQUEST, "BRD_025", "답글에는 답글을 달 수 없습니다."),
+    OWN_POST_LIKE(HttpStatus.BAD_REQUEST, "BRD_026", "내 글은 추천할 수 없습니다."),
+    VERSION_CONFLICT(HttpStatus.CONFLICT, "BRD_027", "다른 곳에서 먼저 수정했습니다. 최신 내용을 확인해 주세요.");
 
     private final HttpStatus status;
     private final String code;

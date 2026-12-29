@@ -17,8 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.module.access.userrole.dto.request.UserAuthorityCopyRequest;
 import com.ruda.wcp.module.access.userrole.dto.request.UserAuthorityExportRequest;
@@ -28,7 +28,7 @@ import com.ruda.wcp.module.access.userrole.dto.request.RoleUserAssignmentRequest
 import com.ruda.wcp.module.access.userrole.dto.response.SystemRoleGroupResponse;
 import com.ruda.wcp.module.access.userrole.dto.response.UserAuthorityCopyResultResponse;
 import com.ruda.wcp.module.access.userrole.dto.response.UserAuthorityDetailResponse;
-import com.ruda.wcp.global.response.ExportFile;
+import com.ruda.wcp.global.api.ExportFile;
 import com.ruda.wcp.module.access.userrole.dto.response.UserAuthorityHistoryResponse;
 import com.ruda.wcp.module.access.userrole.dto.response.UserAuthoritySaveResultResponse;
 import com.ruda.wcp.module.access.userrole.dto.response.RoleUserAssignmentResultResponse;

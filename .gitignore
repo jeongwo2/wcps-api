@@ -39,3 +39,11 @@ Thumbs.db
 *.js
 deploy/
 test/
+
+# 저장소 제외 (2026-12-29 추가)
+.claude/
+.env.dev
+.idea/
+logs/
+src/test/
+target/

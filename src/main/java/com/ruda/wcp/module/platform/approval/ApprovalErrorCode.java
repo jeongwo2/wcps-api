@@ -20,7 +20,8 @@ public enum ApprovalErrorCode implements ErrorCode {
     WITHDRAW_NOT_ALLOWED(HttpStatus.CONFLICT, "APR_007", "결재가 시작된 문서는 회수할 수 없습니다."),
     FORM_NOT_FOUND(HttpStatus.BAD_REQUEST, "APR_008", "사용할 수 없는 결재 양식입니다."),
     DELEGATE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "APR_009", "전결을 지정할 수 없는 결재자입니다."),
-    FORM_DATA_INVALID(HttpStatus.BAD_REQUEST, "APR_010", "양식 입력값을 확인해 주세요.");
+    FORM_DATA_INVALID(HttpStatus.BAD_REQUEST, "APR_010", "양식 입력값을 확인해 주세요."),
+    EXPORT_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "APR_011", "엑셀은 한 번에 1,000건까지 받을 수 있습니다. 조회 조건을 좁혀 주세요.");
 
     private final HttpStatus status;
     private final String code;

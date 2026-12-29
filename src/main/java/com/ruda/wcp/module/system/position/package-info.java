@@ -6,6 +6,6 @@
  * tb_cmmn_code_grp, tb_cmmn_code, tb_sys, tb_user
  * <br>구성: controller / service / mapper / dto.request / dto.response / model (기준 예제 module.master.commoncode)
  * <br>API: /api/hr/position/**
- * <br>동시성: 수정·삭제·정렬저장은 updated_at(version) 낙관적 잠금. 인가는 shared.auth.AdministratorChecker.
+ * <br>동시성: 수정·삭제·정렬저장은 updated_at(version) 낙관적 잠금. 인가는 global.security.AdministratorChecker.
  */
 package com.ruda.wcp.module.system.position;

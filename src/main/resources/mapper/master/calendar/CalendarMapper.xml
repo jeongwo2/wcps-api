@@ -27,7 +27,7 @@
 
     <sql id="calendarSearchWhere">
         <where>
-            AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+            AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
             <if test="name != null and name != ''">
             AND cal_nm LIKE CONCAT('%', #{name}, '%')                /* 일정명 부분 일치 */
             </if>
@@ -59,12 +59,22 @@
         <include refid="calendarSearchWhere"/>
     </select>
 
+    <!-- 반복 일정은 원본 시작일 이후의 연도에도 적용할 수 있도록 함께 읽는다. -->
+    <select id="selectCalendarPeriod" resultType="com.ruda.wcp.module.master.calendar.model.BusinessCalendar">
+        /* selectCalendarPeriod: 기간 내 업무 달력과 반복 일정 - 조건: 시스템, 시작일, 종료일 */
+        SELECT <include refid="calendarColumns"/>
+          FROM tb_biz_calendar
+         WHERE sys_id = #{sysId} AND start_date &lt;= #{to}
+           AND (end_date &gt;= #{from} OR repeat_yn = 'Y')
+         ORDER BY start_date, cal_id
+    </select>
+
     <select id="selectCalendar" resultType="com.ruda.wcp.module.master.calendar.model.BusinessCalendar">
         /* selectCalendar: 공휴일 단건 - 조건: calId, 시스템 WCP */
         SELECT <include refid="calendarColumns"/>
           FROM tb_biz_calendar                                       /* [공휴일] */
          WHERE cal_id = #{calId}                                     /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </select>
 
     <insert id="insertCalendar" parameterType="com.ruda.wcp.module.master.calendar.model.BusinessCalendar"
@@ -81,7 +91,7 @@
              , created_by                                      /* 최초 생성자 ID */
              , updated_by                                      /* 최종 수정자 ID */
         ) VALUES (
-               <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
+               <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>, /* 시스템 ID */
                #{calTypeCode}                                  /* 일정 구분(HOLIDAY/LEGAL_HOLIDAY/TEMPORARY_HOLIDAY/FISCAL/DEADLINE) */
              , #{calNm}                                        /* 일정명 */
              , #{startDate}                                    /* 시작일 */
@@ -105,14 +115,44 @@
              , updated_at    = CURRENT_TIMESTAMP(3)                  /* 변경 일시 */
              , updated_by    = #{updatedBy}                          /* 변경자 */
          WHERE cal_id = #{calId}                                     /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </update>
 
     <delete id="deleteCalendar">
         /* deleteCalendar: 공휴일 일정 삭제 - 조건: calId, 시스템 WCP */
         DELETE FROM tb_biz_calendar                                  /* [공휴일] */
          WHERE cal_id = #{calId}                                     /* PK 조건 */
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
     </delete>
 
+    <select id="lockCalendarSystem" resultType="long" flushCache="true">
+        SELECT sys_id FROM tb_sys WHERE sys_id = #{sysId} FOR UPDATE
+    </select>
+
+    <select id="findHolidayForUpdate" resultType="com.ruda.wcp.module.master.calendar.model.BusinessCalendar" flushCache="true">
+        SELECT cal_id, cal_type_code, cal_nm, start_date, end_date, repeat_yn, remark, updated_at
+        FROM tb_biz_calendar
+        WHERE sys_id = #{sysId} AND cal_id = #{id}
+          AND cal_type_code IN ('LEGAL_HOLIDAY', 'TEMPORARY_HOLIDAY', 'HOLIDAY', 'SUBST', 'WORKDAY')
+        FOR UPDATE
+    </select>
+
+    <insert id="insertScopedHoliday" useGeneratedKeys="true" keyProperty="row.calId" keyColumn="cal_id">
+        INSERT INTO tb_biz_calendar (sys_id, cal_type_code, cal_nm, start_date, end_date, repeat_yn, remark, created_by, updated_by)
+        VALUES (#{sysId}, #{row.calTypeCode}, #{row.calNm}, #{row.startDate}, #{row.endDate},
+                'N', #{row.remark}, #{row.createdBy}, #{row.updatedBy})
+    </insert>
+
+    <update id="updateScopedHoliday">
+        UPDATE tb_biz_calendar
+        SET cal_type_code = #{row.calTypeCode}, cal_nm = #{row.calNm}, remark = #{row.remark},
+            updated_at = CASE WHEN CURRENT_TIMESTAMP &gt; TIMESTAMPADD(SECOND, 1, updated_at)
+                              THEN CURRENT_TIMESTAMP ELSE TIMESTAMPADD(SECOND, 1, updated_at) END,
+            updated_by = #{row.updatedBy}
+        WHERE sys_id = #{sysId} AND cal_id = #{row.calId}
+    </update>
+
+    <delete id="deleteScopedHoliday">
+        DELETE FROM tb_biz_calendar WHERE sys_id = #{sysId} AND cal_id = #{id}
+    </delete>
 </mapper>

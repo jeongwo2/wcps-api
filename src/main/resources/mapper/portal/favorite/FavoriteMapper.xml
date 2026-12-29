@@ -30,7 +30,7 @@
         /* countAvailableMenus: 등록 가능한 메뉴 개수 - 조건: menuIds */
         SELECT COUNT(*)
           FROM tb_menu m   /* [메뉴] */
-         WHERE m.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+         WHERE m.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
            AND m.use_yn = 'Y' AND m.menu_url IS NOT NULL
            AND m.menu_id IN <foreach collection="menuIds" item="menuId" open="(" separator="," close=")">#{menuId}</foreach>
     </select>

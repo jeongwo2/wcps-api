@@ -41,6 +41,25 @@
          ORDER BY work_date
     </select>
 
+    <sql id="recordWhere">
+        WHERE user_id = #{userId} AND work_date &gt;= #{from} AND work_date &lt;= #{to}
+    </sql>
+    <select id="countRecords" resultType="long">
+        /* countRecords: 본인 출퇴근 기록 건수 */
+        SELECT COUNT(*) FROM tb_attendance
+        <include refid="recordWhere"/>
+    </select>
+    <select id="listRecords" resultType="com.ruda.wcp.module.mywork.attendance.model.Attendance">
+        /* listRecords: 본인 출퇴근 기록 페이지 */
+        SELECT <include refid="columns"/> FROM tb_attendance
+        <include refid="recordWhere"/>
+        <choose>
+            <when test="sort == 'work_date,asc'">ORDER BY work_date ASC</when>
+            <otherwise>ORDER BY work_date DESC</otherwise>
+        </choose>
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
     <!--
     .쿼리 Id : insert
     .목적    : 출근 등록 (사용자·근무일 중복은 UNIQUE 제약으로 거부)

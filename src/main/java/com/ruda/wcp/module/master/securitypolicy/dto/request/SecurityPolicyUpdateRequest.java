@@ -22,6 +22,11 @@ import lombok.Setter;
 @Setter
 public class SecurityPolicyUpdateRequest {
 
+    private java.time.LocalDateTime version;
+
+    @jakarta.validation.constraints.Size(min = 5, max = 200)
+    private String changeReason;
+
     @NotNull
     @Min(3)
     @Max(10)

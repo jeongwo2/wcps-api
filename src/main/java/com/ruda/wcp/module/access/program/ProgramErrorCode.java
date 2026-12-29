@@ -26,7 +26,8 @@ public enum ProgramErrorCode implements ErrorCode {
     PROGRAM_INVALID_PATH(HttpStatus.BAD_REQUEST, "PRG_003", "경로는 / 로 시작해야 하며 .. 또는 // 를 사용할 수 없습니다."),
     MENU_NOT_FOUND(HttpStatus.BAD_REQUEST, "PRG_004", "존재하지 않는 메뉴 코드입니다."),
     ROLE_NOT_FOUND(HttpStatus.NOT_FOUND, "PRG_005", "권한그룹을 찾을 수 없습니다."),
-    PERMISSION_TARGET_INVALID(HttpStatus.BAD_REQUEST, "PRG_006", "존재하지 않거나 사용하지 않는 API 가 포함되어 있습니다.");
+    PERMISSION_TARGET_INVALID(HttpStatus.BAD_REQUEST, "PRG_006", "존재하지 않거나 사용하지 않는 API 가 포함되어 있습니다."),
+    PROGRAM_IN_USE(HttpStatus.CONFLICT, "PRG_007", "메뉴 또는 역할에서 사용하는 프로그램은 삭제할 수 없습니다.");
 
     private final HttpStatus status;
     private final String code;

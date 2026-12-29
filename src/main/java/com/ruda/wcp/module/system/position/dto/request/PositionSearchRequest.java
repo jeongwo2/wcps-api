@@ -4,7 +4,7 @@ import java.time.LocalDate;
 
 import org.springframework.format.annotation.DateTimeFormat;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.validation.UpperSnakeCode;
 import com.ruda.wcp.global.validation.YesNo;
 
@@ -59,7 +59,27 @@ public class PositionSearchRequest extends PageCondition {
     /** 정렬 기준 */
     private PositionSortType sort = PositionSortType.SORT_ORDR;
 
-    // Spring MVC query binding does not use Jackson annotations.
+    // 설계서의 직급·직책 구분을 기존 기준정보 유형으로 변환한다.
+    public void setPosition_type(AdminPositionType value) {
+        this.stdType = value == null ? null : value.toStandardType();
+    }
+
+    public enum AdminPositionType {
+        RANK(PositionStandardType.GRADE),
+        DUTY(PositionStandardType.POSITION);
+
+        private final PositionStandardType standardType;
+
+        public PositionStandardType toStandardType() {
+            return standardType;
+        }
+
+        AdminPositionType(PositionStandardType standardType) {
+            this.standardType = standardType;
+        }
+    }
+
+    // Spring MVC 쿼리 바인딩은 Jackson 필드명 설정을 사용하지 않는다.
     public void setType(PositionStandardType value) { this.stdType = value; }
     public void setUse_yn(String value) { this.useYn = value; }
     public void setSystem_code(String value) { this.systemCode = value; }

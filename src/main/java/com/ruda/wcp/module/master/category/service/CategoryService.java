@@ -16,7 +16,7 @@ import com.ruda.wcp.module.master.category.dto.request.CategorySaveRequest;
 import com.ruda.wcp.module.master.category.dto.response.CategoryResponse;
 import com.ruda.wcp.module.master.category.mapper.CategoryMapper;
 import com.ruda.wcp.module.master.category.model.Category;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

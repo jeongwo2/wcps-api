@@ -55,7 +55,7 @@ public class SecurityConfig {
      * @throws Exception 설정 오류
      */
     @Bean // 반환 객체를 Spring Bean 으로 등록
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, com.ruda.wcp.shared.auth.AdminAccessMapper accountMapper,
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, com.ruda.wcp.global.security.AdminAccessMapper accountMapper,
             JwtCookieService jwtCookieService) throws Exception {
         http
                 // [0] 서버 세션을 만들지 않는다(STATELESS). 인증은 Access 쿠키의 JWT 하나만 사용하며 다중 AP 로 확장할 수 있다.

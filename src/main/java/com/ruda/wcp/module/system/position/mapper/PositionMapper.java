@@ -17,6 +17,8 @@ import com.ruda.wcp.module.system.position.model.Position;
  */
 @Mapper // XML namespace와 메서드 id로 SQL 연결
 public interface PositionMapper {
+    /** 포털 디렉터리 필터에 유효한 직급·직책의 식별자와 표시명만 제공한다. */
+    List<CamelHashMap> selectDirectoryPositions(PositionSearchRequest condition);
     /**
      * 메소드명 : selectPositionPage
      * 하는 일  : Position Page 조회 쿼리. 같은 id 의 XML SQL(#{} 바인딩)과 연결된다.

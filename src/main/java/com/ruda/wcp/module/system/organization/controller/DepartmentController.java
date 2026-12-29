@@ -2,7 +2,7 @@ package com.ruda.wcp.module.system.organization.controller;
 
 import lombok.extern.slf4j.Slf4j;
 
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.module.system.organization.dto.request.DepartmentMemberSearch;
 import com.ruda.wcp.module.system.organization.dto.request.DepartmentOrderRequest;
@@ -23,8 +23,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.AvailabilityResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.AvailabilityResponse;
 import com.ruda.wcp.module.system.organization.dto.request.DepartmentBaseRequest;
 import com.ruda.wcp.module.system.organization.dto.request.DepartmentStatusRequest;
 import com.ruda.wcp.module.system.organization.dto.request.DepartmentUpdateRequest;

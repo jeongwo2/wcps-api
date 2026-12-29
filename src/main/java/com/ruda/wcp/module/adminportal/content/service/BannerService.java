@@ -14,8 +14,8 @@ import com.ruda.wcp.global.util.DateTimeUtils;
 import com.ruda.wcp.module.adminportal.AdminPortalErrorCode;
 import com.ruda.wcp.module.adminportal.content.dto.ContentDtos;
 import com.ruda.wcp.module.adminportal.content.mapper.BannerMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
+import com.ruda.wcp.global.security.AdministratorChecker;
+import com.ruda.wcp.global.security.CurrentUserProvider;
 
 import lombok.RequiredArgsConstructor;
 
@@ -28,7 +28,7 @@ import lombok.RequiredArgsConstructor;
  * 주요 기능 : 1) 관리 목록  2) 오늘 노출 중 조회(사용자)  3) 등록·수정·삭제(관리자)
  * 코딩 순서 : ① 권한 확인 → ② 이동 주소 검증 → ③ 저장 → ④ 응답 변환(active = 오늘 노출 여부)
  *  - 책임      : 배너·팝업 업무 규칙 (SQL 은 BannerMapper)
- *  - 허용 의존 : global, shared.auth, module.adminportal 내부
+ *  - 허용 의존 : global, module.adminportal 내부
  * -----------------------------------------------------------------------
  * 변경이력 (최근 중요 3건)
  * -----------------------------------------------------------------------

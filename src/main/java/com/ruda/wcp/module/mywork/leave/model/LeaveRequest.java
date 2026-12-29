@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-import com.ruda.wcp.global.model.BaseAuditModel;
+import com.ruda.wcp.global.audit.BaseAuditModel;
 
 import lombok.Getter;
 import lombok.Setter;

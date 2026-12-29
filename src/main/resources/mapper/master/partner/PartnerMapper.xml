@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 2026.12.28 거래처, 담당자, 승인 요청 SQL. 사용자 입력은 모두 바인딩한다.
+     [변경 2026.12.29] 포털 요청 조회·잠금 SQL 추가, 검색 팝업은 BOTH 거래처 포함(searchWhere) -->
+<mapper namespace="com.ruda.wcp.module.master.partner.mapper.PartnerMapper">
+    <select id="countPermission" resultType="int">
+        /* countPermission: 메뉴와 버튼 권한 - 조건: 로그인 ID, 메뉴 ID, 행위 */
+        SELECT COUNT(*)
+          FROM tb_user u
+          JOIN tb_user_author ua ON ua.user_id = u.user_id
+          JOIN tb_author_grp ag ON ag.author_grp_id = ua.author_grp_id AND ag.sys_id = ua.sys_id
+          JOIN tb_author_menu am ON am.author_grp_id = ag.author_grp_id AND am.inquire_yn = 'Y'
+          JOIN tb_menu m ON m.menu_id = am.menu_id AND m.sys_id = ag.sys_id
+         WHERE u.login_id = #{loginId} AND u.use_yn = 'Y' AND ag.use_yn = 'Y' AND m.use_yn = 'Y'
+           AND m.menu_id = #{menuId} AND m.menu_code = 'CIM_BP_MGT'
+           AND m.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
+           AND (ua.valid_from IS NULL OR ua.valid_from &lt;= CURRENT_DATE)
+           AND (ua.valid_to IS NULL OR ua.valid_to &gt;= CURRENT_DATE)
+           <choose>
+               <when test="action == 'CREATE'">AND am.create_yn = 'Y' AND m.supp_create_yn = 'Y'</when>
+               <when test="action == 'UPDATE'">AND am.update_yn = 'Y' AND m.supp_update_yn = 'Y'</when>
+               <when test="action == 'EXPORT'">AND am.export_yn = 'Y' AND m.supp_excel_yn = 'Y'</when>
+               <when test="action == 'READ'">AND m.supp_read_yn = 'Y'</when>
+               <otherwise>AND 1 = 0</otherwise>
+           </choose>
+    </select>
+
+    <sql id="columns">
+        b.bp_id, b.bp_code, b.bp_nm, b.bp_type_code, b.nation_code, b.biz_reg_no, b.ceo_nm, b.use_yn, b.updated_at
+    </sql>
+
+    <sql id="searchWhere">
+        <where>
+            <if test="q.keywordPattern != null">
+                AND (LOWER(b.bp_nm) LIKE #{q.keywordPattern} ESCAPE '!'
+                     OR LOWER(b.bp_code) LIKE #{q.keywordPattern} ESCAPE '!'
+                  <if test="q.bizPrefix != null">OR b.biz_reg_no LIKE #{q.bizPrefix}</if>)
+            </if>
+            <if test="q.bpTypeCode != null">
+                AND (b.bp_type_code = #{q.bpTypeCode}
+                  <if test="q.includeBoth">OR b.bp_type_code = 'BOTH'</if>)
+            </if>
+            <if test="q.useFilter != null">AND b.use_yn = #{q.useFilter}</if>
+        </where>
+    </sql>
+
+    <select id="selectCount" resultType="long">
+        /* selectCount: 목록 총 건수 - 조건: 목록과 동일한 검색 조건 */
+        SELECT COUNT(*) FROM tb_bp b <include refid="searchWhere"/>
+    </select>
+
+    <select id="selectList" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectList: 거래처 페이지 - 조건: 검색, 페이지 */
+        SELECT <include refid="columns"/> FROM tb_bp b
+        <include refid="searchWhere"/>
+        ORDER BY b.bp_nm, b.bp_id LIMIT #{q.size} OFFSET #{q.offset}
+    </select>
+
+    <select id="selectForExport" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectForExport: 목록 조건과 정렬을 공유하는 엑셀 - 조건: 검색, 상한 */
+        SELECT <include refid="columns"/> FROM tb_bp b
+        <include refid="searchWhere"/>
+        ORDER BY b.bp_nm, b.bp_id LIMIT #{limit}
+    </select>
+
+    <select id="selectById" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectById: 관리 상세와 현재 버전 - 조건: bpId */
+        SELECT <include refid="columns"/>, b.biz_type_nm, b.biz_item_nm, b.zip_code, b.addr, b.addr_dtl,
+               b.tel_no, b.stop_reason, b.updated_by
+          FROM tb_bp b WHERE b.bp_id = #{id}
+    </select>
+
+    <select id="selectByBizRegNo" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectByBizRegNo: 사용중지 항목을 포함한 사업자번호 중복 - 조건: 사업자번호, 제외 ID */
+        SELECT bp_id, bp_code, bp_nm, use_yn FROM tb_bp WHERE biz_reg_no = #{number}
+        <if test="exclude != null">AND bp_id &lt;&gt; #{exclude}</if>
+    </select>
+
+    <select id="selectContacts" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectContacts: 현재 활성 담당자 - 조건: bpId */
+        SELECT contact_id, contact_nm, dept_nm, tel_no, email, main_yn
+          FROM tb_bp_contact WHERE bp_id = #{id} AND use_yn = 'Y'
+         ORDER BY contact_id
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="bpId" keyColumn="bp_id">
+        /* insert: 거래처 신규 등록 - 조건: 서버가 정규화한 신규 데이터 */
+        INSERT INTO tb_bp (bp_code, bp_nm, bp_type_code, nation_code, biz_reg_no, ceo_nm, biz_type_nm, biz_item_nm,
+                           zip_code, addr, addr_dtl, tel_no, created_by, updated_by)
+        VALUES (#{bpCode}, #{bpNm}, #{bpTypeCode}, #{nationCode}, #{bizRegNo}, #{ceoNm}, #{bizTypeNm}, #{bizItemNm},
+                #{zipCode}, #{addr}, #{addrDtl}, #{telNo}, #{actor}, #{actor})
+    </insert>
+
+    <update id="updateCode">
+        /* updateCode: 신규 PK에서 영구 거래처 코드 발급 - 조건: bpId */
+        UPDATE tb_bp SET bp_code = #{code} WHERE bp_id = #{id}
+    </update>
+
+    <update id="update">
+        /* update: 마스터 수정, 거래처 코드와 사업자번호는 저장 대상에서 제외 - 조건: bpId, 이전 버전 */
+        UPDATE tb_bp SET bp_nm = #{v.bpNm}, bp_type_code = #{v.bpTypeCode}, nation_code = #{v.nationCode},
+                         ceo_nm = #{v.ceoNm}, biz_type_nm = #{v.bizTypeNm}, biz_item_nm = #{v.bizItemNm},
+                         zip_code = #{v.zipCode}, addr = #{v.addr}, addr_dtl = #{v.addrDtl}, tel_no = #{v.telNo},
+                         updated_by = #{v.actor}, updated_at = #{v.updatedAt}
+         WHERE bp_id = #{v.bpId} AND updated_at = #{expected}
+    </update>
+
+    <update id="updateUse">
+        /* updateUse: 삭제 대신 사용 여부와 중지 사유 변경 - 조건: bpId, 이전 버전 */
+        UPDATE tb_bp SET use_yn = #{v.useYn}, stop_reason = #{v.stopReason}, updated_by = #{v.actor}, updated_at = #{v.updatedAt}
+         WHERE bp_id = #{v.bpId} AND updated_at = #{expected}
+    </update>
+
+    <insert id="insertContact">
+        /* insertContact: 신규 담당자 - 조건: 거래처 ID, 담당자 정보 */
+        INSERT INTO tb_bp_contact (bp_id, contact_nm, dept_nm, tel_no, email, main_yn, created_by, updated_by)
+        VALUES (#{bpId}, #{contactNm}, #{deptNm}, #{telNo}, #{email}, #{mainYn}, #{actor}, #{actor})
+    </insert>
+
+    <update id="updateContact">
+        /* updateContact: 거래처 소속이 같은 활성 담당자만 수정 - 조건: bpId, contactId */
+        UPDATE tb_bp_contact SET contact_nm = #{contactNm}, dept_nm = #{deptNm}, tel_no = #{telNo},
+               email = #{email}, main_yn = #{mainYn}, updated_by = #{actor}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE bp_id = #{bpId} AND contact_id = #{contactId} AND use_yn = 'Y'
+    </update>
+
+    <update id="disableContacts">
+        /* disableContacts: 저장 목록에서 빠진 담당자를 비활성화 - 조건: bpId, 유지 ID */
+        UPDATE tb_bp_contact SET use_yn = 'N', main_yn = 'N', updated_by = #{actor}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE bp_id = #{id} AND use_yn = 'Y'
+         <if test="keep != null and !keep.isEmpty()">
+             AND contact_id NOT IN <foreach collection="keep" item="key" open="(" separator="," close=")">#{key}</foreach>
+         </if>
+    </update>
+
+    <!--
+    .쿼리 Id : countRequestDocument
+    .목적    : 요청을 연결할 결재 문서가 본인의 BP_REQ 문서인지 확인
+    .사용처  : PartnerApplyService.stage
+    .Request : docId, actor
+    .Response: 건수
+    -->
+    <select id="countRequestDocument" resultType="int">
+        /* countRequestDocument: 등록·변경 요청을 연결할 본인의 BP_REQ 문서 확인 */
+        SELECT COUNT(*) FROM tb_aprv_doc a
+          JOIN tb_user u ON u.user_id = a.drafter_id
+          JOIN tb_aprv_form f ON f.aprv_form_id = a.form_id
+         WHERE a.aprv_doc_id = #{docId} AND u.login_id = #{actor} AND a.status_code = 'PROGRESS'
+           AND a.resource_type = 'BP_REQ' AND f.form_code = 'BP_REQ' AND f.use_yn = 'Y'
+    </select>
+
+    <!--
+    .쿼리 Id : selectRequestForm
+    .목적    : 거래처 요청 결재 양식과 기본 결재선 조회
+    .사용처  : PartnerPortalService.create, PartnerApplyService.stage
+    .Request : 없음
+    .Response: aprv_type_code, default_line_json
+    -->
+    <select id="selectRequestForm" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRequestForm: 승인 경로는 등록된 BP_REQ 양식에서만 읽는다. */
+        SELECT aprv_type_code, default_line_json FROM tb_aprv_form WHERE form_code = 'BP_REQ' AND use_yn = 'Y'
+    </select>
+
+    <!--
+    .쿼리 Id : lockRequestForm
+    .목적    : 동시에 들어온 요청을 한 건씩 처리하도록 양식 행 잠금
+    .사용처  : PartnerApplyService.stage
+    .Request : 없음
+    .Response: 양식 ID
+    -->
+    <select id="lockRequestForm" resultType="long">
+        /* lockRequestForm: 같은 양식에서 중복 확인과 요청 저장을 직렬화한다. */
+        SELECT aprv_form_id FROM tb_aprv_form WHERE form_code = 'BP_REQ' AND use_yn = 'Y' FOR UPDATE
+    </select>
+
+    <!--
+    .쿼리 Id : selectRequestLine
+    .목적    : 실제 상신된 결재선 조회
+    .사용처  : PartnerApplyService.stage
+    .Request : docId
+    .Response: 결재자·유형·전결 여부
+    -->
+    <select id="selectRequestLine" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectRequestLine: 원천 요청을 저장하기 전에 실제 상신된 결재선 확인 */
+        SELECT approver_id, appr_type_code, delegate_yn FROM tb_aprv_line
+         WHERE aprv_doc_id = #{docId} ORDER BY step_no
+    </select>
+
+    <!--
+    .쿼리 Id : countPending
+    .목적    : 결재 중인 요청 수(대상이 있으면 대상, 없으면 사업자번호 기준)
+    .사용처  : 중복 확인, 요청 저장
+    .Request : number, partnerId
+    .Response: 건수
+    -->
+    <select id="countPending" resultType="long">
+        /* countPending: 같은 번호 또는 대상의 진행 중 요청 수 */
+        SELECT COUNT(*) FROM tb_bp_req WHERE status_code = 'REQUESTED'
+        <choose>
+            <when test="partnerId != null">AND bp_id = #{partnerId}</when>
+            <when test="number != null">AND biz_reg_no = #{number}</when>
+            <otherwise>AND 1 = 0</otherwise>
+        </choose>
+    </select>
+
+    <sql id="myRequests">
+        FROM tb_bp_req r JOIN tb_aprv_doc d ON d.aprv_doc_id = r.aprv_doc_id
+        WHERE d.drafter_id = #{userId} AND d.resource_type = 'BP_REQ'
+          AND d.resource_id = CONCAT(r.req_id, '')
+    </sql>
+
+    <sql id="requestColumns">
+        r.req_id, r.req_no, r.req_type_code, r.req_json, r.req_reason,
+        r.status_code, r.created_at, r.updated_at, r.applied_at, r.aprv_doc_id, d.version
+    </sql>
+
+    <!--
+    .쿼리 Id : countMine
+    .목적    : 내 요청 총 건수
+    .사용처  : PartnerPortalService.requests
+    .Request : userId, status
+    .Response: 건수
+    -->
+    <select id="countMine" resultType="long">
+        /* countMine: 사용자가 기안한 요청만 센다. */
+        SELECT COUNT(*) <include refid="myRequests"/>
+        <if test="status != null">AND r.status_code = #{status}</if>
+    </select>
+
+    <!--
+    .쿼리 Id : selectMine
+    .목적    : 내 요청 목록 페이지
+    .사용처  : PartnerPortalService.requests
+    .Request : userId, status, size, offset
+    .Response: 요청 목록
+    -->
+    <select id="selectMine" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMine: 상태별 본인 요청 페이지 */
+        SELECT <include refid="requestColumns"/> <include refid="myRequests"/>
+        <if test="status != null">AND r.status_code = #{status}</if>
+        ORDER BY r.created_at DESC, r.req_id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!--
+    .쿼리 Id : selectMyRequest
+    .목적    : 내 요청 1건과 회수 가능 여부
+    .사용처  : PartnerPortalService.requestDetail, cancel
+    .Request : userId, id
+    .Response: 요청 + cancelable(Y/N)
+    -->
+    <select id="selectMyRequest" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMyRequest: 회수 조건을 결재 상태와 함께 확인한다. */
+        SELECT <include refid="requestColumns"/>,
+               CASE WHEN r.status_code = 'REQUESTED' AND d.status_code = 'PROGRESS'
+                     AND NOT EXISTS (SELECT 1 FROM tb_aprv_line l
+                                      WHERE l.aprv_doc_id = d.aprv_doc_id AND l.decision_code IS NOT NULL)
+                    THEN 'Y' ELSE 'N' END AS cancelable
+        <include refid="myRequests"/> AND r.req_id = #{id}
+    </select>
+
+    <!--
+    .쿼리 Id : selectMyRequestByDocument
+    .목적    : 방금 상신한 문서의 요청 조회
+    .사용처  : PartnerPortalService.create
+    .Request : userId, docId
+    .Response: 요청
+    -->
+    <select id="selectMyRequestByDocument" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectMyRequestByDocument: 상신 이벤트가 저장한 요청을 반환한다. */
+        SELECT <include refid="requestColumns"/> <include refid="myRequests"/> AND r.aprv_doc_id = #{docId}
+    </select>
+
+    <!--
+    .쿼리 Id : selectRejection
+    .목적    : 반려 의견 조회(본인 확인을 마친 문서만 전달)
+    .사용처  : PartnerPortalService.requestDetail
+    .Request : docId
+    .Response: 반려 의견
+    -->
+    <select id="selectRejection" resultType="string">
+        /* selectRejection: 소유 확인을 마친 문서의 반려 사유 */
+        SELECT decision_comment FROM tb_aprv_line
+         WHERE aprv_doc_id = #{docId} AND decision_code = 'REJECT' ORDER BY step_no DESC LIMIT 1
+    </select>
+
+    <insert id="insertRequest" useGeneratedKeys="true" keyProperty="reqId" keyColumn="req_id">
+        /* insertRequest: 원천 결재와 연결할 신규 요청 - 조건: 검증한 문서 및 요청 입력 */
+        INSERT INTO tb_bp_req (req_no, req_type_code, bp_id, biz_reg_no, req_json, req_reason,
+                               aprv_doc_id, created_by, updated_by)
+        VALUES (#{reqNo}, #{reqTypeCode}, #{bpId}, #{bizRegNo}, #{reqJson}, #{reqReason}, #{docId}, #{actor}, #{actor})
+    </insert>
+
+    <update id="updateRequestNumber">
+        /* updateRequestNumber: 요청 PK로 발급한 영구 요청번호 적용 */
+        UPDATE tb_bp_req SET req_no = #{number} WHERE req_id = #{id}
+    </update>
+
+    <select id="lockRequest" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* lockRequest: 실제 결재 문서와 연결된 요청 잠금 - 조건: 요청 ID, 결재 문서 ID */
+        SELECT r.req_id, r.req_type_code, r.bp_id, r.req_json, r.status_code, a.status_code AS decision
+          FROM tb_bp_req r JOIN tb_aprv_doc a ON a.aprv_doc_id = r.aprv_doc_id
+         WHERE r.req_id = #{id} AND r.aprv_doc_id = #{docId}
+           AND a.resource_type = 'BP_REQ' AND a.resource_id = CONCAT(r.req_id, '')
+         FOR UPDATE
+    </select>
+
+    <update id="completeRequest">
+        /* completeRequest: 이미 종료한 요청을 다시 반영하지 않는다 - 조건: 요청 ID, 결재 문서 ID, REQUESTED */
+        UPDATE tb_bp_req SET bp_id = #{partnerId}, status_code = #{status},
+                  applied_at = CASE WHEN #{status} = 'APPROVED' THEN CURRENT_TIMESTAMP(3) ELSE NULL END,
+                  updated_by = #{actor}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE req_id = #{id} AND aprv_doc_id = #{docId} AND status_code = 'REQUESTED'
+    </update>
+</mapper>
+<!-- [코드 리뷰] 마스터 버전과 담당자 소유 조건은 DB에서 검사한다. 승인 요청은 잠금 후 한 번만 반영한다. -->

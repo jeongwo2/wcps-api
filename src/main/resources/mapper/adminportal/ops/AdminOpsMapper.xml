@@ -97,6 +97,13 @@
          LIMIT #{c.size} OFFSET #{c.offset}
     </select>
 
+    <select id="selectFile" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        SELECT f.file_id, f.orgnl_file_nm, f.file_extn, f.file_sz_cnt, f.mime_type, f.file_status_code,
+               f.del_yn, f.created_at, f.created_by, g.ref_type, g.ref_id
+        FROM tb_file f JOIN tb_file_grp g ON g.file_grp_id = f.file_grp_id
+        WHERE f.file_id = #{fileId}
+    </select>
+
     <update id="markFileDeleted">
         /* markFileDeleted: 파일 논리 삭제 - 조건: fileId, 삭제 전 */
         UPDATE tb_file   /* [파일] */

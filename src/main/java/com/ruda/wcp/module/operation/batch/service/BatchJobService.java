@@ -14,14 +14,14 @@ import java.util.Map;
 
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.operation.batch.BatchErrorCode;
 import com.ruda.wcp.module.operation.batch.dto.request.BatchJobSaveRequest;
 import com.ruda.wcp.module.operation.batch.dto.request.BatchJobSearchRequest;
 import com.ruda.wcp.module.operation.batch.dto.response.BatchJobResponse;
 import com.ruda.wcp.module.operation.batch.mapper.BatchJobMapper;
 import com.ruda.wcp.module.operation.batch.model.BatchJob;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 import com.ruda.wcp.module.auth.service.AccountRequestService;
 
 import lombok.RequiredArgsConstructor;

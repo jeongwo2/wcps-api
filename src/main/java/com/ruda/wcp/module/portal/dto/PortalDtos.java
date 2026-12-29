@@ -5,9 +5,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
-import com.ruda.wcp.global.request.PageCondition;
+import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.module.portal.PortalConstants;
+import com.ruda.wcp.global.code.CodeKeys;
+import com.ruda.wcp.global.code.CommonCode;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -93,7 +95,7 @@ public final class PortalDtos {
 
     /** 저장 전에 trim 하므로 공백만 있는 제목·내용은 요청 단계에서 거절한다. */
     public record ServiceRequestSaveRequest(
-            @NotNull @Pattern(regexp = "IT|GA|HR|ETC") String type,
+            @NotNull @CommonCode(group = CodeKeys.SvcType.GROUP) String type, // 공통코드 SVC_TYPE(사용 중인 코드만)
             @NotBlank @Size(max = 100) String title,
             @NotBlank @Size(max = 2000) String content) {
     }
@@ -153,6 +155,21 @@ public final class PortalDtos {
         public static MyRequest from(CamelHashMap row) {
             return new MyRequest(row.getString("kind"), row.getLong("id"), row.getString("title"), row.getString("statusCode"),
                     row.getLocalDate("refDate"), row.getLocalDateTime("requestedAt"));
+        }
+    }
+
+    /** 현재 원천에서 조회 가능한 본인 신청 이력 필드. */
+    public record ApplicationRow(String bizType, Long id, String title, String status,
+            LocalDate refDate, LocalDateTime appliedAt) {
+        public static ApplicationRow from(CamelHashMap row) {
+            String bizType = switch (row.getString("kind")) {
+                case "APPROVAL" -> "APPR";
+                case "SERVICE" -> "SVC";
+                case "LEAVE" -> "LEAVE";
+                default -> row.getString("kind");
+            };
+            return new ApplicationRow(bizType, row.getLong("id"), row.getString("title"),
+                    row.getString("statusCode"), row.getLocalDate("refDate"), row.getLocalDateTime("requestedAt"));
         }
     }
 

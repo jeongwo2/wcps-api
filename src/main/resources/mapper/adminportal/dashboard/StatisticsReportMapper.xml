@@ -44,10 +44,10 @@
     <select id="departments" resultType="com.ruda.wcp.global.util.CamelHashMap">
         SELECT d.dept_id, d.dept_nm,
                (SELECT COUNT(*) FROM tb_employee e WHERE e.dept_id = d.dept_id AND e.status_code = 'ACTIVE' AND e.use_yn = 'Y'
-                 AND e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>) AS employees,
+                 AND e.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>) AS employees,
                (SELECT COUNT(*) FROM tb_employee e JOIN tb_user u ON u.employee_id = e.employee_id
                   WHERE e.dept_id = d.dept_id AND e.status_code = 'ACTIVE' AND e.use_yn = 'Y' AND u.use_yn = 'Y'
-                    AND e.sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+                    AND e.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
                     AND EXISTS (SELECT 1 FROM tb_sys_log l WHERE l.user_id = u.user_id
                       AND l.log_cat_cd = 'ACCESS' AND l.log_type_code = 'LOGIN' AND l.result_code = 'SUCCESS' AND l.created_at &gt;= #{from} AND l.created_at &lt; #{to})) AS active
           FROM tb_dept d WHERE d.use_yn = 'Y' ORDER BY d.sort_ordr, d.dept_id
@@ -55,6 +55,6 @@
     <select id="holidays" resultType="com.ruda.wcp.global.util.CamelHashMap">
         SELECT start_date, end_date, repeat_yn FROM tb_biz_calendar
          WHERE cal_type_code IN ('HOLIDAY', 'LEGAL_HOLIDAY', 'TEMPORARY_HOLIDAY')
-           AND sys_id = <include refid="com.ruda.wcp.shared.code.PlatformSql.wcpSysId"/>
+           AND sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
     </select>
 </mapper>

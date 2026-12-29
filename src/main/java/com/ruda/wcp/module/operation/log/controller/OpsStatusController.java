@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.validation.annotation.Validated;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
-import com.ruda.wcp.global.response.CommonResponse;
+import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.operation.log.dto.response.OpsStatusResponse;
 import com.ruda.wcp.module.operation.log.service.OpsStatusService;
 import lombok.RequiredArgsConstructor;

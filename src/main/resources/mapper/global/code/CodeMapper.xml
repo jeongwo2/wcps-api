@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.global.code.CodeMapper">
+    <!--
+    .쿼리 Id : selectActiveCodes
+    .목적    : 이 플랫폼(WCP)의 사용 중인 공통코드 그룹·상세코드를 한 번에 조회한다 (CodeProvider 가 메모리에 캐시)
+    .사용처  : CodeProvider
+    .기능    : 그룹 사용 Y, 코드 사용 Y, 오늘이 유효기간(valid_from~valid_to) 안인 코드만
+    .Request : 없음
+    .Response: List<CamelHashMap> (codeGrpCode, codeVal, codeNm, sortOrdr, attr1~5)
+    -->
+    <select id="selectActiveCodes" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectActiveCodes: 사용 중 공통코드 전체 - 조건: 시스템 WCP, 그룹·코드 사용 Y, 유효기간 */
+        SELECT g.code_grp_code        /* 코드그룹 코드 */
+             , c.code_val             /* 코드값 */
+             , c.code_nm              /* 코드명 */
+             , c.sort_ordr            /* 정렬 순서 */
+             , c.attr_1               /* 확장속성 1 */
+             , c.attr_2               /* 확장속성 2 */
+             , c.attr_3               /* 확장속성 3 */
+             , c.attr_4               /* 확장속성 4 */
+             , c.attr_5               /* 확장속성 5 */
+          FROM tb_cmmn_code c                                        /* [공통코드 상세] */
+          JOIN tb_cmmn_code_grp g ON g.code_grp_id = c.code_grp_id   /* [공통코드 그룹] */
+         WHERE g.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
+           AND g.use_yn = 'Y'                                        /* 사용 중인 그룹 */
+           AND c.use_yn = 'Y'                                        /* 사용 중인 코드 */
+           AND CURRENT_DATE BETWEEN c.valid_from AND c.valid_to      /* 오늘 유효한 코드 */
+         ORDER BY g.code_grp_code, c.sort_ordr, c.code_val
+    </select>
+</mapper>

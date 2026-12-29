@@ -133,6 +133,10 @@ public interface NotificationMapper {
      */
     long countHistoryList(NotificationHistorySearchRequest condition);
 
+    CamelHashMap selectDelivery(@Param("id") long id);
+
+    List<CamelHashMap> summarizeDeliveries(NotificationHistorySearchRequest condition);
+
     /**
      * 메소드명 : requestRetry
      * 하는 일  : request Retry 실행 쿼리. 같은 id 의 XML SQL(#{} 바인딩)과 연결된다.

@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.adminportal.ops.dto.OpsDtos;
 import com.ruda.wcp.module.adminportal.ops.service.BatchRunService;
 import com.ruda.wcp.module.adminportal.ops.service.FileAdminService;
@@ -40,7 +40,7 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "관리자 - Q&A·첨부파일·배치 운영")
 @Slf4j
 @RestController // JSON 응답 Controller
-@RequestMapping("/api/admin")
+@RequestMapping("/api")
 @Validated // @PathVariable 제약 검증 활성화
 @RequiredArgsConstructor // final 필드 생성자 주입
 public class AdminOpsController {
@@ -59,7 +59,7 @@ public class AdminOpsController {
      * </pre>
      */
     @Operation(summary = "문의 목록(상태·검색어, 접수·처리 중 우선)")
-    @GetMapping("/inquiries")
+    @GetMapping("/admin/inquiries")
     public CommonResponse<PageResponse<OpsDtos.Inquiry>> getInquiries(@Valid @ModelAttribute OpsDtos.InquirySearch condition) {
         log.info("[Controller] AdminOpsController.getInquiries request");
         return CommonResponse.ok(inquiryService.getInquiries(condition));
@@ -75,7 +75,7 @@ public class AdminOpsController {
      * </pre>
      */
     @Operation(summary = "문의 상세(본문·답변 포함)")
-    @GetMapping("/inquiries/{inquiryId}")
+    @GetMapping("/admin/inquiries/{inquiryId}")
     public CommonResponse<OpsDtos.Inquiry> getInquiry(@PathVariable @Positive Long inquiryId) {
         log.info("[Controller] AdminOpsController.getInquiry request");
         return CommonResponse.ok(inquiryService.getInquiry(inquiryId));
@@ -91,7 +91,7 @@ public class AdminOpsController {
      * </pre>
      */
     @Operation(summary = "문의 처리 시작(접수 → 처리 중)")
-    @PatchMapping("/inquiries/{inquiryId}/start")
+    @PatchMapping("/admin/inquiries/{inquiryId}/start")
     public CommonResponse<OpsDtos.Inquiry> startInquiry(@PathVariable @Positive Long inquiryId) {
         log.info("[Controller] AdminOpsController.startInquiry request");
         return CommonResponse.ok(inquiryService.startProcessing(inquiryId));
@@ -108,7 +108,7 @@ public class AdminOpsController {
      * </pre>
      */
     @Operation(summary = "문의 답변 등록·수정(답변 완료 처리)")
-    @PatchMapping("/inquiries/{inquiryId}/answer")
+    @PatchMapping("/admin/inquiries/{inquiryId}/answer")
     public CommonResponse<OpsDtos.Inquiry> answerInquiry(@PathVariable @Positive Long inquiryId, @Valid @RequestBody OpsDtos.Answer request) {
         log.info("[Controller] AdminOpsController.answerInquiry request");
         return CommonResponse.ok(inquiryService.answer(inquiryId, request));
@@ -124,7 +124,7 @@ public class AdminOpsController {
      * </pre>
      */
     @Operation(summary = "첨부파일 목록(삭제 여부·대상 유형·파일명)")
-    @GetMapping("/files")
+    @GetMapping({"/admin/files", "/com/files"})
     public CommonResponse<PageResponse<OpsDtos.FileItem>> getFiles(@Valid @ModelAttribute OpsDtos.FileSearch condition) {
         log.info("[Controller] AdminOpsController.getFiles request");
         return CommonResponse.ok(fileService.getFiles(condition));
@@ -139,7 +139,12 @@ public class AdminOpsController {
      * </pre>
      */
     @Operation(summary = "첨부파일 저장 현황(건수·용량·유형별·확장자별)")
-    @GetMapping("/files/stats")
+    @GetMapping("/com/files/{fileId}")
+    public CommonResponse<OpsDtos.FileItem> getFile(@PathVariable @Positive Long fileId) {
+        return CommonResponse.ok(fileService.getFile(fileId));
+    }
+
+    @GetMapping({"/admin/files/stats", "/com/files/stats", "/com/files/summary"})
     public CommonResponse<OpsDtos.FileStats> getFileStats() {
         log.info("[Controller] AdminOpsController.getFileStats request");
         return CommonResponse.ok(fileService.getStats());
@@ -155,7 +160,7 @@ public class AdminOpsController {
      * </pre>
      */
     @Operation(summary = "첨부파일 삭제(논리 삭제)")
-    @DeleteMapping("/files/{fileId}")
+    @DeleteMapping({"/admin/files/{fileId}", "/com/files/{fileId}"})
     public CommonResponse<Void> deleteFile(@PathVariable @Positive Long fileId) {
         log.info("[Controller] AdminOpsController.deleteFile request");
         fileService.deleteFile(fileId);
@@ -172,7 +177,7 @@ public class AdminOpsController {
      * </pre>
      */
     @Operation(summary = "배치 실행 이력(작업·상태)")
-    @GetMapping("/batch-runs")
+    @GetMapping("/admin/batch-runs")
     public CommonResponse<PageResponse<OpsDtos.Run>> getBatchRuns(@Valid @ModelAttribute OpsDtos.RunSearch condition) {
         log.info("[Controller] AdminOpsController.getBatchRuns request");
         return CommonResponse.ok(batchRunService.getRuns(condition));
@@ -188,7 +193,7 @@ public class AdminOpsController {
      * </pre>
      */
     @Operation(summary = "실패한 배치 실행의 재처리 요청")
-    @PostMapping("/batch-runs/{runId}/retry")
+    @PostMapping("/admin/batch-runs/{runId}/retry")
     public CommonResponse<Void> retryBatchRun(@PathVariable @Positive Long runId) {
         log.info("[Controller] AdminOpsController.retryBatchRun request");
         batchRunService.requestRetry(runId);

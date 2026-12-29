@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.platform.approval.mapper.MyLineMapper">
+  <!-- 사용자 행 잠금으로 등록 상한, 기본 결재선 교체 및 순서 저장을 직렬화한다. -->
+  <select id="lockOwner" resultType="long">
+    SELECT user_id FROM tb_user WHERE user_id=#{userId} FOR UPDATE
+  </select>
+  <sql id="usableUser">
+    u.use_yn='Y' AND u.status_code='ACTIVE' AND u.lock_yn='N'
+       AND u.valid_from&lt;=CURRENT_DATE AND u.valid_to&gt;=CURRENT_DATE
+       AND (u.employee_id IS NULL OR (e.use_yn='Y' AND e.status_code='ACTIVE'))
+  </sql>
+  <select id="countActiveUser" resultType="int">
+    SELECT COUNT(*) FROM tb_user u LEFT JOIN tb_employee e ON e.employee_id=u.employee_id
+     WHERE u.user_id=#{userId} AND <include refid="usableUser"/>
+  </select>
+  <select id="countActiveForm" resultType="int">
+    SELECT COUNT(*) FROM tb_aprv_form WHERE aprv_form_id=#{formId} AND use_yn='Y'
+  </select>
+  <update id="clearDefault">
+    UPDATE tb_aprv_my_line SET default_yn='N',version=version+1,updated_by=#{loginId}
+     WHERE user_id=#{userId} AND aprv_my_line_id&lt;&gt;#{id} AND use_yn='Y' AND default_yn='Y'
+       AND (aprv_form_id=#{formId} OR (aprv_form_id IS NULL AND #{formId} IS NULL))
+  </update>
+  <select id="selectLines" resultType="com.ruda.wcp.global.util.CamelHashMap">
+    SELECT l.aprv_my_line_id AS id, l.line_nm, l.aprv_form_id AS form_id, f.form_nm,
+           l.default_yn, l.use_cnt, l.version, l.last_used_at, l.updated_at,
+           SUM(CASE WHEN i.user_id IS NULL OR (<include refid="usableUser"/>) THEN 0 ELSE 1 END) AS unusable_cnt
+      FROM tb_aprv_my_line l
+      LEFT JOIN tb_aprv_form f ON f.aprv_form_id = l.aprv_form_id
+      LEFT JOIN tb_aprv_my_line_item i ON i.aprv_my_line_id = l.aprv_my_line_id
+      LEFT JOIN tb_user u ON u.user_id = i.user_id
+      LEFT JOIN tb_employee e ON e.employee_id=u.employee_id
+     WHERE l.user_id = #{userId} AND l.use_yn = 'Y'
+       AND (#{formId} IS NULL OR l.aprv_form_id = #{formId} OR l.aprv_form_id IS NULL)
+     GROUP BY l.aprv_my_line_id, l.line_nm, l.aprv_form_id, f.form_nm, l.default_yn,
+              l.use_cnt, l.version, l.sort_ordr, l.last_used_at, l.updated_at
+     ORDER BY l.sort_ordr, l.aprv_my_line_id
+  </select>
+  <select id="selectLine" resultType="com.ruda.wcp.global.util.CamelHashMap">
+    SELECT aprv_my_line_id AS id, line_nm, aprv_form_id AS form_id, default_yn, version, sort_ordr
+      FROM tb_aprv_my_line WHERE user_id=#{userId} AND aprv_my_line_id=#{id} AND use_yn='Y'
+  </select>
+  <select id="selectItems" resultType="com.ruda.wcp.global.util.CamelHashMap">
+    SELECT i.item_seq, i.appr_type_code, i.user_id, COALESCE(e.employee_nm, u.user_nm) AS user_nm,
+           d.dept_nm, COALESCE(pc.code_nm, e.position_code, u.position_code) AS position_nm,
+           CASE WHEN <include refid="usableUser"/> THEN 'Y' ELSE 'N' END AS usable_yn,
+           CASE WHEN u.status_code='LOCKED' OR u.lock_yn='Y' THEN '잠금'
+                WHEN u.status_code='ON_LEAVE' OR e.status_code='ON_LEAVE' THEN '휴직'
+                WHEN u.status_code='RETIRED' OR e.status_code='RETIRED' THEN '퇴직'
+                ELSE '사용 불가' END AS status_nm
+      FROM tb_aprv_my_line_item i JOIN tb_user u ON u.user_id=i.user_id
+      LEFT JOIN tb_employee e ON e.employee_id=u.employee_id
+      LEFT JOIN tb_dept d ON d.dept_id=COALESCE(e.dept_id,u.dept_id)
+      LEFT JOIN (SELECT c.code_val,c.code_nm FROM tb_cmmn_code c
+                   JOIN tb_cmmn_code_grp g ON g.code_grp_id=c.code_grp_id
+                  WHERE g.code_grp_code='POSI_CODE'
+                    AND g.sys_id=<include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>) pc
+        ON pc.code_val=COALESCE(e.position_code,u.position_code)
+     WHERE i.aprv_my_line_id=#{id} ORDER BY i.item_seq
+  </select>
+  <!-- [변경 2026.12.29] 구성원이 지정한 진행·예약 대결 (설계 4.2 items.proxy). 대결 사유는 조회하지 않는다. -->
+  <select id="selectItemProxies" resultType="com.ruda.wcp.global.util.CamelHashMap">
+    SELECT p.user_id, u.user_nm, p.start_at, p.end_at
+      FROM tb_aprv_proxy p JOIN tb_user u ON u.user_id=p.proxy_user_id
+     WHERE p.status_code='ACTIVE' AND p.end_at&gt;UTC_TIMESTAMP(3)
+       AND p.user_id IN
+       <foreach collection="userIds" item="userId" open="(" separator="," close=")">#{userId}</foreach>
+     ORDER BY p.user_id, p.start_at
+  </select>
+  <!-- [변경 2026.12.29] 상신에 적용한 본인 결재선의 사용 횟수. 내용 수정이 아니므로 version·updated_at 은 유지한다. -->
+  <update id="markUsed">
+    UPDATE tb_aprv_my_line SET use_cnt=use_cnt+1,last_used_at=CURRENT_TIMESTAMP(3),updated_at=updated_at
+     WHERE user_id=#{userId} AND aprv_my_line_id=#{id} AND use_yn='Y'
+  </update>
+  <!-- 서비스는 같은 트랜잭션의 연결에서 LAST_INSERT_ID로 생성 키를 읽는다. -->
+  <insert id="insertLine" useGeneratedKeys="false">
+    INSERT INTO tb_aprv_my_line(user_id,line_nm,aprv_form_id,default_yn,sort_ordr,created_by,updated_by)
+    SELECT #{userId},#{name},#{formId},#{defaultYn},COALESCE(MAX(sort_ordr),0)+1,#{loginId},#{loginId}
+      FROM tb_aprv_my_line WHERE user_id=#{userId} AND use_yn='Y'
+  </insert>
+  <select id="selectLastId" resultType="long">SELECT LAST_INSERT_ID()</select>
+  <update id="updateLine">
+    UPDATE tb_aprv_my_line SET line_nm=#{name},aprv_form_id=#{formId},default_yn=#{defaultYn},version=version+1,updated_by=#{loginId}
+     WHERE user_id=#{userId} AND aprv_my_line_id=#{id} AND version=#{version} AND use_yn='Y'
+  </update>
+  <delete id="deleteItems">DELETE FROM tb_aprv_my_line_item WHERE aprv_my_line_id=#{id}</delete>
+  <insert id="insertItem">
+    INSERT INTO tb_aprv_my_line_item(aprv_my_line_id,item_seq,appr_type_code,user_id,created_by)
+    VALUES(#{id},#{seq},#{type},#{userId},#{loginId})
+  </insert>
+  <update id="softDelete">
+    UPDATE tb_aprv_my_line SET use_yn='N',version=version+1,updated_by=#{loginId}
+     WHERE user_id=#{userId} AND aprv_my_line_id=#{id} AND version=#{version} AND use_yn='Y'
+  </update>
+  <update id="updateOrder">
+    UPDATE tb_aprv_my_line SET sort_ordr=#{sortOrder},version=version+1,updated_by=#{loginId}
+     WHERE user_id=#{userId} AND aprv_my_line_id=#{id} AND version=#{version} AND use_yn='Y'
+  </update>
+</mapper>

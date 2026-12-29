@@ -1,10 +1,15 @@
 package com.ruda.wcp.module.devportal.work.service;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.Set;
 import java.time.YearMonth;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,15 +17,22 @@ import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.DateTimeUtils;
+import com.ruda.wcp.global.api.PageResponse;
+import com.ruda.wcp.module.auth.mapper.AuthMapper;
 import com.ruda.wcp.module.devportal.DevPortalErrorCode;
+import com.ruda.wcp.module.devportal.support.DevEnvironment;
+import com.ruda.wcp.module.devportal.support.DevPage;
+import com.ruda.wcp.module.devportal.work.dto.DevWorkSearch;
+import com.ruda.wcp.module.devportal.work.dto.DevWorkResponses.Widget;
+import com.ruda.wcp.module.devportal.work.dto.DevWorkResponses.WidgetCode;
 import com.ruda.wcp.module.devportal.support.DeveloperChecker;
 import com.ruda.wcp.module.devportal.work.dto.DevWorkRequests;
 import com.ruda.wcp.module.devportal.work.dto.DevWorkResponses;
 import com.ruda.wcp.module.devportal.work.mapper.DevWorkMapper;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
-import com.ruda.wcp.shared.auth.UserIdResolver;
+import com.ruda.wcp.global.security.UserIdResolver;
 
 /* ============================================================================
  * 파일명: com.ruda.wcp.module.devportal.work.service.DevWorkService
@@ -31,7 +43,7 @@ import com.ruda.wcp.shared.auth.UserIdResolver;
  * 주요 기능 : 1) 개발 홈 요약  2) 내 할 일 조회·등록·상태 변경  3) 월별 개발 일정  4) 일정·빌드 등록(관리자)
  * 코딩 순서 : ① 개발자 권한 확인 → ② 로그인 사용자 PK → ③ 본인 조건으로 조회·변경 → ④ 응답 변환
  *  - 책임      : 개발 작업·일정 업무 규칙 (SQL 은 DevWorkMapper)
- *  - 허용 의존 : global, shared.auth, module.devportal 내부
+ *  - 허용 의존 : global, module.devportal 내부
  * -----------------------------------------------------------------------
  * 변경이력 (최근 중요 3건)
  * -----------------------------------------------------------------------
@@ -52,20 +64,145 @@ public class DevWorkService {
     private final UserIdResolver userIdResolver; // 로그인 사용자 PK 조회(공통)
     private final DeveloperChecker developerChecker;
     private final AdministratorChecker administratorChecker;
+    private final AuthMapper authMapper;
+    private final DevEnvironment environment;
+
+    private static final String HOME_MENU = "DVP_HOME";
+
+    @Value("${wcp.devportal.jira.schedule-url:}")
+    private String jiraScheduleUrl;
+
+    @Value("${wcp.devportal.jira.issue-url:}")
+    private String jiraIssueUrl;
 
     /**
      * 메소드명 : getHome
      * 하는 일  : 개발 홈 요약(오늘 마감·기한 초과·PR 검토 대기 건수, 다가오는 14일 일정, 최근 빌드 5건)을 반환한다.
      * <pre>[사용처] DevWorkController.getHome</pre>
      */
-    public DevWorkResponses.Home getHome() {
-        Long userId = userIdResolver.requireUserId(developerChecker.requireDeveloper());
+    public DevWorkResponses.Home getHome(String month, Set<WidgetCode> requested) {
+        String loginId = developerChecker.requireDeveloper(HOME_MENU);
+        Long userId = userIdResolver.requireUserId(loginId);
+        String env = environment.requireCurrent(null);
         LocalDate today = DateTimeUtils.today();
+        YearMonth selected = resolveMonth(month, today);
+        Instant asOf = Instant.now();
+        Set<WidgetCode> active = requested == null ? Set.of(WidgetCode.TASK, WidgetCode.PR, WidgetCode.STD,
+                WidgetCode.BUILD, WidgetCode.DUE) : requested;
+
+        CamelHashMap counts = mapper.selectHomeTaskCounts(userId, today, weekEnd(today));
+        var taskCounts = new DevWorkResponses.TaskCounts(counts.getInt("todayDueCnt", 0), counts.getInt("overdueCnt", 0),
+                counts.getInt("weekDueCnt", 0), counts.getInt("noDueCnt", 0));
+        int prOpen = mapper.countOpenByType(userId, TYPE_PR_REVIEW);
+        String userName = authMapper.findByLoginId(loginId).map(row -> row.getString("userNm")).orElse(null);
+        var summary = new DevWorkResponses.Summary(userName, taskCounts.todayDueCnt(), taskCounts.overdueCnt(), prOpen);
         List<DevWorkResponses.Milestone> upcoming = mapper.selectMilestones(today, today.plusDays(UPCOMING_DAYS)).stream()
                 .filter(row -> !"DONE".equals(row.getString("statusCode"))).map(DevWorkResponses.Milestone::from).toList();
-        List<DevWorkResponses.Build> builds = mapper.selectRecentBuilds(RECENT_BUILD_COUNT).stream().map(DevWorkResponses.Build::from).toList();
-        return new DevWorkResponses.Home(mapper.countDueOn(userId, today), mapper.countOverdue(userId, today),
-                mapper.countOpenByType(userId, TYPE_PR_REVIEW), upcoming, builds);
+        List<DevWorkResponses.Build> builds = active.contains(WidgetCode.BUILD)
+                ? mapper.selectRecentBuilds(RECENT_BUILD_COUNT).stream().map(DevWorkResponses.Build::from).toList() : List.of();
+        var widgets = new ArrayList<Widget<?>>();
+        for (WidgetCode code : WidgetCode.values()) {
+            if (active.contains(code)) {
+                widgets.add(widget(code, asOf, userId, today, selected, env, taskCounts, prOpen, builds, upcoming));
+            }
+        }
+        return new DevWorkResponses.Home(summary.todayDueCnt(), summary.overdueCnt(), prOpen, upcoming, builds,
+                asOf, env, selected, summary, widgets,
+                new DevWorkResponses.Links(safeJiraUrl(jiraScheduleUrl), safeJiraUrl(jiraIssueUrl)));
+    }
+
+    private Widget<?> widget(WidgetCode code, Instant asOf, Long userId, LocalDate today, YearMonth month, String env,
+            DevWorkResponses.TaskCounts counts, int prOpen, List<DevWorkResponses.Build> builds,
+            List<DevWorkResponses.Milestone> upcoming) {
+        return switch (code) {
+            case TASK -> Widget.of(code, asOf, counts.todayDueCnt() + counts.overdueCnt()
+                    + counts.weekDueCnt() + counts.noDueCnt() == 0, counts);
+            case PR -> Widget.of(code, asOf, prOpen == 0, new DevWorkResponses.PrCounts(prOpen));
+            case STD -> standardWidget(asOf, userId);
+            case BUILD -> Widget.of(code, asOf, builds.isEmpty(),
+                    new DevWorkResponses.BuildItems(builds.stream().map(build -> DevWorkResponses.BuildRow.from(build, env)).toList()));
+            case DUE -> dueWidget(asOf, userId, today, month);
+            case MS -> Widget.of(code, asOf, upcoming.isEmpty(), upcoming);
+        };
+    }
+
+    private Widget<?> standardWidget(Instant asOf, Long userId) {
+        CamelHashMap counts = mapper.selectHomeStandardCounts(userId);
+        int supplements = counts.getInt("suppCnt", 0);
+        int reviewing = counts.getInt("reviewCnt", 0);
+        CamelHashMap latest = supplements == 0 ? null : mapper.selectLatestSupplement(userId);
+        var reviewedAt = latest == null ? null : latest.getLocalDateTime("reviewedAt");
+        return Widget.of(WidgetCode.STD, asOf, supplements + reviewing == 0,
+                new DevWorkResponses.StandardCounts(supplements, reviewing, latest == null ? null : latest.getString("reviewComment"),
+                        reviewedAt == null ? null : reviewedAt.atZone(DateTimeUtils.ZONE_SEOUL).toInstant()));
+    }
+
+    private Widget<?> dueWidget(Instant asOf, Long userId, LocalDate today, YearMonth month) {
+        var condition = new DevWorkSearch.Tasks();
+        condition.setTab("TASK");
+        condition.setIncludeOverdue("Y");
+        condition.setSize(10);
+        DevPage<DevWorkResponses.TaskRow> page = taskPage(userId, condition, today, month);
+        var items = new DevWorkResponses.DueItems(page.list(), (int) (page.total() - page.list().size()));
+        return Widget.of(WidgetCode.DUE, asOf, page.total() == 0, items);
+    }
+
+    public DevPage<DevWorkResponses.TaskRow> getTaskPage(DevWorkSearch.Tasks condition) {
+        Long userId = userIdResolver.requireUserId(developerChecker.requireDeveloper(HOME_MENU));
+        LocalDate today = DateTimeUtils.today();
+        return taskPage(userId, condition, today, resolveMonth(condition.getMonth(), today));
+    }
+
+    private DevPage<DevWorkResponses.TaskRow> taskPage(Long userId, DevWorkSearch.Tasks condition, LocalDate today, YearMonth month) {
+        String tab = condition.getTab() == null ? "TASK" : condition.getTab().toUpperCase(Locale.ROOT);
+        var filter = new DevWorkSearch.TaskFilter(condition, tab, month.atDay(1), month.atEndOfMonth(), today, weekEnd(today));
+        return DevPage.from(PageResponse.ofLoaded(mapper.countTaskPage(userId, filter), condition,
+                () -> mapper.selectTaskPage(userId, filter).stream()
+                        .map(row -> DevWorkResponses.TaskRow.from(DevWorkResponses.Task.from(row, today))).toList()));
+    }
+
+    public DevWorkResponses.TaskDetail getTask(Long taskId) {
+        Long userId = userIdResolver.requireUserId(developerChecker.requireDeveloper(HOME_MENU));
+        CamelHashMap row = mapper.findMyTask(userId, taskId);
+        if (row == null) {
+            throw new BusinessException(DevPortalErrorCode.TASK_NOT_FOUND);
+        }
+        return DevWorkResponses.TaskDetail.from(DevWorkResponses.Task.from(row, DateTimeUtils.today()));
+    }
+
+    public DevPage<DevWorkResponses.BuildRow> getBuilds(DevWorkSearch.Builds condition) {
+        developerChecker.requireDeveloper(HOME_MENU);
+        String env = environment.requireCurrent(condition.getEnv());
+        return DevPage.from(PageResponse.ofLoaded(mapper.countBuilds(condition), condition,
+                () -> mapper.selectBuildPage(condition).stream()
+                        .map(row -> DevWorkResponses.BuildRow.from(DevWorkResponses.Build.from(row), env)).toList()));
+    }
+
+    private YearMonth resolveMonth(String month, LocalDate today) {
+        YearMonth current = YearMonth.from(today);
+        YearMonth selected = month == null ? current : DateTimeUtils.parseYearMonth(month)
+                .orElseThrow(() -> new BusinessException(CommonErrorCode.INVALID_INPUT));
+        if (selected.isBefore(current.minusMonths(12)) || selected.isAfter(current.plusMonths(3))) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        return selected;
+    }
+
+    private LocalDate weekEnd(LocalDate today) {
+        return today.plusDays(7L - today.getDayOfWeek().getValue());
+    }
+
+    private String safeJiraUrl(String configured) {
+        if (StringUtils.isBlank(configured)) {
+            return null;
+        }
+        try {
+            java.net.URI uri = java.net.URI.create(configured);
+            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null
+                    ? uri.toASCIIString() : null;
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 
     /**
@@ -76,7 +213,7 @@ public class DevWorkService {
      * <pre>[사용처] DevWorkController.getMyTasks</pre>
      */
     public List<DevWorkResponses.Task> getMyTasks(String status, String type) {
-        Long userId = userIdResolver.requireUserId(developerChecker.requireDeveloper());
+        Long userId = userIdResolver.requireUserId(developerChecker.requireDeveloper(HOME_MENU));
         LocalDate today = DateTimeUtils.today();
         return mapper.selectMyTasks(userId, StringUtils.trimToNull(status), StringUtils.trimToNull(type)).stream()
                 .map(row -> DevWorkResponses.Task.from(row, today)).toList();
@@ -89,7 +226,7 @@ public class DevWorkService {
      */
     @Transactional
     public DevWorkResponses.Task createTask(DevWorkRequests.TaskCreate request) {
-        String loginId = developerChecker.requireDeveloper();
+        String loginId = developerChecker.requireDeveloper(HOME_MENU);
         Long userId = userIdResolver.requireUserId(loginId);
         CamelHashMap values = new CamelHashMap().set("assigneeId", userId).set("taskTypeCode", request.type())
                 .set("title", request.title().trim()).set("dueDate", request.dueDate())
@@ -106,7 +243,7 @@ public class DevWorkService {
      */
     @Transactional
     public DevWorkResponses.Task changeTaskStatus(Long taskId, DevWorkRequests.TaskStatus request) {
-        String loginId = developerChecker.requireDeveloper();
+        String loginId = developerChecker.requireDeveloper(HOME_MENU);
         Long userId = userIdResolver.requireUserId(loginId);
         if (mapper.updateTaskStatus(userId, taskId, request.status(), loginId) == 0) {
             throw new BusinessException(DevPortalErrorCode.TASK_NOT_FOUND);

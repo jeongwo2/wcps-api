@@ -19,9 +19,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ruda.wcp.global.response.CommonResponse;
-import com.ruda.wcp.global.response.PageResponse;
-import com.ruda.wcp.global.response.SaveResponse;
+import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.global.api.PageResponse;
+import com.ruda.wcp.global.api.SaveResponse;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.global.util.WebRequestUtils;
 import com.ruda.wcp.module.system.employee.dto.request.EmployeeCreateRequest;
@@ -31,7 +31,7 @@ import com.ruda.wcp.module.system.employee.dto.request.EmployeeSearchRequest;
 import com.ruda.wcp.module.system.employee.dto.request.EmployeeUpdateRequest;
 import com.ruda.wcp.module.system.employee.dto.response.EmployeeCodeOptionResponse;
 import com.ruda.wcp.module.system.employee.dto.response.EmployeeDetailResponse;
-import com.ruda.wcp.global.response.ExportFile;
+import com.ruda.wcp.global.api.ExportFile;
 import com.ruda.wcp.module.system.employee.dto.response.EmployeeResponse;
 import com.ruda.wcp.module.system.employee.service.EmployeeService;
 

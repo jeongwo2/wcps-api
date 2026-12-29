@@ -31,15 +31,15 @@ import lombok.Setter;
 @Setter
 public class DepartmentBaseRequest {
 
-    /** 부서 코드 형식: D + 숫자 9자리(총 10자리 고정). 컨트롤러의 코드 중복 확인 파라미터도 같은 규칙을 쓴다. */
-    public static final String DEPT_CODE_REGEX = "D[0-9]{9}";
+    /** 부서 코드 형식: D + 숫자 4자리(총 5자리 고정). 컨트롤러의 코드 중복 확인 파라미터도 같은 규칙을 쓴다. */
+    public static final String DEPT_CODE_REGEX = "D[0-9]{4}";
 
     /** 상위 부서 PK (최상위는 null) */
     @Positive
     private Long parentId;
 
     @NotBlank
-    @Pattern(regexp = DEPT_CODE_REGEX, message = "부서 코드는 D + 숫자 9자리(10자리)로 입력해 주세요.")
+    @Pattern(regexp = DEPT_CODE_REGEX, message = "부서 코드는 D + 숫자 4자리(5자리)로 입력해 주세요.")
     private String deptCode;
 
     @NotBlank

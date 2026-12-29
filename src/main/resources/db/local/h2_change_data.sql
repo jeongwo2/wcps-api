@@ -10697,3 +10697,21 @@ SELECT DISTINCT am.author_grp_id, g.menu_id, 'Y', 'N', 'N', 'N', 'N', 'system'
   JOIN tb_author_menu am ON am.menu_id = c.menu_id AND am.inquire_yn = 'Y'
  WHERE g.menu_type_code = 'group' AND g.menu_id BETWEEN 201000000 AND 229999999 AND c.menu_type_code <> 'group'
    AND NOT EXISTS (SELECT 1 FROM tb_author_menu x WHERE x.author_grp_id = am.author_grp_id AND x.menu_id = g.menu_id);
+
+-- ============================================================================
+-- [2026-12-25] 부서 코드 5자리 통일 (D + 숫자 9자리 → D + 숫자 4자리): tb_dept.dept_code, tb_master_change_his.target_key 데이터 변경
+--   대상: tb_dept.dept_code 20건(D0000000NN → D00NN, 예: 본사 D000000001 → D0001, 인사팀 D000000020 → D0020),
+--         tb_master_change_his 의 부서 변경이력 키(target_code='DEPT') 같은 규칙. 컬럼 길이(VARCHAR(10))는 그대로라 DDL 없음.
+--   이유: 사용자 요청(부서 관리 화면 부서코드 자릿수 축소). 서버 검증 DEPT_CODE_REGEX, 화면 검증, 시드 스냅샷도 함께 5자리로 변경.
+--   적용: [미적용] 개발 DB 접속 계정이 필요하다. 재실행 가능(이미 5자리인 행은 조건에서 제외). 운영 DB 는 별도 승인.
+--   [주의] 앞 6자리(D00000)가 0 인 코드만 바꾼다(그 외는 의도하지 않은 코드라 건드리지 않는다). 코드로 부서를 찾는 외부 연계·엑셀 양식이 있으면 함께 바꿔야 한다.
+--          CHANGESQL_2026-11 [섹션 43] 은 재실행하면 9자리로 되돌리므로 이 섹션이 항상 그 뒤에 실행되어야 한다.
+--   롤백: UPDATE tb_dept SET dept_code = CONCAT('D', LPAD(dept_id, 9, '0')) (tb_master_change_his 도 같은 규칙, 실행 전 백업 필수)
+-- ============================================================================
+UPDATE tb_dept
+   SET dept_code = CONCAT('D', RIGHT(dept_code, 4)), updated_by = 'system'
+ WHERE LENGTH(dept_code) = 10 AND dept_code LIKE 'D00000%';
+
+UPDATE tb_master_change_his
+   SET target_key = CONCAT('D', RIGHT(target_key, 4))
+ WHERE target_code = 'DEPT' AND LENGTH(target_key) = 10 AND target_key LIKE 'D00000%';

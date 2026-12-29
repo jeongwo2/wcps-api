@@ -15,6 +15,9 @@ import com.ruda.wcp.global.util.DateTimeUtils;
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
 import com.ruda.wcp.global.util.CamelHashMap;
+import com.ruda.wcp.global.excel.ExcelUtils;
+import com.ruda.wcp.global.excel.ExcelUtils.ExcelColumn;
+import com.ruda.wcp.global.api.ExportFile;
 import com.ruda.wcp.module.platform.approval.ApprovalErrorCode;
 import com.ruda.wcp.module.platform.approval.dto.request.ApprovalSubmitRequest;
 import com.ruda.wcp.module.platform.approval.dto.request.PortalDraftRequest;
@@ -24,8 +27,10 @@ import com.ruda.wcp.module.platform.approval.dto.response.PortalDraftResponses;
 import com.ruda.wcp.module.platform.approval.mapper.ApprovalMapper;
 import com.ruda.wcp.module.platform.approval.model.ApprovalDocument;
 import com.ruda.wcp.module.platform.approval.model.PortalBoxQuery;
-import com.ruda.wcp.shared.auth.CurrentUserProvider;
-import com.ruda.wcp.shared.auth.UserIdResolver;
+import com.ruda.wcp.global.security.CurrentUserProvider;
+import com.ruda.wcp.global.security.UserIdResolver;
+import com.ruda.wcp.global.audit.AccessAction;
+import com.ruda.wcp.global.audit.LogRecorder;
 
 import lombok.RequiredArgsConstructor;
 
@@ -37,10 +42,54 @@ public class DraftSubmissionService {
     private final ApprovalMapper approvalMapper;
     private final CurrentUserProvider currentUserProvider;
     private final UserIdResolver userIdResolver;
+    private final LogRecorder logRecorder;
+
+    @Transactional(readOnly = true)
+    public boolean canExportMyDocuments() {
+        return approvalMapper.countApprovalExportPermission(currentUserId()) > 0;
+    }
+
+    /** 현재 화면의 문서 ID를 다시 검증해 본인 기안 문서만 내보낸다. */
+    @Transactional
+    public ExportFile exportMyDocuments(String box, List<Long> ids, String sort, String clientIp) {
+        if (!Set.of("MY_ING", "MY_DONE", "MY_RETURNED").contains(box)
+                || ids == null || ids.isEmpty() || ids.stream().anyMatch(id -> id == null || id <= 0)
+                || ids.size() != new HashSet<>(ids).size()) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        if (ids.size() > 1000) throw new BusinessException(ApprovalErrorCode.EXPORT_LIMIT_EXCEEDED);
+        Long userId = currentUserId();
+        if (approvalMapper.countApprovalExportPermission(userId) == 0) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN);
+        }
+        List<CamelHashMap> rows = approvalMapper.selectMyExportDocuments(userId, box, ids,
+                "oldest".equals(sort) ? "oldest" : "newest");
+        if (rows.size() != ids.size()) throw new BusinessException(CommonErrorCode.FORBIDDEN);
+        List<ExcelColumn<CamelHashMap>> columns = List.of(
+                new ExcelColumn<>("문서번호", row -> row.getString("docNo") == null
+                        ? "문서 ID " + row.getLong("aprvDocId") : row.getString("docNo")),
+                new ExcelColumn<>("양식", row -> row.getString("formNm")),
+                new ExcelColumn<>("제목", row -> row.getString("title")),
+                new ExcelColumn<>("상태", row -> switch (row.getString("statusCode")) {
+                    case "DRAFT" -> "임시저장";
+                    case "PROGRESS" -> "진행 중";
+                    case "APPROVED" -> "완료";
+                    case "REJECTED" -> "반려";
+                    case "WITHDRAWN", "CANCEL" -> "회수";
+                    default -> row.getString("statusCode");
+                }),
+                new ExcelColumn<>("상신일", row -> row.get("submittedAt")),
+                new ExcelColumn<>("완료일", row -> row.get("completedAt")),
+                new ExcelColumn<>("현재 결재자", row -> row.getString("currentApprover")));
+        logRecorder.recordPersonalDataAccess(currentUserProvider.getLoginId(), "APPROVAL",
+                LogRecorder.TARGET_LIST, AccessAction.EXPORT.code(),
+                "결재 현황 엑셀 " + box + " " + rows.size() + "건", clientIp);
+        return ExcelUtils.toTimestampedExportFile("my-approvals-", "내 기안 문서", columns, rows);
+    }
 
     public PortalDraftResponses.Page list(String box, String scope, LocalDate from, LocalDate to,
             String keyword, String urgent, String sort, int page, int size) {
-        if (!Set.of("DRAFT", "MY_ING", "MY_DONE", "MY_RETURNED", "CC").contains(box)
+        if (!Set.of("DRAFT", "WAIT", "MY_ING", "MY_DONE", "MY_RETURNED", "CC").contains(box)
                 || (!"MINE".equals(scope) && !"ACTED".equals(scope))
                 || ("ACTED".equals(scope) && !"MY_DONE".equals(box))
                 || (urgent != null && !Set.of("Y", "N").contains(urgent))
@@ -69,6 +118,28 @@ public class DraftSubmissionService {
         return new PortalDraftResponses.Summary(ing, done, returned, cc, null, DateTimeUtils.now());
     }
 
+    /** 결재 현황 탭: 완료만 기본 최근 1개월의 완료일로 제한한다. */
+    @Transactional(readOnly = true)
+    public PortalDraftResponses.Summary doneTabsSummary() {
+        Long userId = currentUserId();
+        LocalDate today = DateTimeUtils.today();
+        long done = approvalMapper.countRecentMyDone(userId,
+                today.minusMonths(1).plusDays(1).atStartOfDay(), today.plusDays(1).atStartOfDay());
+        return new PortalDraftResponses.Summary(countBox(userId, "MY_ING"), done,
+                countBox(userId, "MY_RETURNED"), countBox(userId, "CC"), null, DateTimeUtils.now());
+    }
+
+    /** 대기함 목록과 같은 현재 결재 차례 조건으로 전체·긴급 건수를 집계한다. */
+    @Transactional(readOnly = true)
+    public PortalDraftResponses.WaitSummary waitSummary() {
+        Long userId = currentUserId();
+        long total = approvalMapper.countPortalBoxDocuments(new PortalBoxQuery(userId, "WAIT", "MINE",
+                null, null, null, null, 1, 0, "newest"));
+        long urgent = approvalMapper.countPortalBoxDocuments(new PortalBoxQuery(userId, "WAIT", "MINE",
+                null, null, null, "Y", 1, 0, "newest"));
+        return new PortalDraftResponses.WaitSummary(total, urgent, "TOTAL_URGENT_ONLY");
+    }
+
     private long countBox(Long userId, String box) {
         return approvalMapper.countPortalBoxDocuments(new PortalBoxQuery(userId, box, "MINE", null, null,
                 null, null, 1, 0, "newest"));
@@ -76,6 +147,13 @@ public class DraftSubmissionService {
 
     public ApprovalResponse detail(Long id) {
         return approvalService.getDetail(id);
+    }
+
+    /** 포털 결재도 플랫폼 결재와 동일한 현재 순서 및 대결 권한 판정을 거친다. */
+    public PortalDraftResponses.Action decide(Long id, String decision, String comment, Long version) {
+        var result = approvalService.decide(id,
+                new com.ruda.wcp.module.platform.approval.dto.request.ApprovalDecisionRequest(decision, comment, version));
+        return new PortalDraftResponses.Action(result.status(), result.version());
     }
 
     @Transactional
@@ -156,7 +234,7 @@ public class DraftSubmissionService {
     }
 
     @Transactional
-    public boolean favorite(Long formId, boolean favorite) {
+    public int favorite(Long formId, boolean favorite) {
         Long userId = currentUserId();
         if (approvalMapper.lockFavoriteOwner(userId) == null) throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
         formDetail(formId);
@@ -169,7 +247,7 @@ public class DraftSubmissionService {
         } else if (!favorite && exists) {
             approvalMapper.deleteFormFavorite(userId, formId);
         }
-        return favorite;
+        return approvalMapper.countFormFavorites(userId);
     }
 
     public PortalDraftResponses.LineSuggestion suggest(Long formId, Long draftDeptId) {

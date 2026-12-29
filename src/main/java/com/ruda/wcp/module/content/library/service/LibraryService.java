@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.global.exception.BusinessException;
-import com.ruda.wcp.global.response.PageResponse;
+import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.module.content.library.LibraryErrorCode;
 import com.ruda.wcp.module.content.library.dto.request.LibraryFileSaveRequest;
 import com.ruda.wcp.module.content.library.dto.request.LibraryFileSearchRequest;
@@ -18,7 +18,7 @@ import com.ruda.wcp.module.content.library.mapper.LibraryMapper;
 import com.ruda.wcp.module.content.library.model.LibraryFile;
 import com.ruda.wcp.module.content.library.model.LibraryGroup;
 import com.ruda.wcp.global.util.CamelHashMap;
-import com.ruda.wcp.shared.auth.AdministratorChecker;
+import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
