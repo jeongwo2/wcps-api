@@ -147,18 +147,15 @@ public class MenuAuthService {
         if (sysRole && !validReason(request.unlockReason(), MenuAuthRequests.UNLOCK_REASON_MIN)) {
             throw new BusinessException(MenuAuthErrorCode.SYS_ROLE_LOCKED);
         }
+
+        // current = 저장된 권한, target = 요청을 반영한 권한
         Long sysId = role.getLong("sysId");
         Map<Long, CamelHashMap> menus = menuMap(sysId);
         Map<Long, Set<MenuAction>> current = toPermMap(menuAuthMapper.selectRoleMatrix(roleId, sysId));
         Map<Long, Set<MenuAction>> target = new HashMap<>(current);
         applyItems(request.items(), menus, target);
-
         validateTarget(request.items(), menus, current, target);
-        boolean excelAdded = request.items().stream().anyMatch(i -> target.get(i.menuId()).contains(MenuAction.EXCEL)
-                && !current.getOrDefault(i.menuId(), Set.of()).contains(MenuAction.EXCEL));
-        if (excelAdded && !validReason(request.changeReason(), MenuAuthRequests.REASON_MIN)) {
-            throw new BusinessException(MenuAuthErrorCode.REASON_REQUIRED);
-        }
+        requireReasonWhenExcelAdded(request, current, target);
 
         int changed = request.items().stream().mapToInt(i -> symmetricDiff(current.getOrDefault(i.menuId(), Set.of()), target.get(i.menuId()))).sum();
         int affected = menuAuthMapper.countRoleHolders(roleId, DateTimeUtils.today());
@@ -167,11 +164,29 @@ public class MenuAuthService {
         }
         persistDiff(roleId, request.items(), current, target, actor);
         touchRole(roleId, request.version(), actor);
-        historyRecorder.recordMasterChange(HistoryRecorder.TARGET_ROLE_MATRIX, role.getString("roleCode"), role.getString("roleNm"), roleId,
-                sysRole ? ACTION_UNLOCK_SAVE : ACTION_SAVE, describe(request.items(), current), describe(request.items(), target),
-                StringUtils.truncate(sysRole ? request.unlockReason() + " / " + nvl(request.changeReason()) : request.changeReason(), MenuAuthRequests.REASON_MAX * 2));
+        recordMatrixChange(role, roleId, request, current, target);
         log.info("[메뉴권한] 매트릭스 저장: roleId={}, changed={}", roleId, changed);
         return new MenuAuthResponses.SaveResult(changed, findRole(roleId).getLocalDateTime("version"), affected);
+    }
+
+    /** 엑셀 다운로드 권한을 새로 주는 경우에는 변경 사유가 필요하다. */
+    private void requireReasonWhenExcelAdded(MenuAuthRequests.Save request, Map<Long, Set<MenuAction>> current,
+            Map<Long, Set<MenuAction>> target) {
+        boolean excelAdded = request.items().stream().anyMatch(i -> target.get(i.menuId()).contains(MenuAction.EXCEL)
+                && !current.getOrDefault(i.menuId(), Set.of()).contains(MenuAction.EXCEL));
+        if (excelAdded && !validReason(request.changeReason(), MenuAuthRequests.REASON_MIN)) {
+            throw new BusinessException(MenuAuthErrorCode.REASON_REQUIRED);
+        }
+    }
+
+    /** 변경 전후를 이력에 남긴다. 보호 역할은 잠금 해제 사유를 함께 기록한다. */
+    private void recordMatrixChange(CamelHashMap role, Long roleId, MenuAuthRequests.Save request,
+            Map<Long, Set<MenuAction>> current, Map<Long, Set<MenuAction>> target) {
+        boolean sysRole = isProtectedRole(role);
+        String reason = sysRole ? request.unlockReason() + " / " + nvl(request.changeReason()) : request.changeReason();
+        historyRecorder.recordMasterChange(HistoryRecorder.TARGET_ROLE_MATRIX, role.getString("roleCode"), role.getString("roleNm"), roleId,
+                sysRole ? ACTION_UNLOCK_SAVE : ACTION_SAVE, describe(request.items(), current), describe(request.items(), target),
+                StringUtils.truncate(reason, MenuAuthRequests.REASON_MAX * 2));
     }
 
     /** 전체초기화: 역할의 시스템 내 메뉴 권한을 모두 지우고(옵션: API 권한도) 이력을 남긴다. 기본 역할은 금지. */
@@ -275,21 +290,35 @@ public class MenuAuthService {
         }
         List<Long> roleIds = userAuthorityAdminMapper.selectEffectiveRoles(userId, request.sysId(), base).stream()
                 .map(r -> r.getLong("authorGrpId")).distinct().toList();
-        boolean holds = roleIds.contains(request.roleId());
-        if (!holds) {
+        if (!roleIds.contains(request.roleId())) {
             return new MenuAuthResponses.Simulation(userId, request.roleId(), false, base, List.of());
         }
+
         Map<Long, CamelHashMap> menus = menuMap(request.sysId());
-        Map<Long, Map<Long, Set<MenuAction>>> byRole = new HashMap<>();
-        for (CamelHashMap row : menuAuthMapper.selectMatrixByRoles(roleIds, request.sysId())) {
-            byRole.computeIfAbsent(row.getLong("roleId"), k -> new HashMap<>()).put(row.getLong("menuId"), actionsOf(row));
-        }
+        Map<Long, Map<Long, Set<MenuAction>>> byRole = permissionsByRole(roleIds, request.sysId());
+        // 대상 역할만 요청 내용으로 바꾼 뒤, 전체 역할을 합친 결과를 전후 비교한다
         Map<Long, Set<MenuAction>> replaced = new HashMap<>(byRole.getOrDefault(request.roleId(), Map.of()));
         applyItems(request.items(), menus, replaced);
-        Map<Long, Set<MenuAction>> before = mergeRoles(byRole.values());
         Map<Long, Map<Long, Set<MenuAction>>> afterRoles = new HashMap<>(byRole);
         afterRoles.put(request.roleId(), replaced);
-        Map<Long, Set<MenuAction>> after = mergeRoles(afterRoles.values());
+
+        List<MenuAuthResponses.SimulatedMenu> changes =
+                changedMenus(mergeRoles(byRole.values()), mergeRoles(afterRoles.values()), menus);
+        return new MenuAuthResponses.Simulation(userId, request.roleId(), true, base, changes);
+    }
+
+    /** 역할 ID → (메뉴 ID → 허용 행위). */
+    private Map<Long, Map<Long, Set<MenuAction>>> permissionsByRole(List<Long> roleIds, Long sysId) {
+        Map<Long, Map<Long, Set<MenuAction>>> byRole = new HashMap<>();
+        for (CamelHashMap row : menuAuthMapper.selectMatrixByRoles(roleIds, sysId)) {
+            byRole.computeIfAbsent(row.getLong("roleId"), k -> new HashMap<>()).put(row.getLong("menuId"), actionsOf(row));
+        }
+        return byRole;
+    }
+
+    /** 허용 행위가 달라지는 메뉴만 메뉴 ID 순으로 돌려준다. */
+    private List<MenuAuthResponses.SimulatedMenu> changedMenus(Map<Long, Set<MenuAction>> before,
+            Map<Long, Set<MenuAction>> after, Map<Long, CamelHashMap> menus) {
         List<MenuAuthResponses.SimulatedMenu> changes = new ArrayList<>();
         for (Long menuId : new TreeSet<>(union(before.keySet(), after.keySet()))) {
             Set<MenuAction> b = before.getOrDefault(menuId, Set.of());
@@ -299,7 +328,7 @@ public class MenuAuthService {
                         ordered(b), ordered(a)));
             }
         }
-        return new MenuAuthResponses.Simulation(userId, request.roleId(), true, base, changes);
+        return changes;
     }
 
     /** 기존 데이터에서 기본 역할 플래그가 빠졌더라도 최고관리자 역할은 보호한다. */

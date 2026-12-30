@@ -268,6 +268,29 @@ public class MenuService {
     public long reparentMenuIds(Long sysId, Long rootId, Long parentId) {
         List<CamelHashMap> all = menuMapper.selectMenuList(sysId);
         Map<Long, CamelHashMap> byId = ListUtils.toMap(all, row -> row.getLong("menuId"));
+        List<Long> subtree = collectSubtree(all, rootId);
+        // 옛 ID → 새 ID. 전체 채번을 먼저 검증한다(4레벨이 되는 이동은 복제 전에 거부).
+        Map<Long, Long> mapping = planNewMenuIds(subtree, rootId, parentId, byId);
+
+        // [1] 새 ID 로 복제 → [2] 참조 이전 → [3] 옛 메뉴 삭제 → [4] 메뉴 코드 복원
+        for (Long oldId : subtree) {
+            Long targetParent = newParentOf(oldId, rootId, parentId, byId, mapping);
+            if (menuMapper.cloneMenuId(sysId, oldId, mapping.get(oldId), targetParent) != 1) {
+                throw new BusinessException(CommonErrorCode.CONFLICT);
+            }
+        }
+        mapping.forEach(this::moveReferences);
+        for (Long oldId : subtree) {
+            menuMapper.deleteMenu(sysId, oldId);
+        }
+        for (Long oldId : subtree) {
+            menuMapper.restoreMenuCode(mapping.get(oldId), byId.get(oldId).getString("menuCode"));
+        }
+        return mapping.get(rootId);
+    }
+
+    /** 루트와 모든 하위 메뉴 ID. 상위가 하위보다 먼저 나온다. */
+    private static List<Long> collectSubtree(List<CamelHashMap> all, Long rootId) {
         List<Long> subtree = new ArrayList<>();
         subtree.add(rootId);
         for (int index = 0; index < subtree.size(); index++) {
@@ -275,33 +298,32 @@ public class MenuService {
             all.stream().filter(row -> Objects.equals(row.getLong("parentMenuId"), ancestor))
                     .forEach(row -> subtree.add(row.getLong("menuId")));
         }
+        return subtree;
+    }
+
+    private Map<Long, Long> planNewMenuIds(List<Long> subtree, Long rootId, Long parentId, Map<Long, CamelHashMap> byId) {
         Set<Long> used = new HashSet<>(menuMapper.selectAllMenuIds());
         Map<Long, Long> mapping = new LinkedHashMap<>();
-        // 전체 채번을 먼저 검증한다. 4레벨이 되는 이동은 복제 전에 거부한다.
         for (Long oldId : subtree) {
-            Long targetParent = oldId.equals(rootId) ? parentId
-                    : mapping.get(byId.get(oldId).getLong("parentMenuId"));
-            long nextId = nextMenuId(targetParent, used);
+            long nextId = nextMenuId(newParentOf(oldId, rootId, parentId, byId, mapping), used);
             mapping.put(oldId, nextId);
             used.add(nextId);
         }
-        for (Long oldId : subtree) {
-            Long targetParent = oldId.equals(rootId) ? parentId
-                    : mapping.get(byId.get(oldId).getLong("parentMenuId"));
-            if (menuMapper.cloneMenuId(sysId, oldId, mapping.get(oldId), targetParent) != 1) {
-                throw new BusinessException(CommonErrorCode.CONFLICT);
-            }
-        }
-        for (var entry : mapping.entrySet()) {
-            menuMapper.moveMenuParents(entry.getKey(), entry.getValue());
-            menuMapper.moveAuthorReferences(entry.getKey(), entry.getValue());
-            menuMapper.moveProgramReferences(entry.getKey(), entry.getValue());
-            menuMapper.moveFavoriteReferences(entry.getKey(), entry.getValue());
-            menuMapper.moveAuditReferences(entry.getKey(), entry.getValue());
-        }
-        for (Long oldId : subtree) menuMapper.deleteMenu(sysId, oldId);
-        for (Long oldId : subtree) menuMapper.restoreMenuCode(mapping.get(oldId), byId.get(oldId).getString("menuCode"));
-        return mapping.get(rootId);
+        return mapping;
+    }
+
+    /** 이동 대상 루트는 요청한 상위로, 하위 메뉴는 원래 상위의 새 ID 로 붙인다. */
+    private static Long newParentOf(Long oldId, Long rootId, Long parentId, Map<Long, CamelHashMap> byId, Map<Long, Long> mapping) {
+        return oldId.equals(rootId) ? parentId : mapping.get(byId.get(oldId).getLong("parentMenuId"));
+    }
+
+    /** 하위 메뉴·권한·프로그램·즐겨찾기·감사 참조를 새 ID 로 옮긴다. */
+    private void moveReferences(Long oldId, Long newId) {
+        menuMapper.moveMenuParents(oldId, newId);
+        menuMapper.moveAuthorReferences(oldId, newId);
+        menuMapper.moveProgramReferences(oldId, newId);
+        menuMapper.moveFavoriteReferences(oldId, newId);
+        menuMapper.moveAuditReferences(oldId, newId);
     }
 
     /**

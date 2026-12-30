@@ -171,6 +171,7 @@ public class UserGroupService {
     }
 
     /** [3단계] 구성원 일괄 추가 (사용가능·기간·중복 검증, 중복/실패는 건너뛰고 집계). */
+    /** [3단계] 구성원 일괄 추가 (사용가능·기간·중복 검증, 중복/실패는 건너뛰고 집계). */
     @Transactional
     public MemberAddResultResponse addMembers(Long groupId, MemberAddRequest request) {
         String loginId = administratorChecker.requireAdministrator();
@@ -182,30 +183,37 @@ public class UserGroupService {
         int duplicate = 0;
         int failed = 0;
         for (MemberAddRequest.Member m : request.getMembers()) {
-            if (m.getValidFrom() != null && m.getValidTo() != null && m.getValidTo().isBefore(m.getValidFrom())) {
-                failed++; // 기간 역전은 실패로 집계(전체 롤백 대신 건별 처리)
-                continue;
+            switch (addMember(groupId, m, request.getChangeReason(), baseDate, loginId)) {
+                case ADDED -> success++;
+                case DUPLICATE -> duplicate++;
+                case FAILED -> failed++;
             }
-            if (userGroupMapper.countUsableUser(m.getUserId()) == 0) {
-                failed++;
-                continue;
-            }
-            if (userGroupMapper.countActiveMembership(groupId, m.getUserId(), baseDate) > 0) {
-                duplicate++;
-                continue;
-            }
-            UserGroupMember member = new UserGroupMember();
-            member.setUserGroupId(groupId);
-            member.setUserId(m.getUserId());
-            member.setGroupRoleCode(m.getGroupRoleCode());
-            member.setValidFrom(m.getValidFrom());
-            member.setValidTo(m.getValidTo());
-            member.setChangeReason(request.getChangeReason());
-            member.markCreatedBy(loginId);
-            userGroupMapper.insertMember(member);
-            success++;
         }
         return new MemberAddResultResponse(success, duplicate, failed);
+    }
+
+    /** 구성원 1명 추가 결과. */
+    private enum AddOutcome { ADDED, DUPLICATE, FAILED }
+
+    /** 구성원 1명을 추가한다. 검증 실패는 전체를 롤백하지 않고 결과로 돌려준다. */
+    private AddOutcome addMember(Long groupId, MemberAddRequest.Member m, String changeReason, LocalDate baseDate, String loginId) {
+        boolean reversedPeriod = m.getValidFrom() != null && m.getValidTo() != null && m.getValidTo().isBefore(m.getValidFrom());
+        if (reversedPeriod || userGroupMapper.countUsableUser(m.getUserId()) == 0) {
+            return AddOutcome.FAILED;
+        }
+        if (userGroupMapper.countActiveMembership(groupId, m.getUserId(), baseDate) > 0) {
+            return AddOutcome.DUPLICATE;
+        }
+        UserGroupMember member = new UserGroupMember();
+        member.setUserGroupId(groupId);
+        member.setUserId(m.getUserId());
+        member.setGroupRoleCode(m.getGroupRoleCode());
+        member.setValidFrom(m.getValidFrom());
+        member.setValidTo(m.getValidTo());
+        member.setChangeReason(changeReason);
+        member.markCreatedBy(loginId);
+        userGroupMapper.insertMember(member);
+        return AddOutcome.ADDED;
     }
 
     /** [2단계] 구성원 일괄 종료(valid_to 설정). */

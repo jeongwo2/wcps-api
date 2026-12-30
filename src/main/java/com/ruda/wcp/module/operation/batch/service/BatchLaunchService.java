@@ -121,37 +121,48 @@ public class BatchLaunchService {
     private BatchAdminResponses.RunAccepted start(Long jobId, String loginId, String trigger, Map<String, String> params, String reason,
             Long retryOfRunId, boolean validateParams) {
         String traceId = TraceIdFilter.currentTraceId();
-        Started s = tx.execute(st -> {
-            CamelHashMap job = mapper.selectJobForUpdate(jobId).orElseThrow(() -> new BusinessException(BatchErrorCode.JOB_NOT_FOUND));
-            String jobName = job.getString("jobName");
-            BatchJobExecutor exec = registry.find(jobName).orElseThrow(() -> new BusinessException(BatchErrorCode.JOB_NOT_REGISTERED));
-            if (!"Y".equals(job.getString("useYn"))) {
-                throw new BusinessException(BatchErrorCode.JOB_NOT_RUNNABLE);
-            }
-            if (mapper.selectRunningRun(jobId).isPresent()) {
-                throw new BusinessException(BatchErrorCode.JOB_ALREADY_RUNNING);
-            }
-            Map<String, String> effective = validateParams
-                    ? BatchParamSupport.validate(BatchParamSupport.fromJson(job.getString("paramSchemaJson")), params) : params;
-            CamelHashMap row = new CamelHashMap().set("jobId", jobId).set("triggerTypeCode", trigger)
-                    .set("jobParamsJson", effective.isEmpty() ? null : JsonUtils.toJson(effective)).set("reason", reason)
-                    .set("retryOfRunId", retryOfRunId).set("traceId", traceId).set("loginId", loginId);
-            mapper.insertRun(row);
-            Long runId = row.getLong("runId");
-            if (!TRIGGER_SCHEDULE.equals(trigger)) { // 정기 실행은 매번 사람이 시킨 것이 아니므로 변경 이력은 수동·재실행만 남긴다
-                historyRecorder.recordMasterChange(HistoryRecorder.TARGET_BATCH_RUN, String.valueOf(runId), jobName, runId,
-                        TRIGGER_MANUAL.equals(trigger) ? "RUN" : "RERUN", retryOfRunId == null ? null : String.valueOf(retryOfRunId),
-                        effective.isEmpty() ? null : JsonUtils.toJson(effective), reason);
-            }
-            return new Started(runId, jobName, exec, effective);
-        });
-        try {
-            executor.execute(() -> execute(s, jobId, loginId));
-        } catch (RejectedExecutionException e) { // 풀이 가득 차면 RUNNING 행이 고착되지 않게 바로 실패 처리
-            finish(s.runId(), jobId, ST_FAILED, "실행 대기열이 가득 차 시작하지 못했습니다. 잠시 후 다시 실행해 주세요.", null, loginId);
+        // [1] 작업 행을 잠근 트랜잭션에서 RUNNING 이력을 만들고 → [2] 커밋 후 실행 풀에 넘긴다
+        Started started = tx.execute(st -> createRun(jobId, loginId, trigger, params, reason, retryOfRunId, validateParams, traceId));
+        submit(started, jobId, loginId);
+        return new BatchAdminResponses.RunAccepted(started.runId(), started.jobName(), trigger, "RUNNING", DateTimeUtils.now(), retryOfRunId);
+    }
+
+    /** 실행 가능한 작업인지 확인하고 실행 이력을 만든다. 트랜잭션 안에서 호출한다. */
+    private Started createRun(Long jobId, String loginId, String trigger, Map<String, String> params, String reason,
+            Long retryOfRunId, boolean validateParams, String traceId) {
+        CamelHashMap job = mapper.selectJobForUpdate(jobId).orElseThrow(() -> new BusinessException(BatchErrorCode.JOB_NOT_FOUND));
+        String jobName = job.getString("jobName");
+        BatchJobExecutor exec = registry.find(jobName).orElseThrow(() -> new BusinessException(BatchErrorCode.JOB_NOT_REGISTERED));
+        if (!"Y".equals(job.getString("useYn"))) {
+            throw new BusinessException(BatchErrorCode.JOB_NOT_RUNNABLE);
+        }
+        if (mapper.selectRunningRun(jobId).isPresent()) {
             throw new BusinessException(BatchErrorCode.JOB_ALREADY_RUNNING);
         }
-        return new BatchAdminResponses.RunAccepted(s.runId(), s.jobName(), trigger, "RUNNING", DateTimeUtils.now(), retryOfRunId);
+        Map<String, String> effective = validateParams
+                ? BatchParamSupport.validate(BatchParamSupport.fromJson(job.getString("paramSchemaJson")), params) : params;
+        String paramsJson = effective.isEmpty() ? null : JsonUtils.toJson(effective);
+        CamelHashMap row = new CamelHashMap().set("jobId", jobId).set("triggerTypeCode", trigger)
+                .set("jobParamsJson", paramsJson).set("reason", reason)
+                .set("retryOfRunId", retryOfRunId).set("traceId", traceId).set("loginId", loginId);
+        mapper.insertRun(row);
+        Long runId = row.getLong("runId");
+        if (!TRIGGER_SCHEDULE.equals(trigger)) { // 정기 실행은 매번 사람이 시킨 것이 아니므로 변경 이력은 수동·재실행만 남긴다
+            historyRecorder.recordMasterChange(HistoryRecorder.TARGET_BATCH_RUN, String.valueOf(runId), jobName, runId,
+                    TRIGGER_MANUAL.equals(trigger) ? "RUN" : "RERUN", retryOfRunId == null ? null : String.valueOf(retryOfRunId),
+                    paramsJson, reason);
+        }
+        return new Started(runId, jobName, exec, effective);
+    }
+
+    /** 실행 풀에 작업을 넘긴다. */
+    private void submit(Started started, Long jobId, String loginId) {
+        try {
+            executor.execute(() -> execute(started, jobId, loginId));
+        } catch (RejectedExecutionException e) { // 풀이 가득 차면 RUNNING 행이 고착되지 않게 바로 실패 처리
+            finish(started.runId(), jobId, ST_FAILED, "실행 대기열이 가득 차 시작하지 못했습니다. 잠시 후 다시 실행해 주세요.", null, loginId);
+            throw new BusinessException(BatchErrorCode.JOB_ALREADY_RUNNING);
+        }
     }
 
     /** 전용 스레드에서 실행하고 결과를 반영한다. 예외 원문은 저장하지 않고 종류만 남긴다(SQL·개인정보 노출 방지). */

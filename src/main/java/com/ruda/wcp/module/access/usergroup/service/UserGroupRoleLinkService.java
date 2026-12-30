@@ -49,34 +49,49 @@ public class UserGroupRoleLinkService {
         }
         int count = 0;
         for (RoleLink add : ListUtils.emptyIfNull(changes.add())) {
-            checkRoleLinkable(add.authorGrpId());
-            if (adminMapper.selectActiveRoleLink(groupId, add.authorGrpId(), today).isPresent()) {
-                throw new BusinessException(UserGroupErrorCode.AUTH_ALREADY_LINKED);
-            }
-            insertRole(groupId, add.authorGrpId(), add.dataScopeCode(), today, actor);
+            linkRole(groupId, add, today, actor);
             count++;
         }
         for (RoleLink update : ListUtils.emptyIfNull(changes.update())) {
-            CamelHashMap link = adminMapper.selectActiveRoleLink(groupId, update.authorGrpId(), today)
-                    .orElseThrow(() -> new BusinessException(UserGroupErrorCode.AUTH_GROUP_NOT_AVAILABLE));
-            adminMapper.updateRoleScope(link.getLong("userGroupAuthId"), update.dataScopeCode(), actor);
+            changeRoleScope(groupId, update, today, actor);
             count++;
         }
         for (RoleRemove remove : ListUtils.emptyIfNull(changes.remove())) {
-            Optional<CamelHashMap> link = adminMapper.selectActiveRoleLink(groupId, remove.authorGrpId(), today);
-            if (link.isEmpty()) {
-                continue; // 이미 해제된 연결은 건너뛴다(멱등)
+            if (unlinkRole(groupId, remove, today, actor)) {
+                count++;
             }
-            Long linkId = link.get().getLong("userGroupAuthId");
-            LocalDate from = link.get().getLocalDate("validFrom");
-            if (from != null && !from.isBefore(today)) {
-                adminMapper.deleteRoleLink(linkId); // 오늘 시작분은 흔적 없이 삭제
-            } else {
-                adminMapper.closeRoleLink(linkId, today.minusDays(1), actor);
-            }
-            count++;
         }
         return count;
+    }
+
+    private void linkRole(Long groupId, RoleLink add, LocalDate today, String actor) {
+        checkRoleLinkable(add.authorGrpId());
+        if (adminMapper.selectActiveRoleLink(groupId, add.authorGrpId(), today).isPresent()) {
+            throw new BusinessException(UserGroupErrorCode.AUTH_ALREADY_LINKED);
+        }
+        insertRole(groupId, add.authorGrpId(), add.dataScopeCode(), today, actor);
+    }
+
+    private void changeRoleScope(Long groupId, RoleLink update, LocalDate today, String actor) {
+        CamelHashMap link = adminMapper.selectActiveRoleLink(groupId, update.authorGrpId(), today)
+                .orElseThrow(() -> new BusinessException(UserGroupErrorCode.AUTH_GROUP_NOT_AVAILABLE));
+        adminMapper.updateRoleScope(link.getLong("userGroupAuthId"), update.dataScopeCode(), actor);
+    }
+
+    /** 연결을 해제한다. 이미 해제된 연결이면 아무것도 하지 않고 false(멱등). */
+    private boolean unlinkRole(Long groupId, RoleRemove remove, LocalDate today, String actor) {
+        Optional<CamelHashMap> link = adminMapper.selectActiveRoleLink(groupId, remove.authorGrpId(), today);
+        if (link.isEmpty()) {
+            return false;
+        }
+        Long linkId = link.get().getLong("userGroupAuthId");
+        LocalDate from = link.get().getLocalDate("validFrom");
+        if (from != null && !from.isBefore(today)) {
+            adminMapper.deleteRoleLink(linkId); // 오늘 시작분은 흔적 없이 삭제
+        } else {
+            adminMapper.closeRoleLink(linkId, today.minusDays(1), actor);
+        }
+        return true;
     }
 
     /**
