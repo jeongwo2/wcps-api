@@ -13,7 +13,7 @@ import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.global.validation.YesNo;
 import com.ruda.wcp.module.devportal.catalog.dto.DbSpecDtos;
 import com.ruda.wcp.module.devportal.catalog.service.DbCatalogService;
-import com.ruda.wcp.module.devportal.support.DevPage;
+import com.ruda.wcp.module.devportal.support.dto.DevPage;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;

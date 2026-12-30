@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/portal/info/InfoMapper.xml
+    프로그램 목적: 오늘의 정보 원천 조회와 수집값 저장 (설계서 DASH_HomeDashboard 5.4.14)
+    연결 Java   : com.ruda.wcp.module.portal.info.mapper.InfoMapper
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.portal.info.mapper.InfoMapper">
+
+    <select id="selectActiveCodes" resultType="string">
+        /* selectActiveCodes: 사용 중인 원천 */
+        SELECT info_code FROM tb_info_source WHERE use_yn = 'Y'
+    </select>
+
+    <select id="selectLatestCards" resultType="com.ruda.wcp.global.util.CamelHashMap">
+        /* selectLatestCards: 원천별 최신 저장값 */
+        SELECT s.info_code, s.source_nm, s.stale_min, s.fail_cnt, p.base_at, p.collected_at, p.payload_json
+          FROM tb_info_source s   /* [정보 원천] */
+          LEFT JOIN tb_info_snapshot p   /* [수집값] */
+            ON p.snapshot_id = (SELECT x.snapshot_id FROM tb_info_snapshot x
+                                 WHERE x.info_code = s.info_code
+                                 ORDER BY x.base_at DESC, x.snapshot_id DESC LIMIT 1)
+         WHERE s.use_yn = 'Y'
+         ORDER BY s.info_code
+    </select>
+
+    <insert id="upsertSnapshot">
+        /* upsertSnapshot: 같은 원천·지역·기준시각이면 값만 갱신 */
+        INSERT INTO tb_info_snapshot (info_code, region_key, base_at, payload_json, collected_at)
+        VALUES (#{s.infoCode}, #{s.regionKey}, #{s.baseAt}, #{s.payloadJson}, #{collectedAt})
+        ON DUPLICATE KEY UPDATE payload_json = VALUES(payload_json), collected_at = VALUES(collected_at), updated_at = VALUES(collected_at)
+    </insert>
+
+    <update id="updateSourceResult">
+        /* updateSourceResult: 성공이면 실패 횟수 0, 실패면 +1 */
+        UPDATE tb_info_source
+           SET fail_cnt = CASE WHEN #{success} THEN 0 ELSE fail_cnt + 1 END, updated_at = NOW(3)
+         WHERE info_code = #{infoCode}
+    </update>
+
+</mapper>

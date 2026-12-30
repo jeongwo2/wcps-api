@@ -270,14 +270,8 @@ public class ApprovalService {
         }
         ApprovalLine current = requireCurrentApprover(aprvDocId, approverId);
 
-        // [3 단계] 결재선 결정 기록 → 문서 상태 전이. 영향 행이 0 이면 다른 사용자가 먼저 처리한 것
-        int changed = approverId.equals(current.getApproverId())
-                ? approvalMapper.updateLineDecision(current.getAprvLineId(), approverId, request.decision(), comment)
-                : approvalMapper.updateDeputyDecision(current.getAprvLineId(), current.getApproverId(), approverId,
-                        request.decision(), comment);
-        if (changed == 0) {
-            throw new BusinessException(ApprovalErrorCode.CONCURRENT_MODIFICATION);
-        }
+        // [3 단계] 결재선 결정 기록 → 문서 상태 전이
+        recordLineDecision(current, approverId, request.decision(), comment);
         if (!reject && YesNo.Y.equals(current.getDelegateYn())) {
             approvalMapper.skipRemainingLines(aprvDocId); // 전결: 남은 결재 단계를 생략하고 바로 완료
         }
@@ -285,13 +279,28 @@ public class ApprovalService {
         if (approvalMapper.updateDocumentStatus(aprvDocId, nextStatus, request.version(), loginId) == 0) {
             throw new BusinessException(ApprovalErrorCode.CONCURRENT_MODIFICATION);
         }
-        // 최종 상태(승인·반려)가 되면 원천 업무(휴가 등)가 자기 상태를 동기화하도록 알린다. 진행 중(PROGRESS)이면 알리지 않는다
-        if (isFinalStatus(nextStatus)) {
-            eventPublisher.publishEvent(new ApprovalCompletedEvent(aprvDocId, document.getResourceType(), document.getResourceId(),
-                    STATUS_APPROVED.equals(nextStatus), comment));
-        }
+        notifyIfFinished(aprvDocId, document, nextStatus, comment);
         log.info("[결재] 결재 처리 완료: aprvDocId={}, decision={}, nextStatus={}", aprvDocId, request.decision(), nextStatus);
         return new ApprovalSubmitResponse(aprvDocId, nextStatus, request.version() + 1);
+    }
+
+    /** 결재자 본인 또는 대결자의 결정을 결재선에 기록한다. 영향 행이 0 이면 다른 사용자가 먼저 처리한 것. */
+    private void recordLineDecision(ApprovalLine current, Long approverId, String decision, String comment) {
+        int changed = approverId.equals(current.getApproverId())
+                ? approvalMapper.updateLineDecision(current.getAprvLineId(), approverId, decision, comment)
+                : approvalMapper.updateDeputyDecision(current.getAprvLineId(), current.getApproverId(), approverId, decision, comment);
+        if (changed == 0) {
+            throw new BusinessException(ApprovalErrorCode.CONCURRENT_MODIFICATION);
+        }
+    }
+
+    /** 최종 상태(승인·반려)가 되면 원천 업무(휴가 등)가 자기 상태를 맞추도록 이벤트를 보낸다. 진행 중이면 보내지 않는다. */
+    private void notifyIfFinished(Long aprvDocId, ApprovalDocument document, String nextStatus, String comment) {
+        if (!isFinalStatus(nextStatus)) {
+            return;
+        }
+        eventPublisher.publishEvent(new ApprovalCompletedEvent(aprvDocId, document.getResourceType(),
+                document.getResourceId(), STATUS_APPROVED.equals(nextStatus), comment));
     }
 
     /**

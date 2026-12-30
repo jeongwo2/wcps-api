@@ -84,48 +84,49 @@ public class NoticeStatusService {
     }
 
     /** 조치 1건(건별 트랜잭션 안). 전이 표를 벗어나면 NTC_002, version 불일치면 COM_409. */
+    /** 조치 1건(건별 트랜잭션 안). 전이 표를 벗어나면 NTC_002, version 불일치면 COM_409. */
     private LocalDateTime applyStatus(String actor, IdVersion item, String action, String reason) {
         CamelHashMap cur = mapper.selectNoticeForUpdate(item.id()).orElseThrow(() -> new BusinessException(NoticeErrorCode.NOTICE_NOT_FOUND));
         String status = cur.getString("statusCode");
-        LocalDateTime now = DateTimeUtils.now();
-        LocalDateTime pubFrom = cur.getLocalDateTime("publishFrom");
-        boolean scheduled = ST_PUBLISHED.equals(status) && pubFrom != null && pubFrom.isAfter(now);
-        String next;
-        String prev = null;
-        LocalDateTime publishTo = null;
-        boolean clearPin = false;
-        switch (action) {
-            case "END" -> { // 게시중·예약만. 예약은 게시 전 취소(임시로), 게시중은 종료일시를 지금으로
-                requireStatus(ST_PUBLISHED.equals(status));
-                next = scheduled ? ST_DRAFT : ST_PUBLISHED;
-                publishTo = scheduled ? null : now;
-                clearPin = true;
-            }
-            case "HIDE" -> {
-                requireStatus(ST_PUBLISHED.equals(status));
-                next = ST_HIDDEN;
-                prev = status;
-                clearPin = true;
-            }
-            case "DELETE" -> {
-                requireStatus(!ST_DELETED.equals(status));
-                next = ST_DELETED;
-                prev = status;
-                clearPin = true;
-            }
-            case "RESTORE" -> { // 숨김·삭제만. 직전 상태로 복원(없으면 임시)
-                requireStatus(ST_HIDDEN.equals(status) || ST_DELETED.equals(status));
-                String p = cur.getString("prevStatusCode");
-                next = ST_PUBLISHED.equals(p) || ST_DRAFT.equals(p) ? p : ST_DRAFT;
-            }
-            default -> throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-        }
-        if (mapper.updateNoticeStatus(item.id(), next, prev, reason, publishTo, clearPin, item.version(), actor) == 0) {
+        Transition to = transitionOf(action, cur, DateTimeUtils.now());
+        if (mapper.updateNoticeStatus(item.id(), to.next(), to.prev(), reason, to.publishTo(), to.clearPin(), item.version(), actor) == 0) {
             throw new BusinessException(CommonErrorCode.CONFLICT);
         }
         historyRecorder.recordMasterChange(HistoryRecorder.TARGET_NOTICE, String.valueOf(item.id()), StringUtils.truncate(cur.getString("title"), HISTORY_TITLE_MAX), item.id(), action,
-                "status=" + status, "status=" + next, reason);
+                "status=" + status, "status=" + to.next(), reason);
         return mapper.selectNoticeForUpdate(item.id()).map(r -> r.getLocalDateTime("version")).orElse(null);
+    }
+
+    /** 상태 전이 결과: 다음 상태, 복원용 직전 상태, 게시 종료일시, 상단 고정 해제 여부. */
+    private record Transition(String next, String prev, LocalDateTime publishTo, boolean clearPin) {
+    }
+
+    /** 조치별 전이 규칙. 허용되지 않는 상태면 예외. */
+    private Transition transitionOf(String action, CamelHashMap cur, LocalDateTime now) {
+        String status = cur.getString("statusCode");
+        return switch (action) {
+            case "END" -> { // 게시중·예약만. 예약은 게시 전 취소(임시로), 게시중은 종료일시를 지금으로
+                requireStatus(ST_PUBLISHED.equals(status));
+                LocalDateTime publishFrom = cur.getLocalDateTime("publishFrom");
+                boolean scheduled = publishFrom != null && publishFrom.isAfter(now);
+                yield new Transition(scheduled ? ST_DRAFT : ST_PUBLISHED, null, scheduled ? null : now, true);
+            }
+            case "HIDE" -> {
+                requireStatus(ST_PUBLISHED.equals(status));
+                yield new Transition(ST_HIDDEN, status, null, true);
+            }
+            case "DELETE" -> {
+                requireStatus(!ST_DELETED.equals(status));
+                yield new Transition(ST_DELETED, status, null, true);
+            }
+            case "RESTORE" -> { // 숨김·삭제만. 직전 상태로 복원(없으면 임시)
+                requireStatus(ST_HIDDEN.equals(status) || ST_DELETED.equals(status));
+                String before = cur.getString("prevStatusCode");
+                boolean restorable = ST_PUBLISHED.equals(before) || ST_DRAFT.equals(before);
+                yield new Transition(restorable ? before : ST_DRAFT, null, null, false);
+            }
+            default -> throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        };
     }
 
     private static void requireStatus(boolean allowed) {

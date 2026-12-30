@@ -234,36 +234,49 @@ public class RoleService {
         String loginId = administratorChecker.requireAdministrator();
         RoleResponse beforeScope = RoleResponse.from(findRole(authorGrpId)); // 데이터 범위 변경 이력의 변경 전 값
 
-        // [1] 요청 검증: 같은 메뉴 중복 금지(공통 ListUtils), 사용 중인 메뉴만 허용(삭제·미사용 메뉴에 권한 부여 방지)
         List<MenuPermissionSaveRequest.MenuPermissionItem> permissions = request.getMenuPermissions();
         List<Long> menuIds = permissions.stream()
                 .map(MenuPermissionSaveRequest.MenuPermissionItem::getMenuId)
                 .toList();
+        requireValidMenus(menuIds);                                                  // [1] 요청 검증
+        changeDataScope(authorGrpId, beforeScope, request.getDataScopeCode(), loginId); // [2] 데이터 범위 변경
+        replaceMenuPermissions(authorGrpId, menuIds, permissions, loginId);            // [3] 메뉴 권한 반영
+        log.info("[권한그룹] 메뉴 권한 저장: authorGrpId={}, 메뉴={}건, 데이터범위={}", authorGrpId, menuIds.size(),
+                request.getDataScopeCode());
+    }
+
+    /** 같은 메뉴 중복 금지, 사용 중인 메뉴만 허용(삭제·미사용 메뉴에 권한 부여 방지). */
+    private void requireValidMenus(List<Long> menuIds) {
         if (ListUtils.hasDuplicates(menuIds)) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);
         }
         if (!menuIds.isEmpty() && roleMapper.countActiveMenus(menuIds) != menuIds.size()) {
             throw new BusinessException(RoleErrorCode.MENU_NOT_FOUND);
         }
+    }
 
-        // [2] 데이터 범위 변경
-        roleMapper.updateDataScope(authorGrpId, request.getDataScopeCode(), loginId);
-        if (!Objects.equals(beforeScope.dataScopeCode(), request.getDataScopeCode())) { // 정책(데이터 범위)이 바뀐 경우만 이력
+    /** 데이터 범위를 저장하고, 값이 바뀐 경우에만 이력을 남긴다. */
+    private void changeDataScope(Long authorGrpId, RoleResponse beforeScope, String dataScopeCode, String loginId) {
+        roleMapper.updateDataScope(authorGrpId, dataScopeCode, loginId);
+        if (!Objects.equals(beforeScope.dataScopeCode(), dataScopeCode)) {
             RoleResponse afterScope = RoleResponse.from(findRole(authorGrpId));
             recordRoleChange(HistoryRecorder.MASTER_UPDATE, afterScope.authorGrpCode(), authorGrpId, beforeScope, afterScope);
         }
+    }
 
-        // [3] 요청에 없는 메뉴 권한 삭제 → 요청 메뉴는 등록 또는 수정(upsert)
-        //     전체 삭제 후 재등록하지 않는 이유: 기존 행의 created_at·created_by(최초 부여 이력)를 보존하기 위해서다
-        // [주의] NOT IN·다건 INSERT 는 목록이 매우 길면 SQL 크기 제한에 걸릴 수 있다 → 요청 최대 1000건(@Size)으로 제한 중
+    /**
+     * 요청에 없는 메뉴 권한은 삭제하고, 요청 메뉴는 등록 또는 수정(upsert)한다.
+     * 전체 삭제 후 재등록하지 않는 이유: 기존 행의 created_at·created_by(최초 부여 이력)를 보존하기 위해서다.
+     * [주의] NOT IN·다건 INSERT 는 목록이 매우 길면 SQL 크기 제한에 걸릴 수 있다 → 요청 최대 1000건(@Size)으로 제한 중
+     */
+    private void replaceMenuPermissions(Long authorGrpId, List<Long> menuIds,
+            List<MenuPermissionSaveRequest.MenuPermissionItem> permissions, String loginId) {
         if (menuIds.isEmpty()) {
             roleMapper.deleteMenuPermissions(authorGrpId);
-        } else {
-            roleMapper.deleteMenuPermissionsNotIn(authorGrpId, menuIds);
-            roleMapper.upsertMenuPermissions(authorGrpId, permissions, loginId);
+            return;
         }
-        log.info("[권한그룹] 메뉴 권한 저장: authorGrpId={}, 메뉴={}건, 데이터범위={}", authorGrpId, menuIds.size(),
-                request.getDataScopeCode());
+        roleMapper.deleteMenuPermissionsNotIn(authorGrpId, menuIds);
+        roleMapper.upsertMenuPermissions(authorGrpId, permissions, loginId);
     }
 
     /** 권한그룹 코드 중복이면 AUT_002. excludeAuthorGrpId 는 수정 시 자기 자신 제외용. */

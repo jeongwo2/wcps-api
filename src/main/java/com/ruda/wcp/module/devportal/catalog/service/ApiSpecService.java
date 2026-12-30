@@ -27,8 +27,8 @@ import com.ruda.wcp.module.devportal.catalog.dto.ApiSpecDtos.MapState;
 import com.ruda.wcp.module.devportal.catalog.dto.ApiSpecDtos.Route;
 import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.ApiEndpoint;
 import com.ruda.wcp.module.devportal.catalog.mapper.ApiSpecMapper;
-import com.ruda.wcp.module.devportal.support.DevEnvironment;
-import com.ruda.wcp.module.devportal.support.DevPage;
+import com.ruda.wcp.module.devportal.support.service.DevEnvironment;
+import com.ruda.wcp.module.devportal.support.dto.DevPage;
 
 import lombok.RequiredArgsConstructor;
 

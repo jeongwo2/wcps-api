@@ -16,7 +16,7 @@
  *  <li>6. 나의 업무(MYW): mywork.dashboard 🟡 · mywork.schedule ❌ · mywork.profile 🟡</li>
  *  <li>7. 승인·결재(APR): platform.approval ✅</li>
  *  <li>8. 소통·알림(CMN): board.notice/post ❌ · platform.notification(알림함) 🟡</li>
- *  <li>9. 자료·문서(DOC): document.library 🟡 · document.shared 🟡/❌</li>
+ *  <li>9. 자료·문서(DOC): document.library 🟡 · document 🟡/❌</li>
  *  <li>10. 기준정보 조회(CDV): directory.employee ✅(재사용) · directory.codelookup ✅(재사용)</li>
  * </ul>
  * 각 하위 패키지의 package-info 에 메뉴코드·목적·매핑 테이블·[확인 필요]를 기재한다.

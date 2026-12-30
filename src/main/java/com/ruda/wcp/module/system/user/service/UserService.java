@@ -1,5 +1,7 @@
 package com.ruda.wcp.module.system.user.service;
 
+import java.time.LocalDate;
+import com.ruda.wcp.global.util.DateTimeUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -226,44 +228,84 @@ public class UserService {
         departmentMapper.lockOrganization();
         CamelHashMap existing = findUser(userId);
         validateAccount(request, userId);
-        if (loginId.equals(existing.getString("loginId")) && (!YesNo.Y.equals(request.getUseYn())
-                || request.getValidTo().isBefore(com.ruda.wcp.global.util.DateTimeUtils.today())
-                || request.getValidFrom().isAfter(com.ruda.wcp.global.util.DateTimeUtils.today())
-                || !request.getAuthTypeCode().equals(existing.getString("authTypeCode", "LOCAL"))))
-            throw new BusinessException(UserErrorCode.SELF_LOCKOUT);
-        if (existing.getLong("employeeId") != null && !java.util.Objects.equals(existing.getLong("employeeId"), request.getEmployeeId()))
-            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        boolean self = loginId.equals(existing.getString("loginId"));
+        if (self) {
+            requireSelfStaysActive(request, existing);
+        }
+        requireSameEmployee(request, existing);
         validateAssignments(request.getEmployeeId(), userId, request.getDeptId(), request.getAuthorGrpIds());
 
-        // [1] 낙관적 잠금: 조회 이후 다른 관리자가 수정했다면 updated_at 이 달라 0건 → 덮어쓰기 방지
-        // [주의] 같은 밀리초 안의 연속 수정은 구분하지 못한다 (version 컬럼 미사용 결정에 따른 한계)
+        // [1] 계정 저장 → [2] 권한 반영 → [3] 본인 권한 확인 → [4] 이력
+        saveAccount(userId, request, loginId);
+        applyRoles(userId, request, loginId);
+        if (self) {
+            requireSelfStillAdministrator(loginId);
+        }
+        recordUserHistory(userId, request, existing);
+        log.info("[사용자] 수정 완료: userId={}, 권한그룹={}건", userId, request.getAuthorGrpIds().size());
+        return new UserUpdateResponse(userId, userMapper.selectUserVersion(userId));
+    }
+
+    /** 본인 계정은 중지하거나, 유효기간 밖으로 만들거나, 인증 방식을 바꿀 수 없다(로그인 불가 방지). */
+    private void requireSelfStaysActive(UserUpdateRequest request, CamelHashMap existing) {
+        LocalDate today = DateTimeUtils.today();
+        boolean locksSelfOut = !YesNo.Y.equals(request.getUseYn())
+                || request.getValidTo().isBefore(today)
+                || request.getValidFrom().isAfter(today)
+                || !request.getAuthTypeCode().equals(existing.getString("authTypeCode", "LOCAL"));
+        if (locksSelfOut) {
+            throw new BusinessException(UserErrorCode.SELF_LOCKOUT);
+        }
+    }
+
+    /** 이미 연결된 직원은 다른 직원으로 바꿀 수 없다. */
+    private void requireSameEmployee(UserUpdateRequest request, CamelHashMap existing) {
+        Long employeeId = existing.getLong("employeeId");
+        if (employeeId != null && !employeeId.equals(request.getEmployeeId())) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+    }
+
+    /**
+     * 낙관적 잠금: 조회 이후 다른 관리자가 수정했다면 updated_at 이 달라 0건 → 덮어쓰기 방지.
+     * [주의] 같은 밀리초 안의 연속 수정은 구분하지 못한다 (version 컬럼 미사용 결정에 따른 한계)
+     */
+    private void saveAccount(Long userId, UserUpdateRequest request, String loginId) {
         User user = request.toModel(userId);
         user.markUpdatedBy(loginId);
         if (userMapper.updateUser(user, request.getVersion()) == 0) {
             throw new BusinessException(UserErrorCode.VERSION_CONFLICT);
         }
+    }
 
-        // [2] 권한 동기화 (추가·회수만 반영해 유지되는 권한의 최초 부여 이력 보존)
-        if (YesNo.N.equals(request.getUseYn())) revoke(userId, loginId, "관리자 계정 중지에 따른 역할 회수");
-        else syncRoles(userId, request.getAuthorGrpIds(), loginId);
+    /** 계정 중지면 역할을 모두 회수하고, 아니면 추가·회수분만 반영해 유지되는 권한의 최초 부여 이력을 보존한다. */
+    private void applyRoles(Long userId, UserUpdateRequest request, String loginId) {
+        if (YesNo.N.equals(request.getUseYn())) {
+            revoke(userId, loginId, "관리자 계정 중지에 따른 역할 회수");
+        } else {
+            syncRoles(userId, request.getAuthorGrpIds(), loginId);
+        }
+    }
 
-        // [3] 본인 잠금 방지: 본인을 미사용으로 바꾸거나 SYS_ADMIN 을 회수하면 관리할 사람이 없어질 수 있다
-        //     같은 트랜잭션에서 변경 후 상태로 다시 확인 → 관리자가 아니게 되면 예외로 전체 롤백
-        // [주의] MyBatis 1차 캐시: 앞의 UPDATE(updateUser)가 같은 세션 캐시를 비우므로 재확인은 변경 후 값을 읽는다
-        //        UPDATE 를 거치지 않는 경로로 이 검사를 옮기면 처음 확인 결과(캐시)를 다시 읽게 되니 주의한다
-        if (loginId.equals(existing.getString("loginId")) && !administratorChecker.isAdministrator(loginId)) {
+    /**
+     * 본인의 SYS_ADMIN 을 회수하면 관리할 사람이 없어질 수 있어, 변경 후 상태로 다시 확인한다(실패 시 전체 롤백).
+     * [주의] MyBatis 1차 캐시: 앞의 UPDATE(saveAccount)가 세션 캐시를 비워야 변경 후 값을 읽는다. 이 호출은 저장 뒤에 둔다.
+     */
+    private void requireSelfStillAdministrator(String loginId) {
+        if (!administratorChecker.isAdministrator(loginId)) {
             throw new BusinessException(UserErrorCode.SELF_LOCKOUT);
         }
-        // [변경 2026.11.15] 사용자 변경 이력 + 부서가 바뀌었으면 전보 발령 이력 (직급은 코드 값을 스냅샷으로 남긴다)
+    }
+
+    /** 사용자 변경 이력을 남기고, 직원과 연결되지 않은 사용자의 부서 변경은 전보 발령으로도 남긴다. */
+    private void recordUserHistory(Long userId, UserUpdateRequest request, CamelHashMap existing) {
         historyRecorder.recordUser(userId, HistoryRecorder.ACTION_USER_MODIFY, "소속·직급·계정 상태 정보 변경", null);
         Long fromDeptId = existing.getLong("deptId");
-        // 직원 연결 사용자의 부서·직급은 직원 정보(tb_employee)에서 바뀌므로 여기서는 직원 아닌 사용자의 부서 변경만 발령으로 남긴다
-        if (request.getEmployeeId() == null && existing.getLong("employeeId") == null
-                && !java.util.Objects.equals(fromDeptId, request.getDeptId())) {
+        // 직원 연결 사용자의 부서·직급은 직원 정보(tb_employee)에서 바뀐다
+        boolean notEmployee = request.getEmployeeId() == null && existing.getLong("employeeId") == null;
+        if (notEmployee && !java.util.Objects.equals(fromDeptId, request.getDeptId())) {
             historyRecorder.recordTransfer(userId, fromDeptId, request.getDeptId(), existing.getString("positionCode"), request.getPositionCode());
         }
-        log.info("[사용자] 수정 완료: userId={}, 권한그룹={}건", userId, request.getAuthorGrpIds().size());
-        return new UserUpdateResponse(userId, userMapper.selectUserVersion(userId));
     }
 
     /**

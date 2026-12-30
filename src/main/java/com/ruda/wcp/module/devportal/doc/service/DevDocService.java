@@ -15,7 +15,7 @@ import com.ruda.wcp.module.devportal.doc.dto.DevDocResponse;
 import com.ruda.wcp.module.devportal.doc.dto.DevDocSaveRequest;
 import com.ruda.wcp.module.devportal.doc.dto.DevDocSearchRequest;
 import com.ruda.wcp.module.devportal.doc.mapper.DevDocMapper;
-import com.ruda.wcp.module.devportal.support.DeveloperChecker;
+import com.ruda.wcp.module.devportal.support.service.DeveloperChecker;
 import com.ruda.wcp.global.security.AdministratorChecker;
 
 import lombok.RequiredArgsConstructor;

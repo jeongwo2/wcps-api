@@ -7,7 +7,7 @@ import java.util.List;
 import com.ruda.wcp.global.util.CamelHashMap;
 
 /**
- * 관리자 홈·통계·메뉴 미리보기 응답 모음. 읽기 전용 집계 값이라 한 파일에 두고,
+ * 통계·메뉴 미리보기 응답과 관리자 홈의 처리 대기·최근 오류 모음(홈 전체 응답은 AdminHomeDtos). 읽기 전용 집계 값이라 한 파일에 두고,
  * 각 응답은 Mapper 의 CamelHashMap 결과를 from() 으로 변환한다.
  */
 public final class DashboardDtos {
@@ -48,10 +48,6 @@ public final class DashboardDtos {
             return new RecentError(row.getLong("sysLogId"), row.getString("traceId"), row.getString("reqUrl"), row.getString("httpMethod"),
                     row.getInteger("httpStatus"), row.getString("errorCode"), row.getString("processStatusCode"), row.getLocalDateTime("createdAt"));
         }
-    }
-
-    /** 관리자 홈: 처리 대기, 오늘 로그인 성공 수, 최근 오류 5건. */
-    public record Home(Pending pending, int todayLogins, List<RecentError> recentErrors) {
     }
 
     /** 일별 로그인(성공·실패). */

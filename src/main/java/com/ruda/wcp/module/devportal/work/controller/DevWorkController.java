@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ruda.wcp.global.api.CommonResponse;
-import com.ruda.wcp.module.devportal.support.DevPage;
+import com.ruda.wcp.module.devportal.support.dto.DevPage;
 import com.ruda.wcp.module.devportal.work.dto.DevWorkSearch;
 import com.ruda.wcp.module.devportal.work.dto.DevWorkRequests;
 import com.ruda.wcp.module.devportal.work.dto.DevWorkResponses;

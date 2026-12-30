@@ -123331,3 +123331,9 @@ UPDATE tb_menu
  WHERE menu_code = 'OAM_BAK_MGT'
    AND sys_id = (SELECT sys_id FROM tb_sys WHERE sys_code = 'WCP')
    AND (display_yn <> 'N' OR use_yn <> 'N');
+
+-- [변경 2026.12.30] 홈 오늘의 정보 원천 8종. 호출 여부는 인증키 유무로 정한다(끄려면 use_yn = 'N').
+INSERT IGNORE INTO tb_info_source (info_code, source_nm, stale_min, use_yn) VALUES
+    ('WX_NOW', '기상청', 120, 'Y'), ('AIR', '한국환경공단 에어코리아', 120, 'Y'), ('FX', '한국수출입은행', 120, 'Y'),
+    ('STOCK', '금융위원회 지수시세', 120, 'Y'), ('ECOS', '한국은행 ECOS', 120, 'Y'), ('OIL', '한국석유공사 오피넷', 120, 'Y'),
+    ('NEWS', '정책브리핑', 120, 'Y'), ('APT_TRADE', '국토교통부', 120, 'Y');

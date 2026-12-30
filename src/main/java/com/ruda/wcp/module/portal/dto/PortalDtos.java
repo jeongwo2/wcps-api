@@ -106,35 +106,6 @@ public final class PortalDtos {
             @Size(max = 500) String comment) {
     }
 
-    // ----- 포털 홈 · 업무 대시보드 -----
-    public record HomeNotice(Long id, String category, String title, boolean pinned, LocalDateTime createdAt) {
-        /** pin_yn이 Y인 공지를 홈 화면의 상단 고정 항목으로 표시한다. */
-        public static HomeNotice from(CamelHashMap row) {
-            return new HomeNotice(row.getLong("noticeId"), row.getString("categoryNm"), row.getString("noticeTitle"),
-                    YesNo.Y.equals(row.getString("pinYn")), row.getLocalDateTime("createdAt"));
-        }
-    }
-
-    public record HomeApproval(Long id, String title, boolean urgent, String drafterName, LocalDateTime createdAt) {
-        /** urgent_yn이 Y인 결재 문서를 홈 화면의 긴급 항목으로 표시한다. */
-        public static HomeApproval from(CamelHashMap row) {
-            return new HomeApproval(row.getLong("aprvDocId"), row.getString("title"), YesNo.Y.equals(row.getString("urgentYn")),
-                    row.getString("drafterName"), row.getLocalDateTime("createdAt"));
-        }
-    }
-
-    public record HomeSchedule(Long id, String kind, String title, String time, boolean done) {
-        /** done_yn이 Y인 일정을 홈 화면에서 완료 상태로 표시한다. */
-        public static HomeSchedule from(CamelHashMap row) {
-            return new HomeSchedule(row.getLong("scheduleId"), row.getString("kind"), row.getString("title"),
-                    row.getString("scheduleTime"), YesNo.Y.equals(row.getString("doneYn")));
-        }
-    }
-
-    public record Home(List<HomeNotice> notices, long waitingApprovalCount, List<HomeApproval> waitingApprovals,
-            List<HomeSchedule> todaySchedules, long unreadNotificationCount, List<Favorite> favorites) {
-    }
-
     /** 업무 대시보드: 상태별 건수 맵(예: {PROGRESS=2, APPROVED=5}). 없는 상태는 키가 없다. */
     public record WorkDashboard(long waitingApprovalCount, Map<String, Long> approvals, Map<String, Long> leaves,
             Map<String, Long> services) {

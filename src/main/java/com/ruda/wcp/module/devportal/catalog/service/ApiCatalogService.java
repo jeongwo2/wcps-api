@@ -30,7 +30,7 @@ import com.ruda.wcp.module.devportal.DevPortalErrorCode;
 import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.ApiEndpoint;
 import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.ErrorCodeInfo;
 import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.SwaggerInfo;
-import com.ruda.wcp.module.devportal.support.DeveloperChecker;
+import com.ruda.wcp.module.devportal.support.service.DeveloperChecker;
 
 import io.swagger.v3.oas.annotations.Operation;
 

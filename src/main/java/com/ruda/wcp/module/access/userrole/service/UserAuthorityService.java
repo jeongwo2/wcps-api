@@ -300,33 +300,18 @@ public class UserAuthorityService {
 
         int success = 0;
         int duplicate = 0;
-        int failed = 0;
-        List<UserAuthorityHistory> histories = new ArrayList<>();
-
         // 요청한 권한 ID 중 원본이 소유하지 않은 것은 대상 수만큼 실패로 집계
-        int invalidSourceCount = request.getAuthorityIds().size() - sources.size();
-        failed += invalidSourceCount * request.getTargetUserIds().size();
+        int failed = (request.getAuthorityIds().size() - sources.size()) * request.getTargetUserIds().size();
+        List<UserAuthorityHistory> histories = new ArrayList<>();
 
         for (Long targetUserId : request.getTargetUserIds()) {
             boolean targetUsable = userAuthorityMapper.countActiveUser(targetUserId) > 0;
             for (CamelHashMap source : sources) {
-                Long sysId = source.getLong("sysId");
-                Long authorGrpId = source.getLong("authorGrpId");
-                if (!targetUsable
-                        || userAuthorityMapper.countActiveRoleGroupInSystem(sysId, authorGrpId) == 0) {
-                    failed++;
-                    continue;
+                switch (copyOne(targetUserId, targetUsable, source, reason, loginId, histories)) {
+                    case SUCCESS -> success++;
+                    case DUPLICATE -> duplicate++;
+                    case FAILED -> failed++;
                 }
-                if (userAuthorityMapper.countDuplicateAuthority(targetUserId, sysId, authorGrpId) > 0) {
-                    duplicate++;
-                    continue;
-                }
-                UserAuthority mapping = insertMapping(targetUserId, sysId, authorGrpId,
-                        source.getLocalDate("validFrom"), source.getLocalDate("validTo"), loginId);
-                histories.add(UserAuthorityHistory.of(AuthorityAction.GRANT, targetUserId, sysId, authorGrpId,
-                        mapping.getUserAuthorId(), mapping.getValidFrom(), mapping.getValidTo(), null, null,
-                        reason, loginId));
-                success++;
             }
         }
         if (!histories.isEmpty()) {
@@ -335,6 +320,27 @@ public class UserAuthorityService {
         log.info("[사용자권한] 복사 완료: 원본 userId={}, 성공={}, 중복={}, 실패={}", request.getSourceUserId(), success, duplicate,
                 failed);
         return new UserAuthorityCopyResultResponse(success, duplicate, failed);
+    }
+
+    /** 복사 1건의 결과. */
+    private enum CopyOutcome { SUCCESS, DUPLICATE, FAILED }
+
+    /** 대상 사용자 1명에게 권한 1건을 복사한다. 성공하면 histories 에 이력을 담는다. */
+    private CopyOutcome copyOne(Long targetUserId, boolean targetUsable, CamelHashMap source, String reason,
+            String loginId, List<UserAuthorityHistory> histories) {
+        Long sysId = source.getLong("sysId");
+        Long authorGrpId = source.getLong("authorGrpId");
+        if (!targetUsable || userAuthorityMapper.countActiveRoleGroupInSystem(sysId, authorGrpId) == 0) {
+            return CopyOutcome.FAILED; // 중지된 사용자이거나 사용할 수 없는 역할
+        }
+        if (userAuthorityMapper.countDuplicateAuthority(targetUserId, sysId, authorGrpId) > 0) {
+            return CopyOutcome.DUPLICATE;
+        }
+        UserAuthority mapping = insertMapping(targetUserId, sysId, authorGrpId,
+                source.getLocalDate("validFrom"), source.getLocalDate("validTo"), loginId);
+        histories.add(UserAuthorityHistory.of(AuthorityAction.GRANT, targetUserId, sysId, authorGrpId,
+                mapping.getUserAuthorId(), mapping.getValidFrom(), mapping.getValidTo(), null, null, reason, loginId));
+        return CopyOutcome.SUCCESS;
     }
 
     /** 부서원 복사 전제: 원본 부서가 있고 모든 대상 사용자가 같은 부서여야 한다(아니면 INVALID_CHANGE_REQUEST). */

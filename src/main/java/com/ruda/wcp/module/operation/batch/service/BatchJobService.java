@@ -44,6 +44,9 @@ import com.ruda.wcp.global.validation.YesNo;
 @Transactional(readOnly = true)
 public class BatchJobService {
 
+    private static final String ACCOUNT_PURGE_JOB = "ACCOUNT_REQUEST_PURGE";
+    private static final String HOLIDAY_SYNC_JOB = "JOB_CMN_HOLIDAY_SYNC";
+
     private final BatchJobMapper batchJobMapper;
     private final AdministratorChecker administratorChecker;
     private final AccountRequestService accountRequestService;
@@ -149,55 +152,85 @@ public class BatchJobService {
      * 하는 일  : 수동 실행을 요청한다(요청 일시 기록). 실제 실행은 배치 실행기가 요청 일시를 보고 처리한 뒤 최근 실행 결과를 기록한다
      * @throws BusinessException 대상 없음(BAT_001), 미사용 작업(BAT_003)
      */
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED) // 실행 기록을 단계별로 바로 커밋해야 하므로 바깥 트랜잭션을 쓰지 않는다
     public BatchJobResponse requestRun(Long jobId) {
         String loginId = administratorChecker.requireAdministrator();
         BatchJob job = findJob(jobId);
-        if (!"ACCOUNT_REQUEST_PURGE".equals(job.getJobName()) && !"JOB_CMN_HOLIDAY_SYNC".equals(job.getJobName())) throw new BusinessException(BatchErrorCode.JOB_NOT_IMPLEMENTED);
-        if (!YesNo.Y.equals(job.getUseYn())) throw new BusinessException(BatchErrorCode.JOB_NOT_RUNNABLE);
+        requireRunnable(job);
+        TransactionTemplate tx = newTransaction();
+        Long runId = startRun(tx, jobId, job.getJobName(), loginId);
+        if (HOLIDAY_SYNC_JOB.equals(job.getJobName())) {
+            runHolidaySyncInBackground(tx, jobId, runId, loginId); // 오래 걸리므로 화면은 기다리지 않는다
+        } else {
+            runAccountPurge(tx, jobId, runId);
+        }
+        return BatchJobResponse.from(findJob(jobId));
+    }
+
+    /** 구현된 작업이고 사용 중일 때만 실행할 수 있다. */
+    private void requireRunnable(BatchJob job) {
+        if (!ACCOUNT_PURGE_JOB.equals(job.getJobName()) && !HOLIDAY_SYNC_JOB.equals(job.getJobName())) {
+            throw new BusinessException(BatchErrorCode.JOB_NOT_IMPLEMENTED);
+        }
+        if (!YesNo.Y.equals(job.getUseYn())) {
+            throw new BusinessException(BatchErrorCode.JOB_NOT_RUNNABLE);
+        }
+    }
+
+    /** 단계마다 따로 커밋하는 트랜잭션. */
+    private TransactionTemplate newTransaction() {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return tx;
+    }
+
+    /** 다른 실행이 없을 때만 작업을 점유하고 실행 이력을 남긴다. 반환값은 실행 이력 ID. */
+    private Long startRun(TransactionTemplate tx, Long jobId, String jobName, String loginId) {
         Map<String, Object> run = new HashMap<>();
         run.put("jobId", jobId);
         run.put("user", loginId);
         tx.executeWithoutResult(status -> {
-            if (batchJobMapper.claimRun(jobId, loginId) != 1) throw new BusinessException(BatchErrorCode.JOB_ALREADY_RUNNING);
+            if (batchJobMapper.claimRun(jobId, loginId) != 1) {
+                throw new BusinessException(BatchErrorCode.JOB_ALREADY_RUNNING);
+            }
             batchJobMapper.insertRun(run);
-            if ("JOB_CMN_HOLIDAY_SYNC".equals(job.getJobName())) batchJobMapper.insertRunAudit(jobId, job.getJobName(), loginId);
+            if (HOLIDAY_SYNC_JOB.equals(jobName)) {
+                batchJobMapper.insertRunAudit(jobId, jobName, loginId);
+            }
         });
-        Long runId = ((Number) run.get("runId")).longValue();
-        if ("JOB_CMN_HOLIDAY_SYNC".equals(job.getJobName())) {
-            java.util.concurrent.CompletableFuture.runAsync(() -> {
-                try {
-                    String message = holidaySyncService.synchronize(loginId);
-                    tx.executeWithoutResult(status -> {
-                        batchJobMapper.finishRun(runId, "SUCCESS", message);
-                        batchJobMapper.finishJob(jobId, "SUCCESS");
-                    });
-                } catch (RuntimeException error) {
-                    log.warn("Holiday synchronization failed: runId={}, errorType={}", runId, error.getClass().getSimpleName());
-                    tx.executeWithoutResult(status -> {
-                        batchJobMapper.finishRun(runId, "FAILED", "공휴일 동기화 실패: API 설정 및 서버 연결을 확인해 주세요.");
-                        batchJobMapper.finishJob(jobId, "FAIL");
-                    });
-                }
-            });
-            return BatchJobResponse.from(findJob(jobId));
-        }
+        return ((Number) run.get("runId")).longValue();
+    }
+
+    /** 공휴일 동기화는 백그라운드에서 실행하고, 결과는 실행 이력에 기록한다. */
+    private void runHolidaySyncInBackground(TransactionTemplate tx, Long jobId, Long runId, String loginId) {
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                String message = holidaySyncService.synchronize(loginId);
+                finishRun(tx, jobId, runId, "SUCCESS", "SUCCESS", message);
+            } catch (RuntimeException error) {
+                log.warn("Holiday synchronization failed: runId={}, errorType={}", runId, error.getClass().getSimpleName());
+                finishRun(tx, jobId, runId, "FAILED", "FAIL", "공휴일 동기화 실패: API 설정 및 서버 연결을 확인해 주세요.");
+            }
+        });
+    }
+
+    /** 계정 요청 정리는 요청 안에서 바로 실행한다. 실패하면 이력을 남기고 예외를 다시 던진다. */
+    private void runAccountPurge(TransactionTemplate tx, Long jobId, Long runId) {
         try {
             accountRequestService.purgeExpiredRequests();
-            tx.executeWithoutResult(status -> {
-                batchJobMapper.finishRun(runId, "SUCCESS", "완료된 계정 요청 보존기간 정리 완료");
-                batchJobMapper.finishJob(jobId, "SUCCESS");
-            });
+            finishRun(tx, jobId, runId, "SUCCESS", "SUCCESS", "완료된 계정 요청 보존기간 정리 완료");
         } catch (RuntimeException error) {
-            tx.executeWithoutResult(status -> {
-                batchJobMapper.finishRun(runId, "FAILED", "계정 요청 정리 실패");
-                batchJobMapper.finishJob(jobId, "FAIL");
-            });
+            finishRun(tx, jobId, runId, "FAILED", "FAIL", "계정 요청 정리 실패");
             throw error;
         }
-        return BatchJobResponse.from(findJob(jobId));
+    }
+
+    /** 실행 이력과 작업의 최근 결과를 함께 기록한다(두 컬럼의 실패 코드 값이 다르다: FAILED / FAIL). */
+    private void finishRun(TransactionTemplate tx, Long jobId, Long runId, String runStatus, String jobStatus, String message) {
+        tx.executeWithoutResult(status -> {
+            batchJobMapper.finishRun(runId, runStatus, message);
+            batchJobMapper.finishJob(jobId, jobStatus);
+        });
     }
 
     /**

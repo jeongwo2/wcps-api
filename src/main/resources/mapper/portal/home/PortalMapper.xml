@@ -14,21 +14,6 @@
 -->
 <mapper namespace="com.ruda.wcp.module.portal.home.mapper.PortalMapper">
 
-    <!--
-    .쿼리 Id : selectPinnedNotices
-    .목적    : 포털 홈 공지(고정 우선, 최신순) 조회
-    .사용처  : PortalHomeService.getHome
-    -->
-    <select id="selectPinnedNotices" resultType="com.ruda.wcp.global.util.CamelHashMap">
-        /* selectPinnedNotices: 홈 공지 목록 - 조건: 게시 상태, limit */
-        SELECT n.notice_id, n.category_nm, n.notice_title, n.pin_yn, n.created_at
-          FROM tb_notice n   /* [공지사항] */
-         WHERE n.sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>   /* 이 플랫폼(WCP) 소속 */
-           AND n.notice_status_code = 'PUBLISHED'                    /* 게시 중인 공지만 */
-         ORDER BY n.pin_yn DESC, n.created_at DESC, n.notice_id DESC /* 고정 우선, 최신순 */
-         LIMIT #{limit}
-    </select>
-
     <!-- 내 결재 차례인 진행 중 문서 조건 (ApprovalMapper.selectWaitingDocuments 와 같은 규칙) -->
     <sql id="waitingFrom">
           FROM tb_aprv_doc d                                         /* [결재 문서] */
@@ -51,35 +36,12 @@
         <include refid="waitingFrom"/>
     </select>
 
-    <select id="selectWaitingApprovals" resultType="com.ruda.wcp.global.util.CamelHashMap">
-        /* selectWaitingApprovals: 결재 대기 문서 상위 N건 - 조건: approverId, limit */
-        SELECT d.aprv_doc_id, d.title, d.urgent_yn, d.created_at, COALESCE(ue.employee_nm, u.user_nm) AS drafter_name   /* 기안자명 */
-        <include refid="waitingFrom"/>
-         ORDER BY d.urgent_yn DESC, d.created_at, d.aprv_doc_id      /* 긴급 우선, 오래된 순 */
-         LIMIT #{limit}
-    </select>
-
     <select id="selectTodaySchedules" resultType="com.ruda.wcp.global.util.CamelHashMap">
         /* selectTodaySchedules: 오늘 일정·할 일 - 조건: userId, today */
         SELECT s.schedule_id, s.kind, s.title, s.schedule_time, s.done_yn
           FROM tb_personal_schedule s   /* [개인 일정] */
          WHERE s.user_id = #{userId} AND s.schedule_date = #{today}
          ORDER BY s.schedule_time, s.schedule_id
-    </select>
-
-    <!--
-    .쿼리 Id : countUnreadNotifications
-    .목적    : 알림함 미확인 건수 (수신 끔으로 설정한 분류는 제외)
-    .사용처  : PortalHomeService.getHome
-    -->
-    <select id="countUnreadNotifications" resultType="java.lang.Long">
-        /* countUnreadNotifications: 미확인 알림 건수 - 조건: userId */
-        SELECT COUNT(*)
-          FROM tb_ntcn_his h   /* [알림 발송 이력] */
-         WHERE h.receiver_id = #{userId} AND h.send_type_code = 'PUSH' AND h.read_at IS NULL
-           AND NOT EXISTS (
-               SELECT 1 FROM tb_user_ntcn_setting st   /* [알림 설정] */
-                WHERE st.user_id = h.receiver_id AND st.category_code = h.category_code AND st.use_yn = 'N')
     </select>
 
     <select id="countApprovalsByStatus" resultType="com.ruda.wcp.global.util.CamelHashMap">
@@ -259,5 +221,22 @@
          ORDER BY t.created_at DESC, t.id DESC
          LIMIT #{size} OFFSET #{offset}
     </select>
+
+    <!--
+    .쿼리 Id : selectPreference / updatePreference
+    .목적    : 홈 화면 개인 설정(tb_user.pref_json) 조회·저장
+    .사용처  : HomePreferenceService
+    -->
+    <select id="selectPreference" resultType="java.lang.String">
+        /* selectPreference: 개인 설정 JSON - 조건: userId */
+        SELECT pref_json FROM tb_user WHERE user_id = #{userId}   /* [사용자] */
+    </select>
+
+    <update id="updatePreference">
+        /* updatePreference: 개인 설정 JSON 저장 - 조건: userId */
+        UPDATE tb_user   /* [사용자] */
+           SET pref_json = #{prefJson}, updated_by = #{loginId}, updated_at = CURRENT_TIMESTAMP(3)
+         WHERE user_id = #{userId}
+    </update>
 
 </mapper>

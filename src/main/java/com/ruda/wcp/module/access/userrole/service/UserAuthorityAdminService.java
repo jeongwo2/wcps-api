@@ -230,46 +230,46 @@ public class UserAuthorityAdminService {
         findUser(request.sourceUserId());
         LocalDate today = DateTimeUtils.today();
         validateNewPeriod(request.validFrom(), request.validTo(), today);
-        Set<Long> distinctTargets = new HashSet<>(request.targetUserIds());
+        Set<Long> targets = new HashSet<>(request.targetUserIds()); // 같은 대상자는 한 번만
         List<CamelHashMap> sources = userAuthorityMapper.selectAuthoritiesByIds(request.sourceUserId(), request.authorityIds());
+
         List<UserAuthorityHistory> histories = new ArrayList<>();
         List<UserAuthAdminResponses.CopyLine> lines = new ArrayList<>();
-        int success = 0;
-        int dup = 0;
-        int expired = 0;
-        int fail = 0;
-        int invalidSource = request.authorityIds().size() - sources.size();
-        for (Long targetId : distinctTargets) {
-            fail += invalidSource;
+        for (Long targetId : targets) {
             for (CamelHashMap source : sources) {
-                Long grpId = source.getLong("authorGrpId");
-                String result;
-                String message = null;
-                try {
-                    CamelHashMap target = lockUser(targetId);
-                    histories.add(grant(target, source.getLong("sysId"), grpId, null, request.validFrom(), request.validTo(),
-                            "권한복사 (원본 사용자 " + request.sourceUserId() + ")", request.reason(), actor, today));
-                    result = COPY_OK;
-                    success++;
-                } catch (BusinessException e) {
-                    result = copyResultOf(e);
-                    message = e.getErrorCode().getMessage();
-                    if (COPY_DUP.equals(result)) {
-                        dup++;
-                    } else if (COPY_EXPIRED.equals(result)) {
-                        expired++;
-                    } else {
-                        fail++;
-                    }
-                }
-                lines.add(new UserAuthAdminResponses.CopyLine(targetId, grpId, result, message));
+                lines.add(copyLine(targetId, source, request, actor, today, histories));
             }
         }
         if (!histories.isEmpty()) {
             userAuthorityMapper.insertHistories(histories);
         }
+
+        int success = countLines(lines, COPY_OK);
+        int dup = countLines(lines, COPY_DUP);
+        int expired = countLines(lines, COPY_EXPIRED);
+        // 원본이 소유하지 않은 권한 ID 는 대상자 수만큼 실패로 더한다
+        int invalidSource = (request.authorityIds().size() - sources.size()) * targets.size();
+        int fail = invalidSource + lines.size() - success - dup - expired;
         log.info("[개인예외권한] 복사: 원본={}, 성공={}, 중복={}, 만료초과={}, 실패={}", request.sourceUserId(), success, dup, expired, fail);
         return new UserAuthAdminResponses.CopyResult(success, dup, expired, fail, lines);
+    }
+
+    /** 대상자 1명에게 권한 1건을 부여하고 결과를 돌려준다. 업무 검증 실패는 예외 대신 결과 줄에 담는다. */
+    private UserAuthAdminResponses.CopyLine copyLine(Long targetId, CamelHashMap source, UserAuthAdminRequests.Copy request,
+            String actor, LocalDate today, List<UserAuthorityHistory> histories) {
+        Long grpId = source.getLong("authorGrpId");
+        try {
+            CamelHashMap target = lockUser(targetId);
+            histories.add(grant(target, source.getLong("sysId"), grpId, null, request.validFrom(), request.validTo(),
+                    "권한복사 (원본 사용자 " + request.sourceUserId() + ")", request.reason(), actor, today));
+            return new UserAuthAdminResponses.CopyLine(targetId, grpId, COPY_OK, null);
+        } catch (BusinessException e) {
+            return new UserAuthAdminResponses.CopyLine(targetId, grpId, copyResultOf(e), e.getErrorCode().getMessage());
+        }
+    }
+
+    private static int countLines(List<UserAuthAdminResponses.CopyLine> lines, String result) {
+        return (int) lines.stream().filter(line -> result.equals(line.result())).count();
     }
 
     /**

@@ -2101,3 +2101,38 @@ CREATE TABLE IF NOT EXISTS tb_aprv_form_fav (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- [변경 2026.12.30] 홈 오늘의 정보 : 원천(사용 여부·실패 횟수)
+CREATE TABLE IF NOT EXISTS tb_info_source (
+    info_code VARCHAR(30) NOT NULL COMMENT '카드 코드',
+    source_nm VARCHAR(100) NOT NULL COMMENT '화면에 표시할 출처',
+    stale_min INT NOT NULL COMMENT '지연 판정 분',
+    use_yn CHAR(1) NOT NULL DEFAULT 'N' COMMENT '사용 여부',
+    fail_cnt INT NOT NULL DEFAULT 0 COMMENT '연속 실패 횟수',
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '등록 일시',
+    created_by VARCHAR(50) NULL COMMENT '등록자 ID',
+    updated_at DATETIME(3) NULL COMMENT '수정 일시',
+    updated_by VARCHAR(50) NULL COMMENT '수정자 ID',
+    CONSTRAINT pk_tb_info_source PRIMARY KEY (info_code),
+    CONSTRAINT ck_info_source_stale CHECK (stale_min > 0),
+    CONSTRAINT ck_info_source_use CHECK (use_yn IN ('Y', 'N'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='정보 원천';
+
+-- [변경 2026.12.30] 홈 오늘의 정보 : 수집값(원천·지역·기준시각별 1건)
+CREATE TABLE IF NOT EXISTS tb_info_snapshot (
+    snapshot_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '식별자(PK)',
+    info_code VARCHAR(30) NOT NULL COMMENT '카드 코드',
+    region_key VARCHAR(40) NOT NULL DEFAULT 'ALL' COMMENT '지역·측정소',
+    base_at DATETIME(3) NOT NULL COMMENT '원천 기준시각(KST)',
+    payload_json LONGTEXT NOT NULL COMMENT '정리한 값(JSON)',
+    collected_at DATETIME(3) NOT NULL COMMENT '수집 일시',
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '등록 일시',
+    created_by VARCHAR(50) NULL COMMENT '등록자 ID',
+    updated_at DATETIME(3) NULL COMMENT '수정 일시',
+    updated_by VARCHAR(50) NULL COMMENT '수정자 ID',
+    CONSTRAINT pk_tb_info_snapshot PRIMARY KEY (snapshot_id),
+    CONSTRAINT uk_info_snapshot UNIQUE (info_code, region_key, base_at),
+    CONSTRAINT ck_info_snapshot_json CHECK (JSON_VALID(payload_json)),
+    CONSTRAINT fk_info_snapshot_source FOREIGN KEY (info_code) REFERENCES tb_info_source (info_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='정보 수집값';
+CREATE INDEX IF NOT EXISTS ix_info_snapshot_base ON tb_info_snapshot (info_code, base_at);

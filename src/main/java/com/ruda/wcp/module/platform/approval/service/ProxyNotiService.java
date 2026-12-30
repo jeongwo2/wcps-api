@@ -9,8 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ruda.wcp.module.platform.approval.mapper.MyLineMapper;
-import com.ruda.wcp.module.portal.PortalConstants;
-import com.ruda.wcp.module.portal.inbox.service.InboxService;
+import com.ruda.wcp.module.content.notification.service.AppNotificationSender;
 import com.ruda.wcp.global.code.CodeKeys;
 import com.ruda.wcp.global.audit.HistoryMapper;
 
@@ -37,7 +36,7 @@ public class ProxyNotiService {
     private final JdbcTemplate jdbc;
     private final MyLineMapper members;
     private final HistoryMapper histories;
-    private final InboxService inbox;
+    private final AppNotificationSender inbox;
 
     /** 진행·예약 중이거나 최근에 끝난 대결 ID. */
     @Transactional(readOnly = true)
@@ -92,7 +91,7 @@ public class ProxyNotiService {
     }
 
     private void send(long receiver, String subject, String content) {
-        inbox.notify(receiver, CodeKeys.NtcnCategory.APPROVAL, subject, content, PortalConstants.PATH_APPROVAL_LINE, ACTOR);
+        inbox.notify(receiver, CodeKeys.NtcnCategory.APPROVAL, subject, content, ProxyService.LINE_MGT_PATH, ACTOR);
     }
 
     private static LocalDateTime now() {

@@ -16,8 +16,8 @@ import com.ruda.wcp.module.devportal.doc.dto.FunctionSpecs.TraceRow;
 import com.ruda.wcp.module.access.program.mapper.ProgramMapper;
 import com.ruda.wcp.module.devportal.doc.dto.FunctionSpecs;
 import com.ruda.wcp.module.devportal.doc.mapper.FunctionSpecMapper;
-import com.ruda.wcp.module.devportal.support.DevPage;
-import com.ruda.wcp.module.devportal.support.DeveloperChecker;
+import com.ruda.wcp.module.devportal.support.dto.DevPage;
+import com.ruda.wcp.module.devportal.support.service.DeveloperChecker;
 
 import lombok.RequiredArgsConstructor;
 

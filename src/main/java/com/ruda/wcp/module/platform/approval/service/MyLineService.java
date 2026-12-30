@@ -16,7 +16,7 @@ import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.DateTimeUtils;
 import com.ruda.wcp.module.platform.approval.MyLineErrorCode;
 import com.ruda.wcp.module.platform.approval.mapper.MyLineMapper;
-import com.ruda.wcp.module.portal.PortalUserResolver;
+import com.ruda.wcp.global.security.LoginUserResolver;
 import lombok.RequiredArgsConstructor;
 
 /** 본인 소유 개인 결재선을 저장하고 조회한다. */
@@ -25,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class MyLineService {
     private final MyLineMapper mapper;
-    private final PortalUserResolver userResolver;
+    private final LoginUserResolver userResolver;
 
     public List<CamelHashMap> list(Long formId) {
         return mapper.selectLines(userResolver.requireUserId(), formId);
@@ -57,44 +57,69 @@ public class MyLineService {
         return utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(DateTimeUtils.ZONE_SEOUL).toLocalDate();
     }
 
+    /** 결재선 템플릿 저장(id 가 null 이면 등록). 검증 → 본문 저장 → 기본값 정리 → 구성원 교체 순서. */
     @Transactional
     public CamelHashMap save(Long id, Long version, String name, Long formId, String defaultYn,
             List<Item> items) {
+        requireValidInput(name, defaultYn, items);
+        long owner = userResolver.requireUserId();
+        mapper.lockOwner(owner);
+        validateMembers(owner, items);
+        requireActiveForm(formId);
+
+        String login = userResolver.loginId();
+        Long lineId = writeLine(owner, id, version, name.trim(), formId, defaultYn, login);
+        if ("Y".equals(defaultYn)) {
+            mapper.clearDefault(owner, lineId, formId, login); // 기본 결재선은 하나만
+        }
+        replaceItems(lineId, items, login);
+        return mapper.selectLine(owner, lineId);
+    }
+
+    private void requireValidInput(String name, String defaultYn, List<Item> items) {
         if (name == null || name.isBlank() || name.length() > 50 || items == null || items.isEmpty()
                 || !List.of("Y", "N").contains(defaultYn)) {
             throw fail(MyLineErrorCode.INVALID_INPUT);
         }
-        long owner = userResolver.requireUserId();
-        mapper.lockOwner(owner);
-        validateMembers(owner, items);
+    }
+
+    private void requireActiveForm(Long formId) {
         if (formId != null && mapper.countActiveForm(formId) == 0) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT, "사용 가능한 결재 양식을 선택해 주세요.");
         }
+    }
+
+    /** 템플릿 본문을 등록·수정하고 ID 를 돌려준다. 이름 중복, 20개 초과, version 불일치는 예외. */
+    private Long writeLine(long owner, Long id, Long version, String name, Long formId, String defaultYn, String login) {
+        Long lineId = id;
         int changed;
-        String login = userResolver.loginId();
         try {
             if (id == null) {
                 if (mapper.selectLines(owner, null).size() >= 20) {
                     throw fail(MyLineErrorCode.LIMIT_EXCEEDED);
                 }
-                changed = mapper.insertLine(owner, name.trim(), formId, defaultYn, login);
-                id = mapper.selectLastId();
+                changed = mapper.insertLine(owner, name, formId, defaultYn, login);
+                lineId = mapper.selectLastId();
             } else {
-                changed = mapper.updateLine(owner, id, version == null ? -1 : version, name.trim(), formId, defaultYn, login);
+                changed = mapper.updateLine(owner, id, version == null ? -1 : version, name, formId, defaultYn, login);
             }
         } catch (DuplicateKeyException error) {
             throw fail(MyLineErrorCode.DUPLICATE_NAME);
         }
-        if (changed != 1) throw fail(MyLineErrorCode.VERSION_CONFLICT);
-        if ("Y".equals(defaultYn)) mapper.clearDefault(owner, id, formId, login);
-        // 저장된 문서 결재선과 별개이며, 템플릿의 구성원만 같은 트랜잭션에서 교체한다.
-        mapper.deleteItems(id);
+        if (changed != 1) {
+            throw fail(MyLineErrorCode.VERSION_CONFLICT);
+        }
+        return lineId;
+    }
+
+    /** 저장된 문서 결재선과 별개이며, 템플릿의 구성원만 같은 트랜잭션에서 교체한다. 참조(CC)는 901번부터 매긴다. */
+    private void replaceItems(Long lineId, List<Item> items, String login) {
+        mapper.deleteItems(lineId);
         int step = 1;
         int reference = 901;
         for (Item item : items) {
-            mapper.insertItem(id, "CC".equals(item.type()) ? reference++ : step++, item.type(), item.userId(), login);
+            mapper.insertItem(lineId, "CC".equals(item.type()) ? reference++ : step++, item.type(), item.userId(), login);
         }
-        return mapper.selectLine(owner, id);
     }
 
     @Transactional

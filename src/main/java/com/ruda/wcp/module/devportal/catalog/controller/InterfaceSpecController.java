@@ -14,7 +14,7 @@ import com.ruda.wcp.module.devportal.catalog.dto.InterfaceSpecDtos.Row;
 import com.ruda.wcp.module.devportal.catalog.dto.InterfaceSpecDtos.Run;
 import com.ruda.wcp.module.devportal.catalog.service.InterfaceSpecService;
 import com.ruda.wcp.module.devportal.doc.dto.DevDocSearchRequest;
-import com.ruda.wcp.module.devportal.support.DevPage;
+import com.ruda.wcp.module.devportal.support.dto.DevPage;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;

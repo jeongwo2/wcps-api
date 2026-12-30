@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    ============================================================================
+    파일명      : mapper/adminportal/dashboard/AdminHomeMapper.xml
+    프로그램 목적: 관리자 홈 KPI·이상 징후·변경 이력·오류 요약 SQL (읽기 전용)
+    연결 Java   : com.ruda.wcp.module.adminportal.dashboard.mapper.AdminHomeMapper
+    ============================================================================
+    [작성 규칙] #{} 바인딩만 사용. 모든 조회는 timeout="2"(초) - 느린 카드 하나가 홈 전체를 붙잡지 않게 한다.
+    [주의] 이름은 조회 후 Service(AdminIssueFactory)에서 마스킹한다. 응답에 원문을 싣지 않는다.
+    ============================================================================
+-->
+<mapper namespace="com.ruda.wcp.module.adminportal.dashboard.mapper.AdminHomeMapper">
+
+    <select id="countLoginUsers" resultType="int" timeout="2">
+        /* countLoginUsers: 기간 내 로그인 성공 사용자 수(중복 제거) - 조건: from, toExclusive */
+        SELECT COUNT(DISTINCT login_id) FROM tb_sys_log   /* [통합 로그] */
+         WHERE log_cat_cd = 'ACCESS' AND log_type_code = 'LOGIN' AND result_code = 'SUCCESS'
+           AND created_at &gt;= #{from} AND created_at &lt; #{toExclusive}
+    </select>
+
+    <select id="selectLockedSummary" resultType="com.ruda.wcp.global.util.CamelHashMap" timeout="2">
+        /* selectLockedSummary: 잠긴 계정 수와 오늘 잠긴 수 - 조건: todayStart */
+        SELECT COUNT(*) AS total_count,
+               COALESCE(SUM(CASE WHEN locked_at &gt;= #{todayStart} THEN 1 ELSE 0 END), 0) AS today_count
+          FROM tb_user   /* [사용자] */
+         WHERE use_yn = 'Y' AND lock_yn = 'Y'
+    </select>
+
+    <select id="selectLockedUsers" resultType="com.ruda.wcp.global.util.CamelHashMap" timeout="2">
+        /* selectLockedUsers: 최근 잠긴 계정 - 조건: limit */
+        SELECT u.user_id, COALESCE(e.employee_nm, u.user_nm) AS user_nm, u.locked_at, u.password_err_cnt AS fail_count
+          FROM tb_user u   /* [사용자] */
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id   /* [사원] 사원 연결 계정의 이름 원본 */
+         WHERE u.use_yn = 'Y' AND u.lock_yn = 'Y'
+         ORDER BY u.locked_at DESC, u.user_id DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="selectFailedBatches" resultType="com.ruda.wcp.global.util.CamelHashMap" timeout="2">
+        /* selectFailedBatches: 작업별 마지막 실행이 FAILED - 조건: from, toExclusive */
+        SELECT r.run_id, r.job_id, COALESCE(j.job_nm, j.job_name) AS job_nm, j.job_name, r.started_at, r.message, r.trace_id
+          FROM tb_batch_run r   /* [배치 실행 이력] */
+          JOIN tb_batch_job j ON j.job_id = r.job_id   /* [배치 작업] */
+         WHERE r.run_id IN (SELECT MAX(x.run_id) FROM tb_batch_run x
+                             WHERE x.started_at &gt;= #{from} AND x.started_at &lt; #{toExclusive}
+                             GROUP BY x.job_id)
+           AND r.status_code = 'FAILED'
+         ORDER BY r.started_at DESC, r.run_id DESC
+    </select>
+
+    <select id="selectRecentBatchStatuses" resultType="java.lang.String" timeout="2">
+        /* selectRecentBatchStatuses: 작업의 최근 실행 상태 - 조건: jobId, limit */
+        SELECT status_code FROM tb_batch_run   /* [배치 실행 이력] */
+         WHERE job_id = #{jobId}
+         ORDER BY run_id DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="selectIntegrationFailures" resultType="com.ruda.wcp.global.util.CamelHashMap" timeout="2">
+        /* selectIntegrationFailures: 시스템별 실패 연계 - 조건: from, toExclusive */
+        SELECT r.system_code, s.system_name, COUNT(*) AS total_count, MAX(r.created_at) AS last_at
+          FROM tb_if_run r   /* [연계 실행] */
+          JOIN tb_if_system s ON s.system_code = r.system_code   /* [연계 시스템] */
+         WHERE r.status_code = 'FAILED' AND r.created_at &gt;= #{from} AND r.created_at &lt; #{toExclusive}
+         GROUP BY r.system_code, s.system_name
+         ORDER BY last_at DESC
+    </select>
+
+    <select id="selectPiiNoReason" resultType="com.ruda.wcp.global.util.CamelHashMap" timeout="2">
+        /* selectPiiNoReason: 조회 사유가 빈 개인정보 접근(조회자별) - 조건: from, toExclusive */
+        SELECT COALESCE(e.employee_nm, u.user_nm) AS user_nm, COUNT(*) AS total_count, MAX(l.created_at) AS last_at
+          FROM tb_sys_log l   /* [통합 로그] */
+          LEFT JOIN tb_user u ON u.user_id = l.user_id   /* [사용자] 조회자 */
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id   /* [사원] 사원 연결 계정의 이름 원본 */
+         WHERE l.log_cat_cd = 'PII' AND (l.purpose_desc IS NULL OR TRIM(l.purpose_desc) = '')
+           AND l.created_at &gt;= #{from} AND l.created_at &lt; #{toExclusive}
+         GROUP BY l.user_id, COALESCE(e.employee_nm, u.user_nm)
+         ORDER BY total_count DESC
+    </select>
+
+    <select id="countAuthorityChanges" resultType="int" timeout="2">
+        /* countAuthorityChanges: 기간 내 사용자 권한 변경 건수 - 조건: from, toExclusive */
+        SELECT COUNT(*) FROM tb_user_author_his   /* [사용자 권한 변경 이력] */
+         WHERE created_at &gt;= #{from} AND created_at &lt; #{toExclusive}
+    </select>
+
+    <select id="selectPasswordChangeCycle" resultType="int" timeout="2">
+        /* selectPasswordChangeCycle: WCP 비밀번호 변경 주기(일) */
+        SELECT password_change_cycle FROM tb_sec_policy   /* [보안 정책] */
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/> AND use_yn = 'Y'
+         ORDER BY policy_id DESC
+         LIMIT 1
+    </select>
+
+    <select id="countPasswordChangedBetween" resultType="int" timeout="2">
+        /* countPasswordChangedBetween: 비밀번호 변경일이 기간 안인 내부 계정 수 - 조건: from, toExclusive */
+        SELECT COUNT(*) FROM tb_user   /* [사용자] */
+         WHERE use_yn = 'Y' AND password_hash IS NOT NULL
+           AND password_chg_at &gt;= #{from} AND password_chg_at &lt; #{toExclusive}
+    </select>
+
+    <select id="selectReservedNotices" resultType="com.ruda.wcp.global.util.CamelHashMap" timeout="2">
+        /* selectReservedNotices: 게시 예약 공지 - 조건: now, limit */
+        SELECT notice_id, notice_title, publish_from
+          FROM tb_notice   /* [공지사항] */
+         WHERE sys_id = <include refid="com.ruda.wcp.global.code.PlatformSql.wcpSysId"/>
+           AND notice_status_code = 'PUBLISHED' AND publish_from &gt; #{now}
+         ORDER BY publish_from, notice_id
+         LIMIT #{limit}
+    </select>
+
+    <select id="selectRecentChanges" resultType="com.ruda.wcp.global.util.CamelHashMap" timeout="2">
+        /* selectRecentChanges: 최근 변경 이력 - 조건: limit */
+        SELECT h.created_at, h.target_code, h.target_key, h.target_nm, h.action_code, COALESCE(e.employee_nm, u.user_nm) AS actor_nm, h.created_by
+          FROM tb_master_change_his h   /* [변경 이력 통합] */
+          LEFT JOIN tb_user u ON u.login_id = h.created_by   /* [사용자] 처리자 */
+          LEFT JOIN tb_employee e ON e.employee_id = u.employee_id   /* [사원] 사원 연결 계정의 이름 원본 */
+         ORDER BY h.change_his_id DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="selectErrorSummaries" resultType="com.ruda.wcp.global.util.CamelHashMap" timeout="2">
+        /* selectErrorSummaries: 오류코드별 최근 오류 - 조건: from, limit. 메시지·스택트레이스는 조회하지 않는다 */
+        SELECT COALESCE(error_code, 'UNKNOWN') AS error_code, COUNT(*) AS total_count, MAX(created_at) AS last_at
+          FROM tb_sys_log   /* [통합 로그] */
+         WHERE log_cat_cd = 'ERR' AND log_type_code = 'ERROR' AND created_at &gt;= #{from}
+         GROUP BY COALESCE(error_code, 'UNKNOWN')
+         ORDER BY last_at DESC
+         LIMIT #{limit}
+    </select>
+
+</mapper>
+<!--
+    [코드 리뷰] 홈 카드마다 조회 1개씩. 데이터 흐름: AdminHomeService → 조회 → CamelHashMap → AdminIssueFactory → 응답.
+    TODO:[개선안] tb_sys_log 가 커지면 (log_cat_cd, created_at) 인덱스 사용 여부를 실행계획으로 확인한다.
+    [초보자 핵심 개념] 1) <include>: 다른 XML 의 SQL 조각을 끼워 넣는다. 2) COALESCE: 앞 값이 NULL 이면 다음 값을 쓴다.
+-->

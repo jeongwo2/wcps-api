@@ -11,7 +11,7 @@ import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.util.ListUtils;
 import com.ruda.wcp.module.portal.PortalConstants;
 import com.ruda.wcp.module.portal.PortalErrorCode;
-import com.ruda.wcp.module.portal.PortalUserResolver;
+import com.ruda.wcp.global.security.LoginUserResolver;
 import com.ruda.wcp.module.portal.dto.PortalDtos;
 import com.ruda.wcp.module.portal.favorite.mapper.FavoriteMapper;
 import com.ruda.wcp.module.auth.service.AuthService;
@@ -39,7 +39,7 @@ import lombok.RequiredArgsConstructor;
 public class FavoriteService {
 
     private final FavoriteMapper mapper;
-    private final PortalUserResolver userResolver;
+    private final LoginUserResolver userResolver;
     private final AuthService authService;
 
     /**

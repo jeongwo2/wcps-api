@@ -10,9 +10,9 @@ import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.module.portal.PortalConstants;
 import com.ruda.wcp.module.portal.PortalErrorCode;
-import com.ruda.wcp.module.portal.PortalUserResolver;
+import com.ruda.wcp.global.security.LoginUserResolver;
 import com.ruda.wcp.module.portal.dto.PortalDtos;
-import com.ruda.wcp.module.portal.inbox.service.InboxService;
+import com.ruda.wcp.module.content.notification.service.AppNotificationSender;
 import com.ruda.wcp.module.portal.servicerequest.mapper.ServiceRequestMapper;
 import com.ruda.wcp.global.security.AdministratorChecker;
 
@@ -40,9 +40,9 @@ import lombok.RequiredArgsConstructor;
 public class ServiceRequestService {
 
     private final ServiceRequestMapper mapper;
-    private final PortalUserResolver userResolver;
+    private final LoginUserResolver userResolver;
     private final AdministratorChecker administratorChecker;
-    private final InboxService inboxService;
+    private final AppNotificationSender inboxService;
 
     /**
      * 메소드명 : create
@@ -124,7 +124,7 @@ public class ServiceRequestService {
         return PortalDtos.ServiceRequest.from(mapper.selectById(svcReqId));
     }
 
-    /** 처리 결과 알림은 신청자의 알림 수신 설정을 확인하는 InboxService에 맡긴다. */
+    /** 처리 결과 알림은 신청자의 알림 수신 설정을 확인하는 AppNotificationSender에 맡긴다. */
     private void notifyRequester(CamelHashMap request, String status, String comment) {
         inboxService.notify(request.getLong("requesterId"), PortalConstants.CAT_SERVICE,
                 "서비스 신청 처리: " + request.getString("title"), statusMessage(status, comment),

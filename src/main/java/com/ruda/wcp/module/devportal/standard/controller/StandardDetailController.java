@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.devportal.standard.dto.request.StandardRequestSearch;
 import com.ruda.wcp.module.devportal.standard.dto.response.StandardResponses;
-import com.ruda.wcp.module.devportal.support.DevPage;
+import com.ruda.wcp.module.devportal.support.dto.DevPage;
 import com.ruda.wcp.module.devportal.standard.service.StandardService;
 
 import jakarta.validation.Valid;

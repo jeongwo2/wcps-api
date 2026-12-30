@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.ruda.wcp.module.devportal.log.DevLogMapper">
+<mapper namespace="com.ruda.wcp.module.devportal.log.mapper.DevLogMapper">
     <!-- 감사·연계 시스템에서 전문과 사용자 식별정보를 제외한 공통 추적 정보만 읽는다. -->
     <sql id="events">
         SELECT 'AUDIT' AS kind, log_seq AS source_id, created_at AS occurred_at, trace_id, target_type AS target,

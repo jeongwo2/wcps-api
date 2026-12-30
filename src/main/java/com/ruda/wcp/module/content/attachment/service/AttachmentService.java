@@ -25,8 +25,8 @@ import com.ruda.wcp.global.util.HashUtils;
 import com.ruda.wcp.global.util.SecureFileUtils;
 import com.ruda.wcp.module.content.attachment.dto.AttachmentResponse;
 import com.ruda.wcp.module.content.attachment.mapper.AttachmentMapper;
-import com.ruda.wcp.module.document.shared.support.DocumentFileStore;
-import com.ruda.wcp.module.document.shared.support.DocumentFileValidator;
+import com.ruda.wcp.module.document.support.DocumentFileStore;
+import com.ruda.wcp.module.document.support.DocumentFileValidator;
 import com.ruda.wcp.global.security.CurrentUserProvider;
 
 import lombok.RequiredArgsConstructor;

@@ -10,7 +10,7 @@ import com.ruda.wcp.global.api.PageCondition;
 import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.devportal.catalog.dto.ApiSpecDtos;
 import com.ruda.wcp.module.devportal.catalog.service.ApiSpecService;
-import com.ruda.wcp.module.devportal.support.DevPage;
+import com.ruda.wcp.module.devportal.support.dto.DevPage;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;

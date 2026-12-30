@@ -1,5 +1,12 @@
 package com.ruda.wcp.module.portal.home.controller;
 
+import com.ruda.wcp.module.portal.home.dto.PortalHomeDtos;
+import com.ruda.wcp.module.portal.home.service.HomePreferenceService;
+import com.ruda.wcp.module.portal.home.service.PortalHomeDashboardService;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.validation.annotation.Validated;
@@ -39,20 +46,48 @@ import lombok.RequiredArgsConstructor;
 public class PortalHomeController {
 
     private final PortalHomeService portalHomeService;
+    private final PortalHomeDashboardService dashboardService;
+    private final HomePreferenceService preferenceService;
 
     /**
      * 메소드명 : home
-     * 하는 일  : GET /api/portal/home 요청을 받아 portalHomeService.getHome 를 호출해 결과를 공통 응답(CommonResponse)으로 돌려준다.
-     * @return 공통 응답(CommonResponse) - PortalDtos.Home
+     * 하는 일  : GET /api/portal/home 요청을 받아 dashboardService.getHome 을 호출해 결과를 공통 응답(CommonResponse)으로 돌려준다.
+     * @return 공통 응답(CommonResponse) - PortalHomeDtos.Home
      * <pre>
      *  [사용처] 화면(프런트)에서 GET /api/portal/home 호출
      * </pre>
      */
-    @Operation(summary = "포털 홈(중요 공지·결재 대기·오늘 일정·미확인 알림·즐겨찾기)")
+    @Operation(summary = "포털 홈(출퇴근·연차·결재·일정·공지·알림·즐겨찾기·자주 찾는 업무)")
     @GetMapping("/home")
-    public CommonResponse<PortalDtos.Home> home() {
+    public CommonResponse<PortalHomeDtos.Home> home() {
         log.info("[Controller] PortalHomeController.home request");
-        return CommonResponse.ok(portalHomeService.getHome());
+        return CommonResponse.ok(dashboardService.getHome());
+    }
+
+    /**
+     * 메소드명 : frequentMenus
+     * 하는 일  : GET /api/portal/home/frequent-menus 요청에 자주 찾는 업무를 돌려준다.
+     * @param size 최대 개수(1~5)
+     * <pre>[사용처] 일반사용자 홈 "자주 찾는 업무"</pre>
+     */
+    @Operation(summary = "자주 찾는 업무")
+    @GetMapping("/home/frequent-menus")
+    public CommonResponse<PortalHomeDtos.FrequentMenus> frequentMenus(
+            @RequestParam(defaultValue = "5") @Min(1) @Max(5) int size) {
+        return CommonResponse.ok(dashboardService.getFrequentMenus(size));
+    }
+
+    /**
+     * 메소드명 : savePreferences
+     * 하는 일  : PATCH /api/portal/me/preferences 요청으로 본인 홈 화면 설정을 저장한다.
+     * @param request 바꿀 설정
+     * <pre>[사용처] 홈 [화면 설정], [통화 설정]</pre>
+     */
+    @Operation(summary = "홈 화면 개인 설정 저장")
+    @PatchMapping("/me/preferences")
+    public CommonResponse<PortalHomeDtos.HomePreference> savePreferences(
+            @Valid @RequestBody PortalHomeDtos.PreferenceRequest request) {
+        return CommonResponse.ok(preferenceService.save(request.home()));
     }
 
     /**

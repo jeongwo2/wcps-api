@@ -1,0 +1,81 @@
+# =====================================================================
+# 파일명      : application-openapi.yml
+# 프로그램 목적: 외부 Open API 원천 설정 (설계서 DASH_HomeDashboard 5.4.1). application.yml 이 import 한다.
+# [주의] 인증키는 여기에 적지 않는다. wcps-api/.env.dev(운영은 환경변수)에만 둔다. 키가 비면 호출하지 않는다.
+# 공공데이터포털 키는 계정당 하나라 WCP_DATA_SERVICE_KEY 하나만 넣어도 된다(Decoding 키, 서비스별 활용신청 필요).
+# =====================================================================
+wcps:
+  # 위치·지도 API 공통 설정. 제공처: map 은 vworld, coord 는 juso_coord | vworld_geocoder 만 구현돼 있다.
+  location:
+    map:
+      provider: "${WCP_MAP_SEARCH_PROVIDER:vworld}"
+      enabled: ${WCP_MAP_API_ENABLED:true}
+      timeout: ${WCP_MAP_API_TIMEOUT_MS:5000}ms
+    coord:
+      provider: "${WCP_COORD_API_PROVIDER:juso_coord}"
+      enabled: ${WCP_COORD_API_ENABLED:true}
+      timeout: ${WCP_COORD_API_TIMEOUT_MS:5000}ms
+    cache:
+      enabled: ${WCP_MAP_CACHE_ENABLED:false}
+      ttl: ${WCP_MAP_CACHE_TTL_SECONDS:300}s
+  openapi:
+    timeout: 5s
+    site: { name: 본사(서울), nx: 60, ny: 127, station: 중구, lawd-cd: "11140" }
+    sources:
+      # 브이월드 Geocoder 2.0 getAddress(좌표→주소). [주의] 약관상 응답을 DB 에 저장하면 안 된다(실시간 호출만).
+      vworld:
+        enabled: true
+        key: "${WCP_VWORLD_SERVICE_KEY:}"
+        url: "https://api.vworld.kr/req/address"
+        # 경계 조회(data API)가 INCORRECT_KEY 를 주면 키 발급 때 등록한 URL 을 WCP_VWORLD_DOMAIN 에 넣는다(비우면 보내지 않음).
+        key-id: "${WCP_VWORLD_DOMAIN:}"
+      # 행안부 도로명주소: 검색 API 로 건물 식별값을 찾고, 좌표제공 API 로 좌표를 받는다. 승인키가 서로 다르다.
+      juso-search:
+        enabled: true
+        key: "${WCP_ADDRESS_SEARCH_KEY:}"
+        url: "https://business.juso.go.kr/addrlink/addrLinkApi.do"
+      juso-coord:
+        enabled: true
+        key: "${WCP_JUSO_COORD_KEY:${WCP_COORD_SEARCH_KEY:${WCP_COORDINATE_SEARCH_KEY:}}}"
+        url: "https://business.juso.go.kr/addrlink/addrCoordApi.do"
+      kma-now:
+        enabled: true
+        key: "${WCP_KMA_SERVICE_KEY:${WCP_DATA_SERVICE_KEY:}}"
+        url: "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst"
+      air:
+        enabled: true
+        key: "${WCP_AIR_SERVICE_KEY:${WCP_DATA_SERVICE_KEY:}}"
+        url: "https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getMsrstnAcctoRltmMesureDnsty"
+      stock:
+        enabled: true
+        key: "${WCP_STOCK_SERVICE_KEY:${WCP_DATA_SERVICE_KEY:}}"
+        url: "https://apis.data.go.kr/1160100/GetMarketIndexInfoService_V3/getStockMarketIndex_V3"
+      policy:
+        enabled: true
+        key: "${WCP_POLICY_SERVICE_KEY:${WCP_DATA_SERVICE_KEY:}}"
+        url: "https://apis.data.go.kr/1371000/policyNewsService2/policyNewsList2"
+      apt-trade:
+        enabled: true
+        key: "${WCP_MOLIT_SERVICE_KEY:${WCP_DATA_SERVICE_KEY:}}"
+        url: "https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade"
+      nts:
+        enabled: true
+        key: "${WCP_NTS_SERVICE_KEY:${WCP_DATA_SERVICE_KEY:}}"
+        url: "https://api.odcloud.kr/api/nts-businessman/v1"
+      exim:
+        enabled: true
+        key: "${WCP_EXIM_SERVICE_KEY:}"
+        url: "https://oapi.koreaexim.go.kr/site/program/financial/exchangeJSON"
+      ecos:
+        enabled: true
+        key: "${WCP_ECOS_SERVICE_KEY:}"
+        url: "https://ecos.bok.or.kr/api/KeyStatisticList"
+      opinet:
+        enabled: true
+        key: "${WCP_OPINET_SERVICE_KEY:}"
+        url: "https://www.opinet.co.kr/api/avgAllPrice.do"
+      naver:
+        enabled: true
+        key: "${WCP_NAVER_CLIENT_SECRET:}"
+        key-id: "${WCP_NAVER_CLIENT_ID:}"
+        url: "https://naverapihub.apigw.ntruss.com/search/v1"

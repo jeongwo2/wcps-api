@@ -30,6 +30,22 @@ public final class PartnerRequests {
     private PartnerRequests() {
     }
 
+    /** 사업자 진위확인 요청. [주의] 개인정보라 저장·로그 금지. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record BizVerify(@NotNull @Pattern(regexp = "\\d{10}") String bizRegNo,
+            @NotNull @Pattern(regexp = "\\d{8}") String openDt, @NotBlank @Size(max = 30) String ceoNm) {
+
+        @Override
+        public String toString() {
+            return "BizVerify[masked]";
+        }
+    }
+
+    /** 사업자 상태조회 요청. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record BizStatus(@NotNull @Pattern(regexp = "\\d{10}") String bizRegNo) {
+    }
+
     @Getter
     @Setter
     public static class Search extends PageCondition {

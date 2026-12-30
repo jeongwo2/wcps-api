@@ -12,8 +12,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ruda.wcp.global.api.CommonResponse;
+import com.ruda.wcp.module.adminportal.dashboard.dto.AdminHomeDtos;
 import com.ruda.wcp.module.adminportal.dashboard.dto.DashboardDtos;
 import com.ruda.wcp.module.adminportal.dashboard.service.AdminDashboardService;
+import com.ruda.wcp.module.adminportal.dashboard.service.AdminHomeService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -42,6 +44,7 @@ import lombok.RequiredArgsConstructor;
 public class AdminDashboardController {
 
     private final AdminDashboardService service;
+    private final AdminHomeService homeService;
 
     /**
      * 메소드명 : getHome
@@ -51,11 +54,11 @@ public class AdminDashboardController {
      *  [사용처] 화면(프런트)에서 GET /api/admin/home 호출
      * </pre>
      */
-    @Operation(summary = "관리자 홈(처리 대기·오늘 로그인·최근 오류)")
+    @Operation(summary = "관리자 홈(KPI·이상 징후·처리 대기·일정·변경 이력·오류)")
     @GetMapping("/home")
-    public CommonResponse<DashboardDtos.Home> getHome() {
+    public CommonResponse<AdminHomeDtos.Home> getHome() {
         log.info("[Controller] AdminDashboardController.getHome request");
-        return CommonResponse.ok(service.getHome());
+        return CommonResponse.ok(homeService.getHome());
     }
 
     /**

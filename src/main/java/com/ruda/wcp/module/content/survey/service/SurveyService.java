@@ -354,31 +354,44 @@ public class SurveyService {
     }
 
     /** 문항 하나를 집계한다. 비율은 해당 문항 응답 인원 기준 소수 첫째 자리, 최다 선택(동률 포함)은 top 표시. */
+    /** 문항 하나를 집계한다. 주관식은 답변 목록, 객관식은 선택지별 인원·비율. */
     private static QuestionResult aggregate(Map<String, Object> q, List<Map<String, Object>> answers) {
         String key = String.valueOf(q.get("qNo"));
         String type = String.valueOf(q.get("type"));
         int qNo = q.get("qNo") instanceof Number n ? n.intValue() : 0;
         String title = String.valueOf(q.get("title"));
         if ("TEXT".equals(type)) {
-            List<String> texts = new ArrayList<>();
-            for (Map<String, Object> a : answers) {
-                if (a.get(key) instanceof String s && !s.isBlank() && texts.size() < RESULT_TEXT_LIMIT) {
-                    texts.add(s);
-                }
-            }
+            List<String> texts = textAnswers(key, answers);
             return new QuestionResult(qNo, type, title, texts.size(), List.of(), texts);
         }
-        List<?> opts = q.get("opts") instanceof List<?> list ? list : List.of();
-        Map<String, Long> counts = new LinkedHashMap<>();
-        opts.forEach(opt -> counts.put(String.valueOf(opt), 0L));
+        Map<String, Long> counts = new LinkedHashMap<>(); // 선택지 → 고른 횟수 (선택지 순서 유지)
+        if (q.get("opts") instanceof List<?> options) {
+            options.forEach(option -> counts.put(String.valueOf(option), 0L));
+        }
+        long answered = countChoices(key, answers, counts);
+        return new QuestionResult(qNo, type, title, answered, toItems(counts, answered), List.of());
+    }
+
+    /** 비어 있지 않은 주관식 답변을 최대 RESULT_TEXT_LIMIT 건 모은다. */
+    private static List<String> textAnswers(String key, List<Map<String, Object>> answers) {
+        return answers.stream()
+                .map(answer -> answer.get(key))
+                .filter(value -> value instanceof String s && !s.isBlank())
+                .map(String.class::cast)
+                .limit(RESULT_TEXT_LIMIT)
+                .toList();
+    }
+
+    /** counts 에 선택 횟수를 더하고, 유효한 선택지를 하나라도 고른 응답 인원을 돌려준다. */
+    private static long countChoices(String key, List<Map<String, Object>> answers, Map<String, Long> counts) {
         long answered = 0;
-        for (Map<String, Object> a : answers) {
-            Object v = a.get(key);
-            List<?> picked = v instanceof List<?> list ? list : v == null ? List.of() : List.of(v);
+        for (Map<String, Object> answer : answers) {
+            Object value = answer.get(key);
+            List<?> picked = value instanceof List<?> list ? list : value == null ? List.of() : List.of(value);
             boolean any = false;
-            for (Object p : picked) {
-                if (counts.containsKey(String.valueOf(p))) {
-                    counts.merge(String.valueOf(p), 1L, Long::sum);
+            for (Object choice : picked) {
+                if (counts.containsKey(String.valueOf(choice))) {
+                    counts.merge(String.valueOf(choice), 1L, Long::sum);
                     any = true;
                 }
             }
@@ -386,12 +399,15 @@ public class SurveyService {
                 answered++;
             }
         }
+        return answered;
+    }
+
+    /** 비율은 응답 인원 기준 소수 첫째 자리, 최다 선택(동률 포함)은 top 표시. */
+    private static List<Item> toItems(Map<String, Long> counts, long answered) {
         long max = counts.values().stream().mapToLong(Long::longValue).max().orElse(0);
-        final long total = answered;
-        List<Item> items = counts.entrySet().stream().map(e -> new Item(e.getKey(), e.getValue(),
-                total == 0 ? 0 : BigDecimal.valueOf(e.getValue() * 100.0 / total).setScale(1, RoundingMode.HALF_UP).doubleValue(),
+        return counts.entrySet().stream().map(e -> new Item(e.getKey(), e.getValue(),
+                answered == 0 ? 0 : BigDecimal.valueOf(e.getValue() * 100.0 / answered).setScale(1, RoundingMode.HALF_UP).doubleValue(),
                 max > 0 && e.getValue() == max)).toList();
-        return new QuestionResult(qNo, type, title, answered, items, List.of());
     }
 }
 

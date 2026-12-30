@@ -31,7 +31,7 @@ import com.ruda.wcp.module.content.attachment.dto.AttachmentResponse;
 import com.ruda.wcp.module.content.attachment.mapper.AttachmentMapper;
 import com.ruda.wcp.module.content.board.service.PortalPostReader;
 import com.ruda.wcp.module.content.notice.service.NoticePortalService;
-import com.ruda.wcp.module.document.shared.support.DocumentFileStore;
+import com.ruda.wcp.module.document.support.DocumentFileStore;
 import com.ruda.wcp.global.security.UserScope;
 import com.ruda.wcp.global.security.UserScopeResolver;
 

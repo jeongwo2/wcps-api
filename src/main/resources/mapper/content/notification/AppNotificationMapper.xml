@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 앱 내 알림 적재 SQL. 연결 Java: com.ruda.wcp.module.content.notification.mapper.AppNotificationMapper -->
+<mapper namespace="com.ruda.wcp.module.content.notification.mapper.AppNotificationMapper">
+
+    <select id="countDisabled" resultType="java.lang.Integer">
+        /* countDisabled: 수신 끔 설정 여부 - 조건: userId, category */
+        SELECT COUNT(*) FROM tb_user_ntcn_setting   /* [알림 설정] */
+         WHERE user_id = #{userId} AND category_code = #{category} AND use_yn = 'N'
+    </select>
+
+    <insert id="insertInbox">
+        /* insertInbox: 앱 내 알림 적재 - 값: 수신자, 분류, 제목, 본문, 이동 경로 */
+        INSERT INTO tb_ntcn_his (receiver_id, receiver_addr, send_type_code, send_status_code, subject_snapshot,
+                                 content_snapshot, category_code, link_path, sent_at, created_by, updated_by)   /* [알림 발송 이력] */
+        VALUES (#{userId}, #{receiverAddr}, 'PUSH', 'SUCCESS', #{subject}, #{content}, #{category}, #{linkPath},
+                CURRENT_TIMESTAMP(3), #{loginId}, #{loginId})
+    </insert>
+
+</mapper>

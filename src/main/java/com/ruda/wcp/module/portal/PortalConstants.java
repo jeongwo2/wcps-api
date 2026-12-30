@@ -22,7 +22,6 @@ public final class PortalConstants {
     public static final String PATH_LIBRARY = "/user/doc/file-lib";
     public static final String PATH_DOCUMENT = "/user/doc/shr-mgt";
     public static final String PATH_SERVICE = "/user/myw/svc-req";
-    public static final String PATH_APPROVAL_LINE = "/pages/apr/line-mgt.html";
 
     /** 즐겨찾기 최대 개수, 포털 홈 목록 건수. */
     public static final int FAVORITE_MAX = 10;

@@ -14,8 +14,8 @@ import com.ruda.wcp.module.devportal.catalog.mapper.InterfaceSpecMapper;
 import com.ruda.wcp.module.devportal.doc.dto.DevDocResponse;
 import com.ruda.wcp.module.devportal.doc.dto.DevDocSearchRequest;
 import com.ruda.wcp.module.devportal.doc.service.DevDocService;
-import com.ruda.wcp.module.devportal.support.DevEnvironment;
-import com.ruda.wcp.module.devportal.support.DevPage;
+import com.ruda.wcp.module.devportal.support.service.DevEnvironment;
+import com.ruda.wcp.module.devportal.support.dto.DevPage;
 
 import lombok.RequiredArgsConstructor;
 

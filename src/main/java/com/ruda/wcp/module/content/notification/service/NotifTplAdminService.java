@@ -207,42 +207,67 @@ public class NotifTplAdminService {
     @Transactional
     public NotifTplResponses.SaveResult saveTemplate(Long tplId, NotifTplRequests.TplSave req) {
         String actor = administratorChecker.requireAdministrator();
+        // 1) 채널 문구 정리·검증
         Map<String, ChannelItem> body = renderer.normalize(req.channelBody());
         renderer.validate(req.notifTypeCode(), body);
-        CamelHashMap before = null;
-        if (tplId == null) {
-            if (req.tplCode() == null) {
-                throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-            }
-            if (mapper.countByCode(req.tplCode()) > 0) {
-                throw new BusinessException(NotificationErrorCode.TEMPLATE_DUPLICATED);
-            }
-        } else {
-            before = mapper.selectTplForUpdate(tplId).orElseThrow(() -> new BusinessException(NotificationErrorCode.TEMPLATE_NOT_FOUND));
-            if (req.version() == null) {
-                throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-            }
+        // 2) 등록은 코드 중복 확인, 수정은 기존 행 잠금
+        boolean creating = tplId == null;
+        CamelHashMap before = creating ? null : lockForUpdate(tplId, req.version());
+        if (creating) {
+            requireNewCode(req.tplCode());
         }
+        // 3) 저장
         CamelHashMap row = toRowValues(req, body, actor);
-        Long id = tplId;
-        if (tplId == null) {
-            row.set("tplCode", req.tplCode());
-            try {
-                mapper.insertTpl(row);
-            } catch (DuplicateKeyException e) { // 동시 등록으로 UNIQUE 위반
-                throw new BusinessException(NotificationErrorCode.TEMPLATE_DUPLICATED);
-            }
-            id = row.getLong("tplId");
-        } else if (mapper.updateTpl(tplId, row, req.version()) == 0) { // version(updated_at) 불일치 → 다른 사용자가 먼저 수정
-            throw new BusinessException(CommonErrorCode.CONFLICT);
-        }
-        String code = tplId == null ? req.tplCode() : before.getString("tplCode");
-        historyRecorder.recordMasterChange(HistoryRecorder.TARGET_NOTIF_TPL, code, StringUtils.truncate(req.tplNm(), CUT), id,
-                tplId == null ? HistoryRecorder.MASTER_CREATE : HistoryRecorder.MASTER_UPDATE,
-                before == null ? null : summary(before.getString("urgentYn"), readBody(before)),
-                summary(req.urgentYn(), body), req.changeReason());
+        Long id = creating ? insertTemplate(row, req.tplCode()) : updateTemplate(tplId, row, req.version());
+        // 4) 변경 이력
+        recordTemplateChange(id, before, body, req);
         CamelHashMap saved = mapper.selectTplDetail(id).orElseThrow(() -> new BusinessException(NotificationErrorCode.TEMPLATE_NOT_FOUND));
         return new NotifTplResponses.SaveResult(id, saved.getLocalDateTime("updatedAt"));
+    }
+
+    private void requireNewCode(String tplCode) {
+        if (tplCode == null) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        if (mapper.countByCode(tplCode) > 0) {
+            throw new BusinessException(NotificationErrorCode.TEMPLATE_DUPLICATED);
+        }
+    }
+
+    private CamelHashMap lockForUpdate(Long tplId, LocalDateTime version) {
+        CamelHashMap before = mapper.selectTplForUpdate(tplId)
+                .orElseThrow(() -> new BusinessException(NotificationErrorCode.TEMPLATE_NOT_FOUND));
+        if (version == null) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        return before;
+    }
+
+    private Long insertTemplate(CamelHashMap row, String tplCode) {
+        row.set("tplCode", tplCode);
+        try {
+            mapper.insertTpl(row);
+        } catch (DuplicateKeyException e) { // 동시 등록으로 UNIQUE 위반
+            throw new BusinessException(NotificationErrorCode.TEMPLATE_DUPLICATED);
+        }
+        return row.getLong("tplId");
+    }
+
+    private Long updateTemplate(Long tplId, CamelHashMap row, LocalDateTime version) {
+        if (mapper.updateTpl(tplId, row, version) == 0) { // version(updated_at) 불일치 → 다른 사용자가 먼저 수정
+            throw new BusinessException(CommonErrorCode.CONFLICT);
+        }
+        return tplId;
+    }
+
+    /** before 가 null 이면 신규 등록 이력. */
+    private void recordTemplateChange(Long id, CamelHashMap before, Map<String, ChannelItem> body, NotifTplRequests.TplSave req) {
+        boolean creating = before == null;
+        historyRecorder.recordMasterChange(HistoryRecorder.TARGET_NOTIF_TPL,
+                creating ? req.tplCode() : before.getString("tplCode"), StringUtils.truncate(req.tplNm(), CUT), id,
+                creating ? HistoryRecorder.MASTER_CREATE : HistoryRecorder.MASTER_UPDATE,
+                creating ? null : summary(before.getString("urgentYn"), readBody(before)),
+                summary(req.urgentYn(), body), req.changeReason());
     }
 
     /**
@@ -344,35 +369,54 @@ public class NotifTplAdminService {
         Map<String, ChannelItem> body = renderer.normalize(req.getChannelBody());
         renderer.validate(req.getNotifTypeCode(), body);
         Map<String, String> cfg = configService.values();
-        if (remain(loginId, cfg, true) <= 0 || remain(loginId, cfg, false) <= 0) {
-            throw new BusinessException(NotificationErrorCode.TEST_LIMIT);
-        }
+        requireTestQuota(loginId, cfg);
+        // 테스트 발송은 항상 본인에게만 보낸다
         CamelHashMap me = mapper.selectMe(loginId).orElseThrow(() -> new BusinessException(NotificationErrorCode.TEST_NO_ADDRESS));
         NotifTplResponses.PreviewResult rendered = renderer.render(req.getNotifTypeCode(), body, req.getSampleVars(), true);
         Long tplId = req.getTplId() != null && mapper.selectTplDetail(req.getTplId()).isPresent() ? req.getTplId() : null;
         String requestId = "TEST-" + UUID.randomUUID();
+
         List<NotifTplResponses.TestChannelResult> results = new ArrayList<>();
         for (String ch : req.getChannels()) {
             String addr = addressOf(ch, me, loginId);
-            NotifTplResponses.Rendered r = rendered.channels().get(ch);
-            if (addr == null || r == null || !configService.channelOn(cfg, ch)) { // 수신처 없음·꺼진 채널·사용 안 하는 채널은 보내지 않는다
+            NotifTplResponses.Rendered message = rendered.channels().get(ch);
+            if (addr == null || message == null || !configService.channelOn(cfg, ch)) { // 수신처 없음·꺼진 채널·사용 안 하는 채널은 보내지 않는다
                 continue;
             }
-            boolean web = NotifTplCatalog.WEB.equals(ch);
-            mapper.insertHis(new CamelHashMap().set("tplId", tplId).set("receiverId", me.getLong("userId")).set("addr", addr)
-                    .set("sendTypeCode", NotifTplCatalog.SEND_TYPE.get(ch)).set("statusCode", web ? "SUCCESS" : "PENDING")
-                    .set("subject", cutTo(r.title(), SUBJECT_MAX)).set("content", r.body()).set("requestId", requestId).set("linkPath", null)
-                    .set("actor", loginId));
-            results.add(new NotifTplResponses.TestChannelResult(ch, web ? "SUCCESS" : "PENDING", maskedOf(ch, addr)));
+            results.add(recordSend(ch, addr, message, tplId, me.getLong("userId"), requestId, loginId));
         }
         if (results.isEmpty()) {
             throw new BusinessException(NotificationErrorCode.TEST_NO_ADDRESS);
         }
-        if (tplId != null) {
-            historyRecorder.recordMasterChange(HistoryRecorder.TARGET_NOTIF_TPL, String.valueOf(tplId), null, tplId, ACTION_TEST, null,
-                    "channels=" + results.stream().map(NotifTplResponses.TestChannelResult::channel).toList(), null);
-        }
+        recordTestHistory(tplId, results);
         return new NotifTplResponses.TestResult(requestId, results, remain(loginId, cfg, true), remain(loginId, cfg, false));
+    }
+
+    /** 테스트 발송 한도(remain 의 두 기준)를 모두 만족해야 한다. */
+    private void requireTestQuota(String loginId, Map<String, String> cfg) {
+        if (remain(loginId, cfg, true) <= 0 || remain(loginId, cfg, false) <= 0) {
+            throw new BusinessException(NotificationErrorCode.TEST_LIMIT);
+        }
+    }
+
+    /** 채널 1건을 발송 이력에 남긴다. 웹 알림은 바로 성공, 나머지는 발송 대기. */
+    private NotifTplResponses.TestChannelResult recordSend(String ch, String addr, NotifTplResponses.Rendered message,
+            Long tplId, Long receiverId, String requestId, String loginId) {
+        String status = NotifTplCatalog.WEB.equals(ch) ? "SUCCESS" : "PENDING";
+        mapper.insertHis(new CamelHashMap().set("tplId", tplId).set("receiverId", receiverId).set("addr", addr)
+                .set("sendTypeCode", NotifTplCatalog.SEND_TYPE.get(ch)).set("statusCode", status)
+                .set("subject", cutTo(message.title(), SUBJECT_MAX)).set("content", message.body()).set("requestId", requestId)
+                .set("linkPath", null).set("actor", loginId));
+        return new NotifTplResponses.TestChannelResult(ch, status, maskedOf(ch, addr));
+    }
+
+    /** 저장된 템플릿으로 보낸 경우에만 변경 이력을 남긴다. */
+    private void recordTestHistory(Long tplId, List<NotifTplResponses.TestChannelResult> results) {
+        if (tplId == null) {
+            return;
+        }
+        historyRecorder.recordMasterChange(HistoryRecorder.TARGET_NOTIF_TPL, String.valueOf(tplId), null, tplId, ACTION_TEST, null,
+                "channels=" + results.stream().map(NotifTplResponses.TestChannelResult::channel).toList(), null);
     }
 
     // ================================================================== 내부 도우미

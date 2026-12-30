@@ -15,7 +15,7 @@ import com.ruda.wcp.global.api.PageResponse;
 import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
 import com.ruda.wcp.global.util.CamelHashMap;
-import com.ruda.wcp.module.portal.PortalUserResolver;
+import com.ruda.wcp.global.security.LoginUserResolver;
 import com.ruda.wcp.module.portal.dto.PortalDtos;
 import com.ruda.wcp.module.portal.inbox.mapper.InboxMapper;
 import com.ruda.wcp.module.portal.inbox.controller.CommonNotificationSearch;
@@ -25,10 +25,10 @@ import com.ruda.wcp.global.validation.YesNo;
 
 /* ============================================================================
  * 파일명: com.ruda.wcp.module.portal.inbox.service.InboxService
- * 프로그램 목적: 마이페이지 알림함(전체·미확인, 선택·전체 읽음)과 알림 수신 설정을 처리하고, 업무 서비스가 알림을 적재할 때 쓰는 notify 를 제공한다.
+ * 프로그램 목적: 마이페이지 알림함(전체·미확인, 선택·전체 읽음)과 알림 수신 설정을 처리하고, 알림 적재는 content.notification.service.AppNotificationSender 가 담당한다.
  *  - 업무 설명: 알림은 tb_ntcn_his 의 PUSH 행이다. 수신을 끈 분류는 목록·미확인 건수에서 제외하고, 적재 시에도 건너뛴다.
  * -----------------------------------------------------------------------
- * 주요 기능 : 1) 알림함 목록  2) 읽음 처리  3) 알림 설정 조회·저장  4) 알림 적재(notify)
+ * 주요 기능 : 1) 알림함 목록  2) 읽음 처리  3) 알림 설정 조회·저장
  * 코딩 순서 : ① 로그인 사용자 → ② 본인 조건으로 조회·변경
  *  - 책임      : 알림함 업무 규칙 (SQL 은 InboxMapper). 읽음 처리는 receiver_id 조건으로 본인 알림만 바꾼다(IDOR 방지).
  *  - 변경 영향 : /api/portal/notifications, /api/portal/notification-settings, tb_ntcn_his, tb_user_ntcn_setting
@@ -52,10 +52,9 @@ public class InboxService {
     private static final List<String> CATEGORIES = List.of("APPROVAL", "LEAVE", "SERVICE", "NOTICE", "BOARD");
     private static final String USE = YesNo.Y;
     private static final String NOT_USE = YesNo.N;
-    private static final String RECEIVER_PREFIX = "user:";
 
     private final InboxMapper mapper;
-    private final PortalUserResolver userResolver;
+    private final LoginUserResolver userResolver;
 
     /**
      * 메소드명 : list
@@ -178,30 +177,6 @@ public class InboxService {
         return getSettings();
     }
 
-    /**
-     * 메소드명 : notify
-     * 하는 일  : 사용자에게 앱 내 알림 1건을 적재한다. 수신을 끈 분류면 적재하지 않는다.
-     * @param linkPath 알림에서 이동할 앱 내부 경로(PortalConstants.PATH_*)
-     * <pre>[사용처] ServiceRequestService.decide</pre>
-     */
-    @Transactional
-    public void notify(Long receiverId, String category, String subject, String content, String linkPath) {
-        notify(receiverId, category, subject, content, linkPath, userResolver.loginId());
-    }
-
-    /**
-     * 메소드명 : notify
-     * 하는 일  : 발신 주체를 지정해 알림을 적재한다. 로그인 사용자가 없는 배치에서 쓴다.
-     * @param actor 감사 컬럼에 남길 발신 주체
-     * <pre>[사용처] ProxyNotiService</pre>
-     */
-    @Transactional
-    public void notify(Long receiverId, String category, String subject, String content, String linkPath, String actor) {
-        if (mapper.countDisabled(receiverId, category) > 0) {
-            return;
-        }
-        mapper.insertInbox(receiverId, RECEIVER_PREFIX + receiverId, category, subject, content, linkPath, actor);
-    }
 }
 
 /* ============================================================================

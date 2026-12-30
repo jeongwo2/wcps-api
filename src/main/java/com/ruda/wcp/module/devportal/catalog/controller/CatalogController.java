@@ -47,7 +47,7 @@ public class CatalogController {
 
     private final DbCatalogService dbCatalogService;
     private final ApiCatalogService apiCatalogService;
-    private final com.ruda.wcp.module.devportal.support.DevEnvironment environment;
+    private final com.ruda.wcp.module.devportal.support.service.DevEnvironment environment;
 
     /**
      * 메소드명 : getTables

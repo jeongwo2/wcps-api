@@ -25,7 +25,7 @@
              , h.subject_snapshot AS subject                         /* 제목 */
              , h.content_snapshot AS body                            /* 내용 */
              , h.read_at                                             /* 읽은 일시 */
-             , DATE_FORMAT(COALESCE(h.sent_at, h.created_at), '%Y-%m-%d %H:%i') AS received_at   /* 수신 일시 */
+             , COALESCE(h.sent_at, h.created_at) AS received_at   /* 수신 일시(표시 형식은 PortalMessageResponse) */
           FROM tb_ntcn_his h                                         /* [알림 발송 이력] */
          WHERE h.receiver_id = #{userId}                             /* 수신자 본인 */
            AND h.send_type_code = 'PUSH'                             /* 화면 알림 */

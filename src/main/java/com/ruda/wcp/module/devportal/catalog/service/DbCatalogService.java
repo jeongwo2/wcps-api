@@ -30,8 +30,8 @@ import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.ColumnUsage;
 import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.DbColumn;
 import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.DbTable;
 import com.ruda.wcp.module.devportal.catalog.dto.CatalogResponses.DbTableDetail;
-import com.ruda.wcp.module.devportal.support.DeveloperChecker;
-import com.ruda.wcp.module.devportal.support.DevEnvironment;
+import com.ruda.wcp.module.devportal.support.service.DeveloperChecker;
+import com.ruda.wcp.module.devportal.support.service.DevEnvironment;
 import com.ruda.wcp.module.devportal.catalog.dto.DbSpecDtos;
 import com.ruda.wcp.module.devportal.doc.mapper.FunctionSpecMapper;
 

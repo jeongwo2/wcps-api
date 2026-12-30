@@ -334,7 +334,7 @@ public class LeaveService {
     }
 
     /** 기간과 겹치는 공휴일 날짜 집합. */
-    private Set<LocalDate> holidays(LocalDate start, LocalDate end) {
+    public Set<LocalDate> holidays(LocalDate start, LocalDate end) { // 업무일 계산용(홈 결재 D+n 에서도 사용)
         Set<LocalDate> result = new HashSet<>();
         for (CamelHashMap range : mapper.selectHolidayRanges(start, end)) {
             LocalDate from = range.getLocalDate("startDate");

@@ -23,20 +23,18 @@ import com.ruda.wcp.global.exception.BusinessException;
 import com.ruda.wcp.global.exception.CommonErrorCode;
 import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.DateTimeUtils;
-import com.ruda.wcp.module.portal.PortalConstants;
-import com.ruda.wcp.module.portal.PortalUserResolver;
+import com.ruda.wcp.global.security.LoginUserResolver;
 import com.ruda.wcp.module.portal.dto.PortalDtos;
-import com.ruda.wcp.module.portal.favorite.service.FavoriteService;
 import com.ruda.wcp.module.portal.home.mapper.PortalMapper;
 
 import lombok.RequiredArgsConstructor;
 
 /* ============================================================================
  * 파일명: com.ruda.wcp.module.portal.home.service.PortalHomeService
- * 프로그램 목적: 포털 홈(중요 공지·결재 대기·오늘 일정·알림·즐겨찾기), 업무 대시보드(진행 현황), 내 신청 이력(결재·휴가·서비스 통합), 통합검색을 조회한다.
- *  - 업무 설명: 모두 조회 전용이다. 개인 데이터는 본인 조건으로, 홈 공지는 게시 상태 조건으로 읽는다.
+ * 프로그램 목적: 업무 대시보드(진행 현황), 내 신청 이력(결재·휴가·서비스 통합), 통합검색을 조회한다.
+ *  - 업무 설명: 모두 조회 전용이다. 개인 데이터는 본인 조건으로. 홈 화면은 PortalHomeDashboardService 가 맡는다.
  * -----------------------------------------------------------------------
- * 주요 기능 : 1) 포털 홈  2) 업무 대시보드  3) 내 신청 이력  4) 통합검색
+ * 주요 기능 : 1) 업무 대시보드  2) 내 신청 이력  3) 통합검색
  * 코딩 순서 : ① 로그인 사용자 → ② 영역별 조회 → ③ 응답 DTO 조립
  *  - 책임      : 화면별 집계 조립 (SQL 은 PortalMapper)
  *  - 변경 영향 : /api/portal/home, /work-dashboard, /my-requests, /search
@@ -52,28 +50,7 @@ import lombok.RequiredArgsConstructor;
 public class PortalHomeService {
 
     private final PortalMapper mapper;
-    private final PortalUserResolver userResolver;
-    private final FavoriteService favoriteService;
-
-    /**
-     * 메소드명 : getHome
-     * 하는 일  : 포털 홈에 필요한 공지·결재 대기·오늘 일정·미확인 알림 수·즐겨찾기를 한 번에 반환한다.
-     * <pre>[사용처] PortalHomeController.home</pre>
-     */
-    public PortalDtos.Home getHome() {
-        Long userId = userResolver.requireUserId();
-        int size = PortalConstants.HOME_LIST_SIZE;
-        List<PortalDtos.HomeNotice> notices = mapper.selectPinnedNotices(size).stream()
-                .map(PortalDtos.HomeNotice::from).toList();
-        long waitingApprovalCount = mapper.countWaitingApprovals(userId);
-        List<PortalDtos.HomeApproval> waitingApprovals = mapper.selectWaitingApprovals(userId, size).stream()
-                .map(PortalDtos.HomeApproval::from).toList();
-        List<PortalDtos.HomeSchedule> todaySchedules = mapper.selectTodaySchedules(userId, DateTimeUtils.today()).stream()
-                .map(PortalDtos.HomeSchedule::from).toList();
-        long unreadNotificationCount = mapper.countUnreadNotifications(userId);
-        return new PortalDtos.Home(notices, waitingApprovalCount, waitingApprovals, todaySchedules,
-                unreadNotificationCount, favoriteService.list());
-    }
+    private final LoginUserResolver userResolver;
 
     /**
      * 메소드명 : getWorkDashboard
@@ -240,7 +217,7 @@ public class PortalHomeService {
 }
 
 /* ============================================================================
- * [코드 리뷰] 포털 홈 서비스. 데이터 흐름: 로그인 사용자 → 영역별 본인 조건 조회 → DTO 조립. 쓰기 없음.
+ * [코드 리뷰] 업무 대시보드·신청 이력·통합검색 서비스. 데이터 흐름: 로그인 사용자 → 영역별 본인 조건 조회 → DTO 조립. 쓰기 없음.
  * - 통합검색은 키워드 2자 이상·유형·기간 필터를 쓰고, 문서함은 본인·공유 범위로 제한해 권한이 반영된 결과만 낸다.
  * - 개선점: 홈의 영역별 조회가 순차 실행이다. 느려지면 영역별 캐시나 분리 API 를 검토한다.
  *

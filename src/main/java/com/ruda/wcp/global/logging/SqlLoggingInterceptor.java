@@ -71,7 +71,7 @@ public class SqlLoggingInterceptor implements Interceptor {
             "AccountRequestMapper.updateRequestStatus", "AccountRequestMapper.deleteClosedBefore",
             "ServiceRequestMapper.insert", "ServiceRequestMapper.selectMine", "ServiceRequestMapper.selectOpen",
             "ServiceRequestMapper.lockById", "ServiceRequestMapper.selectById", "ServiceRequestMapper.cancel",
-            "ServiceRequestMapper.decide", "InboxMapper.insertInbox",
+            "ServiceRequestMapper.decide", "AppNotificationMapper.insertInbox",
             "OpsStatusMapper.save", "OpsStatusMapper.audit",
             "InterfaceMapper.count", "InterfaceMapper.runs",
             "DepartmentMapper.members", "DepartmentMapper.memberCount", "DepartmentMapper.insertDepartment", "DepartmentMapper.updateDepartment",

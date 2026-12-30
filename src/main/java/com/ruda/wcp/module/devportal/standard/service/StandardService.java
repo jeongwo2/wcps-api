@@ -23,8 +23,8 @@ import com.ruda.wcp.module.devportal.standard.dto.request.StandardReviewQuery;
 import com.ruda.wcp.module.devportal.standard.dto.response.StandardResponses;
 import com.ruda.wcp.module.devportal.standard.dto.response.StandardReviewViews;
 import com.ruda.wcp.module.devportal.standard.mapper.StandardMapper;
-import com.ruda.wcp.module.devportal.support.DeveloperChecker;
-import com.ruda.wcp.module.devportal.support.DevPage;
+import com.ruda.wcp.module.devportal.support.service.DeveloperChecker;
+import com.ruda.wcp.module.devportal.support.dto.DevPage;
 import com.ruda.wcp.module.devportal.standard.dto.request.StandardRequestSearch;
 import com.ruda.wcp.module.devportal.work.mapper.DevWorkMapper;
 

@@ -17,8 +17,6 @@ import com.ruda.wcp.global.util.CamelHashMap;
 public interface PortalMapper {
 
     // ----- 포털 홈 · 업무 대시보드 -----
-    List<CamelHashMap> selectPinnedNotices(@Param("limit") int limit);
-
     /**
      * 메소드명 : countWaitingApprovals
      * 하는 일  : Waiting Approvals 건수 조회 쿼리. 같은 id 의 XML SQL(#{} 바인딩)과 연결된다.
@@ -31,18 +29,6 @@ public interface PortalMapper {
     long countWaitingApprovals(@Param("approverId") Long approverId);
 
     /**
-     * 메소드명 : selectWaitingApprovals
-     * 하는 일  : Waiting Approvals 조회 쿼리. 같은 id 의 XML SQL(#{} 바인딩)과 연결된다.
-     * @param approverId SQL #{approverId} 에 바인딩되는 값
-     * @param limit SQL #{limit} 에 바인딩되는 값
-     * @return 조회 목록
-     * <pre>
-     *  [사용처] PortalHomeService 에서 호출
-     * </pre>
-     */
-    List<CamelHashMap> selectWaitingApprovals(@Param("approverId") Long approverId, @Param("limit") int limit);
-
-    /**
      * 메소드명 : selectTodaySchedules
      * 하는 일  : Today Schedules 조회 쿼리. 같은 id 의 XML SQL(#{} 바인딩)과 연결된다.
      * @param userId SQL #{userId} 에 바인딩되는 값
@@ -53,17 +39,6 @@ public interface PortalMapper {
      * </pre>
      */
     List<CamelHashMap> selectTodaySchedules(@Param("userId") Long userId, @Param("today") LocalDate today);
-
-    /**
-     * 메소드명 : countUnreadNotifications
-     * 하는 일  : Unread Notifications 건수 조회 쿼리. 같은 id 의 XML SQL(#{} 바인딩)과 연결된다.
-     * @param userId SQL #{userId} 에 바인딩되는 값
-     * @return 건수 또는 PK
-     * <pre>
-     *  [사용처] PortalHomeService 에서 호출
-     * </pre>
-     */
-    long countUnreadNotifications(@Param("userId") Long userId);
 
     /**
      * 메소드명 : countApprovalsByStatus
@@ -138,4 +113,10 @@ public interface PortalMapper {
     List<CamelHashMap> selectSearch(@Param("userId") Long userId, @Param("today") LocalDate today,
             @Param("keyword") String keyword, @Param("type") String type, @Param("fromAt") LocalDateTime fromAt,
             @Param("toAt") LocalDateTime toAt, @Param("size") int size, @Param("offset") long offset);
+    /** 사용자의 개인 설정 JSON. 저장한 적이 없으면 null. */
+    String selectPreference(@Param("userId") Long userId);
+
+    /** 개인 설정 JSON 저장. */
+    int updatePreference(@Param("userId") Long userId, @Param("prefJson") String prefJson, @Param("loginId") String loginId);
+
 }

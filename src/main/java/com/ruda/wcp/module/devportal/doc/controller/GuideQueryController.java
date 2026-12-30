@@ -14,7 +14,7 @@ import com.ruda.wcp.global.api.CommonResponse;
 import com.ruda.wcp.module.devportal.doc.dto.DevDocResponse;
 import com.ruda.wcp.module.devportal.doc.dto.DevDocSearchRequest;
 import com.ruda.wcp.module.devportal.doc.service.DevDocService;
-import com.ruda.wcp.module.devportal.support.DevPage;
+import com.ruda.wcp.module.devportal.support.dto.DevPage;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;

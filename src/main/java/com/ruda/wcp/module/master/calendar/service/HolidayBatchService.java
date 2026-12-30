@@ -37,25 +37,41 @@ public class HolidayBatchService {
     private final HistoryMapper historyMapper;
     private final HistoryRecorder historyRecorder;
 
+    /** 휴일 일괄 반영. 삭제 → 수정 → 등록 순서이며 하나라도 실패하면 전체가 롤백된다. */
     @Transactional
     public BatchResult save(HolidayBatchRequest request) {
         String actor = administratorChecker.requireAdministrator();
         String reason = request.reason().strip();
-        int size = request.creates().size() + request.updates().size() + request.deletes().size();
-        if (size == 0 || size > 500 || reason.length() < 5) {
-            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-        }
+        requireValidBatch(request, reason);
         Long system = request.sysId();
         // 시스템 행을 잠가 같은 시스템에 들어온 일괄 반영이 같은 날짜를 동시에 등록하지 못하게 한다.
         if (mapper.lockCalendarSystem(system) == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND);
         }
-        Set<Long> touched = new HashSet<>();
+        Set<Long> touched = new HashSet<>(); // 한 요청에서 같은 휴일을 두 번 다루지 못하게 기록
+        deleteHolidays(system, request, reason, touched);
+        updateHolidays(system, request, reason, actor, touched);
+        List<Created> created = createHolidays(system, request, reason, actor);
+        return new BatchResult(List.copyOf(created), request.updates().size(), request.deletes().size());
+    }
+
+    /** 1건 이상 500건 이하, 사유 5자 이상. */
+    private void requireValidBatch(HolidayBatchRequest request, String reason) {
+        int size = request.creates().size() + request.updates().size() + request.deletes().size();
+        if (size == 0 || size > 500 || reason.length() < 5) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+    }
+
+    private void deleteHolidays(Long system, HolidayBatchRequest request, String reason, Set<Long> touched) {
         for (var item : request.deletes()) {
             BusinessCalendar previous = lock(system, item.holidayId(), item.version(), touched);
             mapper.deleteScopedHoliday(system, item.holidayId());
             record(system, item.holidayId(), "DELETE", describe(previous), null, reason);
         }
+    }
+
+    private void updateHolidays(Long system, HolidayBatchRequest request, String reason, String actor, Set<Long> touched) {
         for (var item : request.updates()) {
             BusinessCalendar row = lock(system, item.holidayId(), item.version(), touched);
             String previous = describe(row);
@@ -64,6 +80,10 @@ public class HolidayBatchService {
             mapper.updateScopedHoliday(system, row);
             record(system, item.holidayId(), "UPDATE", previous, describe(row), reason);
         }
+    }
+
+    /** 이미 휴일이 있는 날짜(같은 요청 안의 중복 포함)는 등록하지 않는다. */
+    private List<Created> createHolidays(Long system, HolidayBatchRequest request, String reason, String actor) {
         Map<Integer, Set<LocalDate>> occupied = request.creates().stream()
                 .map(item -> item.holidayDate().getYear()).distinct()
                 .collect(Collectors.toMap(year -> year, year -> occupiedDates(system, year)));
@@ -81,7 +101,7 @@ public class HolidayBatchService {
             record(system, row.getCalId(), "CREATE", null, describe(row), reason);
             created.add(new Created(row.getCalId(), row.getStartDate()));
         }
-        return new BatchResult(List.copyOf(created), request.updates().size(), request.deletes().size());
+        return created;
     }
 
     @Transactional(readOnly = true)

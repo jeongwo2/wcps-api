@@ -19,9 +19,8 @@ import com.ruda.wcp.global.util.CamelHashMap;
 import com.ruda.wcp.global.util.ListUtils;
 import com.ruda.wcp.module.platform.approval.ProxyErrorCode;
 import com.ruda.wcp.module.platform.approval.mapper.MyLineMapper;
-import com.ruda.wcp.module.portal.PortalConstants;
-import com.ruda.wcp.module.portal.PortalUserResolver;
-import com.ruda.wcp.module.portal.inbox.service.InboxService;
+import com.ruda.wcp.global.security.LoginUserResolver;
+import com.ruda.wcp.module.content.notification.service.AppNotificationSender;
 import com.ruda.wcp.global.code.CodeKeys;
 import com.ruda.wcp.global.code.PlatformCodes;
 import com.ruda.wcp.global.audit.HistoryMapper;
@@ -39,6 +38,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ProxyService {
+
+    /** 결재 알림에서 이동할 화면 경로 (menu-routes.js 와 같은 값). */
+    static final String LINE_MGT_PATH = "/pages/apr/line-mgt.html";
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final int MAX_DAYS = 30;
     private static final int MAX_ADVANCE_DAYS = 90;
@@ -70,10 +72,10 @@ public class ProxyService {
                    AND dp.code_val=COALESCE(de.position_code,deputy.position_code)
             """.formatted(PlatformCodes.SYS_CODE);
     private final JdbcTemplate jdbc;
-    private final PortalUserResolver users;
+    private final LoginUserResolver users;
     private final MyLineMapper members;
     private final HistoryMapper histories;
-    private final InboxService inbox;
+    private final AppNotificationSender inbox;
 
     public Map<String, Object> current() {
         long owner = users.requireUserId();
@@ -387,7 +389,7 @@ public class ProxyService {
     }
 
     private void tell(long receiver, String subject, String content) {
-        inbox.notify(receiver, CodeKeys.NtcnCategory.APPROVAL, subject, content, PortalConstants.PATH_APPROVAL_LINE);
+        inbox.notify(receiver, CodeKeys.NtcnCategory.APPROVAL, subject, content, LINE_MGT_PATH);
     }
 
     private long waiting(long owner, long deputy) {

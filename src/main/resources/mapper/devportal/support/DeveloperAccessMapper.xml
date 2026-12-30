@@ -4,12 +4,12 @@
     ============================================================================
     파일명      : mapper/devportal/support/DeveloperAccessMapper.xml
     프로그램 목적: 개발자 포털 접근 권한(개발자·최고관리자 역할) 확인 SQL
-    연결 Java   : com.ruda.wcp.module.devportal.support.DeveloperAccessMapper
+    연결 Java   : com.ruda.wcp.module.devportal.support.mapper.DeveloperAccessMapper
     ============================================================================
     [작성 규칙] #{} 바인딩만 사용 (${} 금지). 시스템은 이 플랫폼(WCP) 고정: PlatformSql.wcpSysId
     ============================================================================
 -->
-<mapper namespace="com.ruda.wcp.module.devportal.support.DeveloperAccessMapper">
+<mapper namespace="com.ruda.wcp.module.devportal.support.mapper.DeveloperAccessMapper">
 
     <!--
     .쿼리 Id : countRoleAssignments

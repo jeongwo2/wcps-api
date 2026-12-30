@@ -92590,3 +92590,9 @@ SELECT 3900000200, 'BP_REQ', '거래처 등록·변경 요청', 'WORK', '거래�
           JOIN tb_author_grp g ON g.author_grp_id = ua.author_grp_id
          WHERE g.author_grp_code = 'SYS_ADMIN' AND u.use_yn = 'Y' AND u.status_code = 'ACTIVE') x
  WHERE x.user_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tb_aprv_form WHERE form_code = 'BP_REQ');
+
+-- [변경 2026.12.30] 홈 오늘의 정보 원천 8종. 호출 여부는 인증키 유무로 정한다(끄려면 use_yn = 'N').
+INSERT IGNORE INTO tb_info_source (info_code, source_nm, stale_min, use_yn) VALUES
+    ('WX_NOW', '기상청', 120, 'Y'), ('AIR', '한국환경공단 에어코리아', 120, 'Y'), ('FX', '한국수출입은행', 120, 'Y'),
+    ('STOCK', '금융위원회 지수시세', 120, 'Y'), ('ECOS', '한국은행 ECOS', 120, 'Y'), ('OIL', '한국석유공사 오피넷', 120, 'Y'),
+    ('NEWS', '정책브리핑', 120, 'Y'), ('APT_TRADE', '국토교통부', 120, 'Y');

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruda.wcp.module.document.mapper.SharedDocumentMapper">
+  <!-- 로그인 사용자와 공유 대상은 사용 중인 활성 계정으로 제한한다. -->
+  <select id="findUser" resultType="long">
+    SELECT user_id FROM tb_user WHERE login_id = #{loginId} AND use_yn = 'Y' AND status_code = 'ACTIVE'
+  </select>
+  <select id="users" resultType="com.ruda.wcp.module.document.dto.DocumentUserResponse">
+    SELECT u.user_id AS id, COALESCE(ue.employee_nm, u.user_nm) AS name, COALESCE(d.dept_nm, '') AS dept
+    FROM tb_user u LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id LEFT JOIN tb_dept d ON d.dept_id = COALESCE(ue.dept_id, u.dept_id)
+    WHERE u.use_yn = 'Y' AND u.status_code = 'ACTIVE' AND u.user_id != #{ownerId}
+    ORDER BY COALESCE(ue.employee_nm, u.user_nm), u.user_id
+  </select>
+  <sql id="columns">d.doc_id AS id, d.owner_id, d.original_name AS name, d.storage_key,
+    d.file_size AS size, d.mime_type, d.created_at, COALESCE(ue.employee_nm, u.user_nm) AS owner</sql>
+  <select id="mine" resultType="com.ruda.wcp.module.document.model.SharedDocument">
+    SELECT <include refid="columns"/> FROM tb_doc_document d JOIN tb_user u ON u.user_id = d.owner_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id
+    WHERE d.owner_id = #{ownerId} ORDER BY d.created_at DESC, d.doc_id DESC
+  </select>
+  <select id="shared" resultType="com.ruda.wcp.module.document.model.SharedDocument">
+    SELECT <include refid="columns"/>, s.permission_code AS permission, s.expires_on AS expires
+    FROM tb_doc_document d JOIN tb_user u ON u.user_id = d.owner_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id
+    JOIN tb_doc_share s ON s.doc_id = d.doc_id
+    WHERE s.user_id = #{userId} AND (s.expires_on IS NULL OR s.expires_on &gt;= #{today})
+    AND u.use_yn = 'Y' AND u.status_code = 'ACTIVE'
+    ORDER BY d.created_at DESC, d.doc_id DESC
+  </select>
+  <select id="find" resultType="com.ruda.wcp.module.document.model.SharedDocument">
+    SELECT <include refid="columns"/> FROM tb_doc_document d JOIN tb_user u ON u.user_id = d.owner_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id WHERE d.doc_id = #{id}
+  </select>
+  <select id="lock" resultType="com.ruda.wcp.module.document.model.SharedDocument">
+    SELECT doc_id AS id, owner_id, original_name AS name, storage_key, file_size AS size, mime_type, created_at
+    FROM tb_doc_document WHERE doc_id = #{id} FOR UPDATE
+  </select>
+  <select id="shares" resultType="com.ruda.wcp.module.document.model.DocumentShare">
+    SELECT s.user_id, COALESCE(ue.employee_nm, u.user_nm) AS name, s.permission_code AS permission, s.expires_on AS expires
+    FROM tb_doc_share s JOIN tb_user u ON u.user_id = s.user_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id WHERE s.doc_id = #{id} ORDER BY COALESCE(ue.employee_nm, u.user_nm), u.user_id
+  </select>
+  <select id="grant" resultType="com.ruda.wcp.module.document.model.DocumentShare">
+    SELECT s.user_id, s.permission_code AS permission, s.expires_on AS expires
+    FROM tb_doc_share s JOIN tb_user u ON u.user_id = s.user_id LEFT JOIN tb_employee ue ON ue.employee_id = u.employee_id
+    JOIN tb_doc_document d ON d.doc_id = s.doc_id JOIN tb_user o ON o.user_id = d.owner_id
+    WHERE s.doc_id = #{id} AND s.user_id = #{userId} AND u.use_yn = 'Y' AND u.status_code = 'ACTIVE'
+    AND o.use_yn = 'Y' AND o.status_code = 'ACTIVE' AND (s.expires_on IS NULL OR s.expires_on &gt;= #{today})
+  </select>
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="doc_id">
+    INSERT INTO tb_doc_document (owner_id, original_name, storage_key, file_size, mime_type, created_by, updated_by)
+    VALUES (#{ownerId}, #{name}, #{storageKey}, #{size}, #{mimeType},
+      (SELECT login_id FROM tb_user WHERE user_id = #{ownerId}), (SELECT login_id FROM tb_user WHERE user_id = #{ownerId}))
+  </insert>
+  <delete id="delete">DELETE FROM tb_doc_document WHERE doc_id = #{id} AND owner_id = #{ownerId}</delete>
+  <delete id="deleteShare">DELETE FROM tb_doc_share WHERE doc_id = #{id} AND user_id = #{userId}</delete>
+  <insert id="insertShare">
+    INSERT INTO tb_doc_share (doc_id, user_id, permission_code, expires_on, created_by, updated_by)
+    VALUES (#{id}, #{userId}, #{permission}, #{expires}, #{actor}, #{actor})
+  </insert>
+  <update id="updateContent">
+    UPDATE tb_doc_document SET storage_key = #{storageKey}, file_size = #{size}, mime_type = #{mimeType},
+      updated_at = CURRENT_TIMESTAMP(3), updated_by = #{actor} WHERE doc_id = #{id}
+  </update>
+</mapper>
+

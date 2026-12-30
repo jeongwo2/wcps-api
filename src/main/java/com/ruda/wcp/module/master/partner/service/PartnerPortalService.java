@@ -33,7 +33,7 @@ import com.ruda.wcp.module.platform.approval.ApprovalErrorCode;
 import com.ruda.wcp.module.platform.approval.dto.request.ApprovalSubmitRequest;
 import com.ruda.wcp.module.platform.approval.dto.response.ApprovalSubmitResponse;
 import com.ruda.wcp.module.platform.approval.service.ApprovalService;
-import com.ruda.wcp.module.portal.PortalUserResolver;
+import com.ruda.wcp.global.security.LoginUserResolver;
 
 import lombok.RequiredArgsConstructor;
 
@@ -65,7 +65,7 @@ public class PartnerPortalService {
     private final PartnerMapper mapper;
     private final PartnerApplyService apply;
     private final ApprovalService approval;
-    private final PortalUserResolver users;
+    private final LoginUserResolver users;
 
     // ------------------------------------------------------------------------
     // 조회

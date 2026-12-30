@@ -20,12 +20,12 @@ import lombok.RequiredArgsConstructor;
 
 /* ============================================================================
  * 파일명: com.ruda.wcp.module.adminportal.dashboard.service.AdminDashboardService
- * 프로그램 목적: 관리자 포털의 "관리자 홈"(처리 대기·최근 오류), "통계 대시보드"(접속·게시글·결재·근태·알림·휴가 지표),
+ * 프로그램 목적: 관리자 포털의 "통계 대시보드"(접속·게시글·결재·근태·알림·휴가 지표),
  *               "사용자별 메뉴 노출 미리보기"를 제공한다.
  *  - 업무 설명: 모두 읽기 전용 집계다. 최근 오류는 요약(주소·오류 코드·추적 ID)만 보여 주고 스택트레이스·요청 값은 담지 않는다.
  *               메뉴 미리보기는 로그인 때 받는 메뉴와 같은 조회(AuthMapper.selectAccessibleMenus)를 재사용해 결과가 항상 일치한다.
  * -----------------------------------------------------------------------
- * 주요 기능 : 1) 관리자 홈 요약  2) 기간별 통계(7·14·30일)  3) 특정 사용자의 메뉴 노출 미리보기
+ * 주요 기능 : 1) 기간별 통계(7·14·30일)  2) 특정 사용자의 메뉴 노출 미리보기
  * 코딩 순서 : ① 최고관리자 확인 → ② 기간 계산(서울 시간) → ③ 집계 조회 → ④ 응답 변환
  *  - 책임      : 관리자 대시보드 집계 (SQL 은 AdminDashboardMapper, 메뉴 조회는 auth 모듈의 AuthMapper 재사용)
  *  - 허용 의존 : global, module.auth.mapper(메뉴 조회 재사용), module.adminportal 내부
@@ -33,6 +33,7 @@ import lombok.RequiredArgsConstructor;
  * 변경이력 (최근 중요 3건)
  * -----------------------------------------------------------------------
  * 2026.11.20  WCPS    최초작성
+ * 2026.12.29  WCPS    관리자 홈 요약은 AdminHomeService 로 분리
  * ============================================================================
  */
 @Service // 업무 로직 Bean
@@ -40,23 +41,9 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true) // 조회 전용
 public class AdminDashboardService {
 
-    private static final int RECENT_ERROR_COUNT = 5;
-
     private final AdminDashboardMapper mapper;
     private final AuthMapper authMapper;
     private final AdministratorChecker administratorChecker;
-
-    /**
-     * 메소드명 : getHome
-     * 하는 일  : 관리자 홈 — 처리 대기(휴가·표준 신청·문의·재처리 가능한 실패 배치), 오늘 로그인 성공 수, 최근 오류 5건.
-     * <pre>[사용처] AdminDashboardController.getHome</pre>
-     */
-    public DashboardDtos.Home getHome() {
-        administratorChecker.requireAdministrator();
-        LocalDate today = DateTimeUtils.today();
-        return new DashboardDtos.Home(DashboardDtos.Pending.from(mapper.countPending()), mapper.countLoginsOn(today, today.plusDays(1)),
-                mapper.selectRecentErrors(RECENT_ERROR_COUNT).stream().map(DashboardDtos.RecentError::from).toList());
-    }
 
     /**
      * 메소드명 : getStatistics

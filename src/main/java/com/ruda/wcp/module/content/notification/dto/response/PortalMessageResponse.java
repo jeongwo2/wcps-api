@@ -1,6 +1,7 @@
 package com.ruda.wcp.module.content.notification.dto.response;
 
 import com.ruda.wcp.global.util.CamelHashMap;
+import com.ruda.wcp.global.util.DateTimeUtils;
 
 /* 파일명: PortalMessageResponse.java
  * 목적: 알림함 목록 한 건의 응답. 수신자 주소·발송 오류 등 내부 값은 내보내지 않는다.
@@ -13,7 +14,7 @@ public record PortalMessageResponse(Long id, String type, String title, String b
         return new PortalMessageResponse(row.getLong("ntcnHisId"), type == null || type.isBlank() ? "SYSTEM" : type,
                 row.getString("subject") == null ? "" : row.getString("subject"),
                 row.getString("body") == null ? "" : row.getString("body"),
-                row.getString("readAt") != null, row.getString("receivedAt"));
+                row.getString("readAt") != null, DateTimeUtils.format(row.getLocalDateTime("receivedAt"), "yyyy-MM-dd HH:mm"));
     }
 }
 

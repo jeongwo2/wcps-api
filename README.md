@@ -23,6 +23,7 @@
 12. [프로젝트 구조와 코딩 규칙](#12-프로젝트-구조와-코딩-규칙)
 13. [자주 발생하는 문제 (Troubleshooting)](#13-자주-발생하는-문제-troubleshooting)
 14. [global 패키지 점검 결과](#14-global-패키지-점검-결과-2026-12-29)
+15. [공공데이터·Open API 사용 방법](#15-공공데이터open-api-사용-방법)
 
 ---
 
@@ -30,7 +31,7 @@
 
 | 항목 | 값 |
 |---|---|
-| Java | 21 (LTS) |
+| Java | 컴파일 대상 17 (`pom.xml` `java.version`), 개발 PC 는 JDK 21 사용 |
 | Spring Boot | 3.5.16 |
 | 빌드 도구 | Maven 3.9.12 (프로젝트에 포함된 **Maven Wrapper** `mvnw` 사용) |
 | 데이터 접근 | MyBatis 3.0.5 (`#{}` 바인딩만 사용) |
@@ -120,9 +121,9 @@ cd wcps\wcps-api
 
 | Profile | DB | 설정 파일 | 스키마/데이터 |
 |---|---|---|---|
-| `local` (기본값) | H2 인메모리 (MariaDB 호환 모드) | `application-local.yml` | 기동 시 `db/local/h2_crt_schema.sql`(최종 스키마, V001 해석 생성본), `db/local/h2_crt_data.sql`(최종 데이터), 화면 예제 데이터(`database/seed/U20261115_*.sql`) 자동 실행. 서버 종료 시 초기화 |
-| `dev` | MariaDB | `application-dev.yml` | `database/migration/` 스크립트로 수동 반영 |
-| `prod` | MariaDB | `application-prod.yml` | `database/migration/` 스크립트로 수동 반영 |
+| `local` (기본값) | H2 인메모리 (MariaDB 호환 모드) | `application-local.yml` | 기동 시 `db/local/h2_crt_schema.sql`(최종 스키마 생성본), `db/local/h2_crt_data.sql`(최종 데이터), 자동 실행(생성 도구: `database/tools/build_db_scripts.py`). 서버 종료 시 초기화 |
+| `dev` | MariaDB | `application-dev.yml` | `../database/migration/`, `../database/seed/` 스크립트로 수동 반영 |
+| `prod` | MariaDB | `application-prod.yml` | `../database/migration/`, `../database/seed/` 스크립트로 수동 반영 |
 
 애플리케이션(dev/prod)은 `wcp` 데이터베이스에 `wcp_app` 계정으로 접속합니다.
 
@@ -156,7 +157,7 @@ mysql -u wcp_app -p wcp -e "SELECT 1;"
 
 `1` 이 출력되면 성공입니다.
 
-> 📌 테이블 생성 스크립트(DDL)는 저장소 루트의 `database/migration/`, 초기 데이터는 `database/seed/`에서 관리합니다.
+> 📌 테이블 생성 스크립트(DDL)는 상위 폴더의 `..\database\migration\`(`V001__create_tables.sql` 이 기준), 데이터·월별 변경은 `..\database\seed\` 에서 관리합니다.
 > DDL은 `wcp_app`이 아닌 **관리자 계정으로** 실행합니다.
 
 ### 4-4. 데이터 패치 실행
@@ -167,10 +168,10 @@ mysql -u wcp_app -p wcp -e "SELECT 1;"
 
 ```powershell
 # 접속 대상과 실행 방식만 확인
-..\database\apply-patch.ps1 -Patch CHANGEDDL_2026-11.sql
+..\database\apply-patch.ps1 -Patch CHANGESQL_2026-11.sql
 
 # 실제 반영
-..\database\apply-patch.ps1 -Patch CHANGEDDL_2026-11.sql -Apply
+..\database\apply-patch.ps1 -Patch CHANGESQL_2026-11.sql -Apply
 ```
 
 비밀번호는 명령행 인자로 전달하지 않으며 실행 종료 후 프로세스의 `MYSQL_PWD` 값을 복원합니다.
@@ -197,6 +198,7 @@ mysql -u wcp_app -p wcp -e "SELECT 1;"
 | `WCP_API_DOCS_ENABLED` | 기본 `true` | dev 기본 `true` / **prod 항상 꺼짐** | Swagger UI ([9장](#9-개발-편의-기능-swagger-sql-로그)) |
 | `WCP_SQL_LOG` | 기본 `false` | dev 기본 `false` / **prod 항상 꺼짐** | SQL 로그 ([9장](#9-개발-편의-기능-swagger-sql-로그)) |
 | `JASYPT_ENCRYPTOR_PASSWORD` | 불필요 | 조건부 | `ENC(...)` 값을 쓸 때만 ([10장](#10-설정값-암호화-jasypt)) |
+| `WCP_*_SERVICE_KEY`, `WCP_NAVER_CLIENT_*` | 선택 | 선택 | 날씨·환율·사업자 확인 등 Open API 인증키 ([15장](#15-공공데이터open-api-사용-방법)) |
 
 > ✅ dev / prod 에서 `WCP_DB_URL`, `WCP_DB_USERNAME`, `WCP_DB_PASSWORD` 중 하나라도 빠지면
 > `DB 접속 정보가 설정되지 않았습니다: [...]` 오류와 함께 **기동이 중단**됩니다. (`DataSourcePropertiesValidator`)
@@ -227,11 +229,12 @@ setx WCP_DB_PASSWORD "<비밀번호>"
 **방법 D. dev 전용 `.env.dev` + `run-dev.cmd` (dev 권장)**
 
 ```bat
-copy .env.dev.example .env.dev
+rem 저장소에 양식 파일이 없으므로 .env.dev 를 새로 만듭니다
+type nul > .env.dev
 run-dev.cmd
 ```
 
-- `.env.dev`(git 제외)에 `SPRING_PROFILES_ACTIVE=dev` 와 `WCP_DB_URL`·`WCP_DB_USERNAME`·`WCP_DB_PASSWORD` 를 적습니다. 양식은 `.env.dev.example` 입니다.
+- `.env.dev`(git 제외)에 `SPRING_PROFILES_ACTIVE=dev` 와 `WCP_DB_URL`·`WCP_DB_USERNAME`·`WCP_DB_PASSWORD` 를 적습니다.
 - `run-dev.cmd` 가 `.env.dev` 를 읽어 `SPRING_PROFILES_ACTIVE=dev` 로 실행합니다. (프로필은 항상 dev 로 고정)
 - IntelliJ 는 실행 설정의 **Environment variables** 오른쪽 파일 아이콘으로 `.env.dev` 를 지정하면 같은 값으로 실행됩니다.
 - 우선순위는 환경변수 > `.env.dev` > `application-dev.yml` 기본값입니다. `ENC(...)` 암호문도 쓸 수 있습니다(10장).
@@ -374,15 +377,16 @@ curl http://localhost:8282/wcps/actuator/health
 
 `global/security/SecurityConfig.java`에 정의되어 있습니다.
 
-| 경로 | 접근 |
+| 경로 (context-path `/wcps` 뒤) | 접근 |
 |---|---|
-| `/wcps/actuator/health`, `/wcps/actuator/info` | 누구나 접근 가능 |
-| 그 외 모든 경로 | 인증 필요 → 미인증 시 **401** |
+| `/actuator/health`, `/actuator/info` | 누구나 |
+| `GET /api/auth/csrf`, `POST /api/auth/login`·`account-requests`·`refresh`·`logout` | 로그인 없이 호출 (상태 변경은 CSRF 토큰 필요) |
+| 그 외 `/api/**` | Access 쿠키의 JWT 인증 + 세션 버전 일치 → 미인증 **401**. 업무 권한은 각 Service 가 다시 확인 |
+| 위에 없는 경로 | 모두 거부 |
 
-- 로그인 폼, HTTP Basic 인증은 꺼져 있습니다. (인증 방식 확정 후 JWT 필터 추가 예정)
-- POST/PUT/DELETE 요청은 **CSRF 토큰**이 필요합니다. 서버가 `XSRF-TOKEN` 쿠키를 내려주면, 프런트는 같은 값을 `X-XSRF-TOKEN` 헤더에 담아 보냅니다.
-- 따라서 지금 `/wcps/api/...` 를 호출하면 401이 나는 것이 **정상**입니다.
-- 모든 URL 앞에 **context-path `/wcps`** 가 붙습니다(`application.yml`의 `server.servlet.context-path`). Nginx 경유 시 `http://localhost/wcps/api/...`
+- 서버 세션을 만들지 않습니다(STATELESS). 로그인 폼과 HTTP Basic 은 꺼져 있습니다.
+- POST/PUT/PATCH/DELETE 는 **CSRF 토큰**이 필요합니다. 서버가 `XSRF-TOKEN` 쿠키를 내려주면 프런트는 같은 값을 `X-XSRF-TOKEN` 헤더에 담아 보냅니다.
+- 로그인하지 않고 `/wcps/api/...` 를 호출하면 401 이 나는 것이 **정상**입니다. Nginx 경유 주소는 `http://localhost/wcps/api/...` 입니다.
 
 ---
 
@@ -532,55 +536,683 @@ distributionUrl=https://<사내Nexus주소>/repository/maven-public/org/apache/m
 
 ### 12-1. 폴더 구조
 
+아래 구조는 현재 작업 트리의 실제 디렉터리를 기준으로 정리했습니다.
+1레벨은 빌드·실행·DB·문서·테스트의 기본 구조, 2레벨은 Java의 세 영역,
+3레벨은 각 영역 및 리소스·테스트의 마지막 하위 디렉터리까지 설명합니다.
+트리의 단위는 디렉터리며 개별 파일은 진입점과 역할을 설명하는 데 필요한 경우에 표시합니다.
+
+#### 12-1-1. 1레벨 기본 구조
+
 ```text
-wcps-api
-├─ .mvn/wrapper/                      Maven Wrapper 설정
-├─ mvnw, mvnw.cmd                     Maven Wrapper 실행 스크립트
-├─ pom.xml                            의존성/빌드 설정 (각 의존성 용도 주석 참고)
-└─ src
-   ├─ main
-   │  ├─ java/com/ruda/wcp
-   │  │  ├─ WcpApplication.java       애플리케이션 시작점
-   │  │  ├─ global/                   유일한 공통 패키지 (module 을 import 하지 않는다)
-   │  │  │  ├─ api/                   CommonResponse<T>, PageResponse<T>, PageCondition(page, size → LIMIT/OFFSET)
-   │  │  │  ├─ exception/             ErrorCode, CommonErrorCode, BusinessException, GlobalExceptionHandler
-   │  │  │  ├─ security/              SecurityConfig, JWT, 로그인 사용자·관리자·소속 권한 확인
-   │  │  │  ├─ audit/                 BaseAuditModel, 변경 이력, 시스템·개인정보 접근 로그
-   │  │  │  ├─ code/                  공통코드 조회·검증
-   │  │  │  ├─ config/                DB 설정·스키마 점검, OpenApiConfig(Swagger 그룹)
-   │  │  │  ├─ logging/               TraceIdFilter(로그·응답헤더 X-Trace-Id), SQL 로그
-   │  │  │  ├─ excel/                 엑셀 생성
-   │  │  │  ├─ util/                  MaskingUtils(이름·전화번호·이메일 마스킹) 등 범용 유틸
-   │  │  │  └─ validation/            @YesNo 등 공통 검증 어노테이션
-   │  │  └─ module/                   메뉴별 REST API (/api/<그룹>/<기능>)
-   │  │     ├─ auth/                  로그인·내 정보·내 메뉴
-   │  │     ├─ system/                user, organization, application, configuration, securitypolicy
-   │  │     ├─ access/                role, userrole, menu, programapi
-   │  │     ├─ master/                commoncode(★기준 예제), message, filepolicy
-   │  │     ├─ platform/              file, notification, approval
-   │  │     ├─ operation/             batch, errorlog, accesslog, datachangelog, personaldatalog
-   │  │     └─ support/               datadictionary
-   │  └─ resources
-   │     ├─ application.yml           공통 설정 (profile 기본값, MyBatis, 로그 형식 등)
-   │     ├─ application-local.yml     local: H2 인메모리 (팀 공용)
-   │     ├─ application-dev.yml       dev  : MariaDB (환경변수 주입)
-   │     ├─ application-prod.yml      prod : MariaDB (Swagger/SQL로그 강제 비활성)
-   │     ├─ db/local/                 local H2 보정 스키마와 샘플 데이터 (DDL 은 빌드 시 database/migration 에서 복사, 배포 jar 제외)
-   │     └─ mapper/                   MyBatis XML (Java 패키지와 1:1: 공통 global/<하위>, 업무 <그룹>/<기능>)
-   └─ test/java/com/ruda/wcp          테스트 (main 과 같은 패키지 구조)
+wcps-api/
+├─ .mvn/wrapper/maven-wrapper.properties  Maven Wrapper가 사용할 Maven 배포 설정
+├─ mvnw, mvnw.cmd                        Unix 계열 및 Windows용 Maven Wrapper
+├─ pom.xml                               의존성, 컴파일·테스트·패키징, 리소스 포함·제외 규칙
+├─ run-dev.cmd                           Windows 개발 실행 스크립트
+├─ README.md                             실행 방법, 프로필 및 개발 규칙 안내
+├─ database/
+│  └─ migration/                         DB 변경 SQL과 대응하는 롤백 SQL
+├─ docs/
+│  └─ position-api-contract.md           직위 화면 API 상세 계약
+├─ src/
+│  ├─ main/
+│  │  ├─ java/com/ruda/wcp/              애플리케이션 진입점과 Java 소스
+│  │  └─ resources/                      Spring 설정, MyBatis XML, 환경별 DB SQL
+│  └─ test/
+│     ├─ java/com/ruda/wcp/              단위·매퍼·컨트롤러 계약·통합 테스트
+│     └─ resources/config/               테스트에서 사용하는 로컬 설정
+├─ target/                               Maven 빌드 산출물과 테스트 결과
+└─ logs/                                 로컬 실행 로그
 ```
 
-업무 기능 1개의 구성 (기준 예제 `module/master/commoncode`를 복사해 시작):
+- `database/migration/`의 `CHANGEDDL_20261228_aprv_line_proxy.sql`과
+  `CHANGEDDL_20261228_aprv_line_proxy_rollback.sql`은 결재 대결 변경과 롤백의 한 쌍입니다.
+- 환경 변수와 키는 환경 설정에서 주입합니다. 운영 배포본에 포함되는 SQL·리소스는 `pom.xml`의 빌드 규칙을 따릅니다.
+- `.git/`, `.idea/`, `.claude/` 등 저장소·개발 도구 메타데이터는 업무 소스 구조에서 제외했습니다.
+
+#### 12-1-2. 2레벨 Java 기본 영역
 
 ```text
-module/master/commoncode/
-├─ CommonCodeErrorCode.java     업무 오류 코드 (CMC_xxx) - ErrorCode 구현
-├─ controller/                  CommonCodeController   /api/master/code-groups (GET 목록·상세, POST, PUT, DELETE)
-├─ service/                     CommonCodeService      @Transactional(readOnly = true) + 변경 메서드만 @Transactional
-├─ mapper/                      CommonCodeMapper       @Mapper 인터페이스
-├─ dto/request/                 SearchRequest(PageCondition 상속), CreateRequest, UpdateRequest, SortType(정렬 화이트리스트)
-├─ dto/response/                Response, DetailResponse (record)
-└─ model/                       CodeGroup, Code (DB 매핑 전용, BaseAuditModel 상속 - 응답에 직접 노출 금지)
+src/main/java/com/ruda/wcp/
+├─ WcpApplication.java    Spring Boot 시작점
+├─ global/                전역 공통 처리와 횡단 관심사
+├─ module/                업무 도메인별 REST API와 내부 로직
+└─ integration/           외부 기관 데이터와 통신하는 연계 구현
+```
+
+| 위치 | 역할 | 파일을 찾는 기준 |
+| --- | --- | --- |
+| `global` | 공통 응답, 권한, 예외, 감사, 로깅, 검증 | 여러 업무가 같은 방식으로 사용하는 기능을 찾습니다. |
+| `module` | 메뉴와 업무 규칙에 따른 조회·처리 | 홈, 결재, 조직, 근태, 공지처럼 화면이 속한 업무 영역을 찾습니다. |
+| `integration` | 제공처별 외부 API 호출과 응답 해석 | 기상청·에어코리아·공공데이터 등 원천 제공처의 연계 구현을 찾습니다. |
+
+`module/operation/integration/`은 인터페이스 운영 관리, `integration/publicdata/`는 외부 공공데이터 호출 구현입니다.
+홈의 정보 카드 구성·수집 작업 위치는 `module/portal/info/`이며, 원천 수집과 호출은
+`integration/publicdata/`에서 확인합니다.
+
+#### 12-1-3. 3레벨 상세 구조
+
+##### A. 전역 공통 `global`
+
+
+```text
+global/
+├─ api/  공통 응답·페이지 조건·카드 조회 상태
+├─ audit/  등록·수정 공통 필드, 이력 및 감사 로그 기록
+├─ code/  공통코드 조회·유효성 검증과 업무 코드 상수
+├─ config/  데이터소스·DB 연결·스키마 검사, Swagger 설정
+├─ excel/  엑셀 생성 공통 유틸리티
+├─ exception/  공통 오류 코드와 예외를 HTTP 응답으로 변환
+├─ logging/  요청 추적 ID와 SQL 로깅
+├─ security/  인증 필터·JWT 쿠키·현재 사용자 및 관리자 권한 확인
+├─ openapi/  외부 Open API 호출기·설정·응답 해석
+├─ util/  날짜·금액·JSON·마스킹 등 공통 처리
+└─ validation/  공통 입력 형식과 검증 어노테이션
+```
+
+대표 파일은 `api/CommonResponse.java`, `api/PageResponse.java`, `api/PageCondition.java`,
+`exception/GlobalExceptionHandler.java`, `logging/TraceIdFilter.java`, `config/OpenApiConfig.java`입니다.
+요청 추적과 오류 응답을 확인할 때는 예외 처리와 로깅을 함께 봅니다.
+
+##### B. 업무 모듈 `module`
+
+```text
+module/
+├─ access/  접근 제어와 화면·API 권한
+│  ├─ menu/  메뉴 트리와 메뉴 관리
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ admin/  관리 화면용 기능
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ menuauth/  메뉴 접근 권한
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ program/  프로그램·API 등록과 조회
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ role/  역할 관리
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ usergroup/  사용자 그룹
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ admin/  관리 화면용 기능
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  └─ userrole/  사용자와 역할의 매핑
+│     ├─ controller/  요청 검증과 REST 진입점
+│     ├─ dto/  요청과 응답의 데이터 계약
+│     │  ├─ admin/  관리 화면용 기능
+│     │  ├─ request/  요청 입력값과 검증 규칙
+│     │  └─ response/  화면과 API에 반환하는 데이터
+│     ├─ mapper/  MyBatis 매퍼 인터페이스
+│     ├─ model/  DB 매핑·내부 처리 모델
+│     └─ service/  업무 흐름·조회·상태 변경
+├─ adminportal/  관리자 포털 전용 업무
+│  ├─ contentadmin/  콘텐츠 운영
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ dashboard/  관리자 홈과 현황 집계
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  └─ ops/  운영 화면
+│     ├─ controller/  요청 검증과 REST 진입점
+│     ├─ dto/  요청과 응답의 데이터 계약
+│     ├─ mapper/  MyBatis 매퍼 인터페이스
+│     └─ service/  업무 흐름·조회·상태 변경
+├─ auth/  로그인·세션·본인 정보 및 메뉴
+│  ├─ controller/  요청 검증과 REST 진입점
+│  ├─ dto/  요청과 응답의 데이터 계약
+│  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  └─ response/  화면과 API에 반환하는 데이터
+│  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  ├─ model/  DB 매핑·내부 처리 모델
+│  └─ service/  업무 흐름·조회·상태 변경
+├─ content/  공지·게시판·설문 등 소통 콘텐츠
+│  ├─ attachment/  첨부파일
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ board/  게시판 게시물과 댓글
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ filepolicy/  파일 정책
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ library/  자료실
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ notice/  공지사항
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ notification/  알림 콘텐츠와 렌더링
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ participation/  행사 및 참여
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  └─ survey/  설문조사
+│     ├─ controller/  요청 검증과 REST 진입점
+│     ├─ dto/  요청과 응답의 데이터 계약
+│     │  ├─ request/  요청 입력값과 검증 규칙
+│     │  └─ response/  화면과 API에 반환하는 데이터
+│     ├─ mapper/  MyBatis 매퍼 인터페이스
+│     └─ service/  업무 흐름·조회·상태 변경
+├─ devportal/  개발자 포털 전용 업무
+│  ├─ catalog/  개발 자산 카탈로그
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ doc/  개발 문서
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ log/  개발 관련 로그
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ standard/  표준 및 검토
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ support/  개발 지원
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  └─ work/  개발 업무
+│     ├─ controller/  요청 검증과 REST 진입점
+│     ├─ dto/  요청과 응답의 데이터 계약
+│     ├─ mapper/  MyBatis 매퍼 인터페이스
+│     └─ service/  업무 흐름·조회·상태 변경
+├─ document/  공유 문서
+│  ├─ controller/  요청 검증과 REST 진입점
+│  ├─ dto/  요청과 응답의 데이터 계약
+│  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  ├─ model/  DB 매핑·내부 처리 모델
+│  ├─ service/  업무 흐름·조회·상태 변경
+│  └─ support/  기능 내부 보조 처리
+├─ master/  업무 기준정보와 공통 설정
+│  ├─ calendar/  영업일·휴일·마감일 기준
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ category/  분류 기준
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ commoncode/  공통코드 그룹과 코드 관리
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ message/  메시지 기준 관리
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ partner/  거래처 조회·관리와 사업자 확인
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ securitypolicy/  보안 정책 관리
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  └─ sysconfig/  시스템 설정 관리
+│     ├─ controller/  요청 검증과 REST 진입점
+│     ├─ dto/  요청과 응답의 데이터 계약
+│     │  ├─ request/  요청 입력값과 검증 규칙
+│     │  └─ response/  화면과 API에 반환하는 데이터
+│     ├─ mapper/  MyBatis 매퍼 인터페이스
+│     ├─ model/  DB 매핑·내부 처리 모델
+│     └─ service/  업무 흐름·조회·상태 변경
+├─ mywork/  개인 업무와 근태·휴가
+│  ├─ attendance/  출퇴근 및 근태
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ dashboard/  개인 업무 대시보드 집계
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ leave/  휴가 신청과 연차
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ meeting/  회의실 예약
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ schedule/  개인 일정과 할 일
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  └─ workitem/  업무 항목
+│     ├─ controller/  요청 검증과 REST 진입점
+│     ├─ dto/  요청과 응답의 데이터 계약
+│     │  ├─ request/  요청 입력값과 검증 규칙
+│     │  └─ response/  화면과 API에 반환하는 데이터
+│     ├─ mapper/  MyBatis 매퍼 인터페이스
+│     └─ service/  업무 흐름·조회·상태 변경
+├─ operation/  배치·운영 점검·로그·이력
+│  ├─ batch/  배치 관리·실행
+│  │  ├─ config/  기능 설정
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ executor/  배치 실행기
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  ├─ model/  DB 매핑·내부 처리 모델
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ check/  운영 점검
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ history/  변경·업무 이력 조회
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  │  ├─ request/  요청 입력값과 검증 규칙
+│  │  │  └─ response/  화면과 API에 반환하는 데이터
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ integration/  업무 인터페이스 운영 관리
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  └─ log/  접속·오류 등 운영 로그와 상태
+│     ├─ controller/  요청 검증과 REST 진입점
+│     ├─ dto/  요청과 응답의 데이터 계약
+│     │  ├─ request/  요청 입력값과 검증 규칙
+│     │  └─ response/  화면과 API에 반환하는 데이터
+│     ├─ mapper/  MyBatis 매퍼 인터페이스
+│     └─ service/  업무 흐름·조회·상태 변경
+├─ platform/  플랫폼 공통 업무 기능
+│  └─ approval/  결재 문서·양식·결재선·대결·기안
+│     ├─ controller/  요청 검증과 REST 진입점
+│     ├─ dto/  요청과 응답의 데이터 계약
+│     │  ├─ request/  요청 입력값과 검증 규칙
+│     │  └─ response/  화면과 API에 반환하는 데이터
+│     ├─ event/  업무 이벤트
+│     ├─ mapper/  MyBatis 매퍼 인터페이스
+│     ├─ model/  DB 매핑·내부 처리 모델
+│     └─ service/  업무 흐름·조회·상태 변경
+├─ portal/  일반사용자 홈과 포털 업무
+│  ├─ dto/  2개 이상 포털 기능이 함께 쓰는 DTO
+│  ├─ favorite/  즐겨찾기
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ home/  홈 집계·개인 설정·통합 검색
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  홈 전용 요청·응답
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ inbox/  공통 알림과 메시지함
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  ├─ info/  오늘의 정보 카드·날씨·환율 조회, 네이버 검색, 정시 수집 작업
+│  │  ├─ controller/  요청 검증과 REST 진입점
+│  │  ├─ dto/  요청과 응답의 데이터 계약
+│  │  ├─ mapper/  MyBatis 매퍼 인터페이스
+│  │  └─ service/  업무 흐름·조회·상태 변경
+│  └─ servicerequest/  서비스 신청
+│     ├─ controller/  요청 검증과 REST 진입점
+│     ├─ mapper/  MyBatis 매퍼 인터페이스
+│     └─ service/  업무 흐름·조회·상태 변경
+├─ support/  사용자 지원 업무
+│  └─ inquiry/  문의 접수와 답변
+│     ├─ controller/  요청 검증과 REST 진입점
+│     ├─ dto/  요청과 응답의 데이터 계약
+│     │  ├─ request/  요청 입력값과 검증 규칙
+│     │  └─ response/  화면과 API에 반환하는 데이터
+│     ├─ mapper/  MyBatis 매퍼 인터페이스
+│     ├─ model/  DB 매핑·내부 처리 모델
+│     └─ service/  업무 흐름·조회·상태 변경
+└─ system/  사용자·조직·인사 기준
+   ├─ application/  신청 관리
+   │  ├─ controller/  요청 검증과 REST 진입점
+   │  ├─ dto/  요청과 응답의 데이터 계약
+   │  │  ├─ request/  요청 입력값과 검증 규칙
+   │  │  └─ response/  화면과 API에 반환하는 데이터
+   │  ├─ mapper/  MyBatis 매퍼 인터페이스
+   │  ├─ model/  DB 매핑·내부 처리 모델
+   │  └─ service/  업무 흐름·조회·상태 변경
+   ├─ appointment/  인사 발령
+   │  ├─ controller/  요청 검증과 REST 진입점
+   │  ├─ dto/  요청과 응답의 데이터 계약
+   │  │  ├─ request/  요청 입력값과 검증 규칙
+   │  │  └─ response/  화면과 API에 반환하는 데이터
+   │  ├─ mapper/  MyBatis 매퍼 인터페이스
+   │  ├─ model/  DB 매핑·내부 처리 모델
+   │  └─ service/  업무 흐름·조회·상태 변경
+   ├─ employee/  임직원 정보
+   │  ├─ controller/  요청 검증과 REST 진입점
+   │  ├─ dto/  요청과 응답의 데이터 계약
+   │  │  ├─ request/  요청 입력값과 검증 규칙
+   │  │  └─ response/  화면과 API에 반환하는 데이터
+   │  ├─ mapper/  MyBatis 매퍼 인터페이스
+   │  ├─ model/  DB 매핑·내부 처리 모델
+   │  └─ service/  업무 흐름·조회·상태 변경
+   ├─ organization/  조직 관리·운영 배정(겸직·부서 책임자)
+   │  ├─ controller/  요청 검증과 REST 진입점
+   │  ├─ dto/  요청과 응답의 데이터 계약
+   │  │  ├─ admin/  조직 운영·배정 관리자용
+   │  │  ├─ request/  요청 입력값과 검증 규칙
+   │  │  └─ response/  화면과 API에 반환하는 데이터
+   │  ├─ mapper/  MyBatis 매퍼 인터페이스
+   │  ├─ model/  DB 매핑·내부 처리 모델
+   │  └─ service/  업무 흐름·조회·상태 변경
+   ├─ position/  직위 관리
+   │  ├─ controller/  요청 검증과 REST 진입점
+   │  ├─ dto/  요청과 응답의 데이터 계약
+   │  │  ├─ request/  요청 입력값과 검증 규칙
+   │  │  └─ response/  화면과 API에 반환하는 데이터
+   │  ├─ mapper/  MyBatis 매퍼 인터페이스
+   │  ├─ model/  DB 매핑·내부 처리 모델
+   │  └─ service/  업무 흐름·조회·상태 변경
+   ├─ user/  사용자 관리
+   │  ├─ controller/  요청 검증과 REST 진입점
+   │  ├─ dto/  요청과 응답의 데이터 계약
+   │  │  ├─ request/  요청 입력값과 검증 규칙
+   │  │  └─ response/  화면과 API에 반환하는 데이터
+   │  ├─ mapper/  MyBatis 매퍼 인터페이스
+   │  ├─ model/  DB 매핑·내부 처리 모델
+   │  └─ service/  업무 흐름·조회·상태 변경
+   └─ userleave/  사용자 연차 관리
+      ├─ controller/  요청 검증과 REST 진입점
+      ├─ dto/  요청과 응답의 데이터 계약
+      │  ├─ request/  요청 입력값과 검증 규칙
+      │  └─ response/  화면과 API에 반환하는 데이터
+      ├─ mapper/  MyBatis 매퍼 인터페이스
+      ├─ model/  DB 매핑·내부 처리 모델
+      └─ service/  업무 흐름·조회·상태 변경
+```
+
+업무의 일반적인 흐름은 **Controller → Service → Mapper → MyBatis XML**입니다.
+요청·응답 DTO는 `dto/` 또는 그 하위 `request/`, `response/`에 둡니다.
+기능 폴더 바로 아래에는 오류 코드·상수처럼 여러 계층이 함께 쓰는 파일만 둡니다.
+업무별 오류 코드는 해당 영역의 `*ErrorCode.java`에서 확인하고, DB 매핑용 모델은 응답 DTO로 변환합니다.
+
+예를 들어 공통코드 관리에서는 `module/master/commoncode/controller/CommonCodeController.java`에서 요청을 받고,
+`service/CommonCodeService.java`와 `mapper/CommonCodeMapper.java`를 거쳐
+`src/main/resources/mapper/master/commoncode/`의 SQL을 실행합니다.
+변경 트랜잭션과 정렬·페이징 규칙은 서비스 및 요청 타입에서 확인합니다.
+
+##### C. 외부 연계 `integration`
+
+```text
+integration/
+└─ publicdata/  외부 공공데이터 연계
+   ├─ controller/  공공데이터 조회 API
+   ├─ dto/  공공데이터·환율·경제통계·유가·지도검색·주소좌표 계약
+   └─ service/  제공처별 호출과 응답 해석
+```
+
+`PublicDataService`(공공데이터포털), `ExchangeRateService`(수출입은행), `EconomicStatService`(한국은행),
+`FuelPriceService`(오피넷), `MapSearchService`(브이월드), `AddressCoordService`(행안부)로 나뉩니다.
+여러 업무가 함께 쓰는 호출기·설정·응답 해석·캐시는 `global/openapi/`, 좌표 변환은 `global/util/UtmkConverter.java`에 있습니다.
+
+##### D. 애플리케이션 설정·SQL 리소스
+
+| 파일 | 역할 |
+| --- | --- |
+| `src/main/resources/application.yml` | 공통 Spring 설정과 프로필 환경 설정 연결 |
+| `src/main/resources/application-local.yml` | 로컬 H2 실행 설정 |
+| `src/main/resources/application-dev.yml` | 개발 MariaDB 환경 설정 |
+| `src/main/resources/application-prod.yml` | 운영 MariaDB 환경 설정 |
+| `src/main/resources/application-openapi.yml` | 공공데이터 원천 주소와 환경 변수 기반 연계 설정 |
+| `src/main/resources/logback-spring.xml` | 로그 출력과 파일 로깅 설정 |
+| `src/test/resources/config/application-local.yml` | 테스트 클래스패스에서 사용하는 로컬 설정 |
+
+`db/dev/`의 `create_schema.sql`, `create_data.sql`은 개발 초기 스키마·데이터입니다.
+`db/local/`의 `h2_crt_*.sql`, `h2_change_*.sql`은 로컬 H2용 생성 및 보정 SQL입니다.
+매퍼 XML은 `mapper/<업무 영역>/<기능>/` 또는 `mapper/global/<기능>/`에서 확인합니다.
+SQL 수정 시 XML의 `namespace`와 statement ID를 Java 매퍼의 패키지·클래스·메서드와 함께 확인합니다.
+
+```text
+src/main/resources/
+├─ db/
+│  ├─ dev/
+│  └─ local/
+└─ mapper/
+   ├─ access/
+   │  ├─ menu/
+   │  ├─ menuauth/
+   │  ├─ program/
+   │  ├─ role/
+   │  ├─ usergroup/
+   │  └─ userrole/
+   ├─ adminportal/
+   │  ├─ contentadmin/
+   │  ├─ dashboard/
+   │  └─ ops/
+   ├─ auth/
+   ├─ content/
+   │  ├─ attachment/
+   │  ├─ board/
+   │  ├─ filepolicy/
+   │  ├─ library/
+   │  ├─ notice/
+   │  ├─ notification/
+   │  ├─ participation/
+   │  └─ survey/
+   ├─ devportal/
+   │  ├─ catalog/
+   │  ├─ doc/
+   │  ├─ log/
+   │  ├─ standard/
+   │  ├─ support/
+   │  └─ work/
+   ├─ document/
+   ├─ global/
+   │  ├─ audit/
+   │  ├─ code/
+   │  └─ security/
+   ├─ master/
+   │  ├─ calendar/
+   │  ├─ category/
+   │  ├─ commoncode/
+   │  ├─ message/
+   │  ├─ partner/
+   │  ├─ securitypolicy/
+   │  └─ sysconfig/
+   ├─ mywork/
+   │  ├─ attendance/
+   │  ├─ dashboard/
+   │  ├─ leave/
+   │  ├─ meeting/
+   │  ├─ schedule/
+   │  └─ workitem/
+   ├─ operation/
+   │  ├─ batch/
+   │  ├─ check/
+   │  ├─ history/
+   │  ├─ integration/
+   │  └─ log/
+   ├─ platform/
+   │  └─ approval/
+   ├─ portal/
+   │  ├─ favorite/
+   │  ├─ home/
+   │  ├─ inbox/
+   │  ├─ info/
+   │  └─ servicerequest/
+   ├─ support/
+   │  └─ inquiry/
+   └─ system/
+      ├─ application/
+      ├─ appointment/
+      ├─ employee/
+      ├─ organization/
+      ├─ position/
+      ├─ user/
+      └─ userleave/
+```
+
+##### E. 테스트 구조
+
+테스트는 관련 운영 소스의 패키지 경로를 따라갑니다. 모든 운영 폴더에 테스트가 있는 형태는 아닙니다.
+예를 들어 `global/security/`는 공통 보안 구성, `integration/publicdata/`는 원천 응답 해석·위치 조회,
+`module/portal/home/controller/`는 홈 API 계약, `module/platform/approval/service/`는 결재 업무 흐름을 점검합니다.
+
+```text
+src/test/java/com/ruda/wcp/
+├─ global/
+│  ├─ config/
+│  ├─ exception/
+│  ├─ security/
+│  └─ util/
+├─ integration/
+│  └─ publicdata/
+└─ module/
+   ├─ access/
+   │  ├─ menu/
+   │  │  └─ service/
+   │  ├─ role/
+   │  │  └─ service/
+   │  └─ userrole/
+   │     └─ service/
+   ├─ adminportal/
+   │  ├─ contentadmin/
+   │  │  └─ mapper/
+   │  └─ dashboard/
+   │     └─ service/
+   ├─ auth/
+   │  └─ service/
+   ├─ content/
+   │  ├─ board/
+   │  ├─ notice/
+   │  │  └─ service/
+   │  ├─ notification/
+   │  │  └─ service/
+   │  ├─ participation/
+   │  │  ├─ mapper/
+   │  │  └─ service/
+   │  └─ survey/
+   ├─ devportal/
+   ├─ master/
+   │  ├─ calendar/
+   │  │  └─ service/
+   │  ├─ message/
+   │  │  └─ service/
+   │  └─ partner/
+   │     ├─ controller/
+   │     └─ service/
+   ├─ operation/
+   │  └─ history/
+   │     └─ mapper/
+   ├─ platform/
+   │  └─ approval/
+   │     ├─ mapper/
+   │     └─ service/
+   ├─ portal/
+   │  ├─ home/
+   │  │  ├─ controller/
+   │  │  └─ service/
+   │  └─ info/
+   └─ support/
+      └─ inquiry/
+         └─ mapper/
 ```
 
 API 응답 형식 (`CommonResponse`):
@@ -591,6 +1223,33 @@ API 응답 형식 (`CommonResponse`):
 ```
 
 > 오류 문의를 받으면 응답의 `traceId`(또는 응답 헤더 `X-Trace-Id`)로 서버 로그를 검색합니다. 로그 형식: `2026-11-11 14:49:20.704  WARN [3e5add7b...] 11732 --- ...`
+
+#### 12-1-4. 규모와 진입점 (2026-12-30 기준)
+
+| 항목 | 수 |
+|---|---|
+| 운영 Java 파일 | 885 (`global` 87, `module` 783, `integration` 14) |
+| Controller / Mapper 인터페이스 / Mapper XML | 108 / 86 / 87 |
+| 테스트 Java 파일 | 45 |
+
+| API 경로 | 사용 영역 |
+|---|---|
+| `/api/auth` | 로그인·재발급·계정 신청 |
+| `/api/portal`, `/api/workflow`, `/api/dashboard` | 일반사용자 화면 |
+| `/api/admin`, `/api/amm`, `/api/system`, `/api/access` | 관리자·권한·사용자 |
+| `/api/master`, `/api/cim`, `/api/com` | 기준정보·공통 |
+| `/api/content`, `/api/participate`, `/api/support` | 콘텐츠·참여·문의 |
+| `/api/operation`, `/api/oam`, `/api/platform` | 운영·플랫폼 |
+| `/api/dev` | 개발자 포털 |
+
+| 정시 작업 (Asia/Seoul) | 시각 |
+|---|---|
+| 오늘의 정보 수집 `InfoCollectJob` | 기동 30초 뒤, 매시 10분 |
+| 권한 만료 / 발령 적용 | 매일 00:10 |
+| 사용자 그룹 동기화 | 매일 00:30 |
+| 문의 자동 종료 | 매일 02:00 |
+| 계정 신청 정리 | 매일 03:15 |
+| 대결 시작 알림 | 매일 09:00 |
 
 ### 12-2. 꼭 지켜야 할 규칙 (KISA 시큐어코딩 · SonarQube CB · OWASP Dependency-Check · OWASP ZAP)
 
@@ -646,7 +1305,7 @@ public interface CommonCodeMapper {
 - 로그에 `Table '...tb_aprv_doc' doesn't exist` 또는 `tb_aprv_line` 누락이 있으면
   기존 DB에 전자결재 스키마가 반영되지 않은 상태입니다. dev/prod는 기동 시 자동 초기화하지 않습니다.
 - DB 담당자가 접속 대상과 백업을 확인한 뒤 기존 증분 패치
-  [CHANGEDDL_2026-11.sql](../database/seed/CHANGEDDL_2026-11.sql)의 전자결재 섹션(`P20261116_add_approval.sql`)을 적용합니다.
+  [CHANGESQL_2026-11.sql](../database/seed/CHANGESQL_2026-11.sql)의 전자결재 섹션(`P20261116_add_approval.sql`)을 적용합니다.
   기존 데이터가 있는 DB에는 테이블을 삭제하는 전체 생성 스크립트를 실행하지 않습니다.
 - 로그인한 상태에서 두 API가 `success: true`와 배열 `data`를 반환하는지 확인하고
   화면의 **결재 다시 조회** 또는 **새로고침**을 실행합니다. 문서가 없을 때는 건수 `0`이 정상입니다.
@@ -798,6 +1457,8 @@ H2에서 401/403·역할 유효기간·시스템 범위·계정 상태·중복 �
 `global` → `module` import 는 0건이며 관리자 확인·JWT·암호화·파일 경로 처리에서 큰 결함은 찾지 못했습니다.
 아래 항목은 **아직 수정하지 않았습니다.** 고치면 이 표에서 지웁니다.
 
+> 2026-12-30 에 추가한 `global/openapi/` 와 `global/util/UtmkConverter` 는 이 점검 범위에 없었습니다.
+
 ### 14-1. 먼저 고칠 것
 
 | 순위 | 문제 | 영향·조치 | 확인 |
@@ -820,8 +1481,228 @@ H2에서 401/403·역할 유효기간·시스템 범위·계정 상태·중복 �
 - `SqlLoggingInterceptor`·`HistoryRecorder` 에 업무 Mapper 이름·대상 코드가 있음(`global` 이 업무를 알고 있음)
 - `MaskingUtils.maskEmail` 은 `@` 앞이 2글자 이하면 가려지지 않음
 - `OpenApiConfig` 문서 그룹에 `portal`·`content`·`admin`·`dev`·`com` 경로 누락
-- 이 README 의 [7-3 보안 정책](#7-3-보안-정책-현재-기본값)이 현재 JWT 인증 구성과 맞지 않음
 
 ### 14-4. 확인하지 않은 것
 
 `CodeKeys` 상수 목록과 주석 내용은 검토하지 않았습니다. SonarQube Community Build·OWASP Dependency-Check·OWASP ZAP 는 **미실행**입니다.
+
+---
+
+## 15. 공공데이터·Open API 사용 방법
+
+홈의 **오늘 날씨·환율·오늘의 정보**와 거래처의 **사업자 진위확인**을 켜는 방법입니다. STEP 1부터 차례로 따라 하세요.
+
+```text
+STEP 1 키 발급 → STEP 2 .env.dev 입력 → STEP 3 테이블 확인 → STEP 4 서버 실행 → STEP 5 확인
+```
+
+> 💡 화면은 외부 기관을 직접 부르지 않습니다. 서버가 인증키로 받아 DB에 저장하고, 화면은 저장한 값을 읽습니다.
+> 사업자 진위확인과 네이버 검색만 버튼을 누를 때 서버가 바로 호출하며 결과를 저장하지 않습니다.
+
+### 15-1. 화면별로 필요한 키
+
+필요한 것만 발급받으면 됩니다. **키가 없는 항목은 호출하지 않고**, 나머지는 정상으로 동작합니다.
+
+| 화면 | 정보 | 제공처 (신청할 데이터셋 번호) | `.env.dev` 변수 | 원천 코드 |
+|---|---|---|---|---|
+| 오늘 날씨 · 날씨/대기 | 기온·습도·바람 | 기상청 단기예보 조회서비스 (15084084) | `WCP_KMA_SERVICE_KEY` | `WX_NOW` |
+| 오늘 날씨 · 날씨/대기 | 미세먼지·오존 | 에어코리아 대기오염정보 (15073861) | `WCP_AIR_SERVICE_KEY` | `AIR` |
+| 오늘 환율(원) · 환율/증시/유가 | 매매기준율 (USD, JPY(100), EUR, CNH) | 한국수출입은행 환율 Open API | `WCP_EXIM_SERVICE_KEY` | `FX` |
+| 환율/증시/유가 | KOSPI·KOSDAQ (전 영업일 종가) | 금융위원회 지수시세정보 (15094807) | `WCP_STOCK_SERVICE_KEY` | `STOCK` |
+| 환율/증시/유가 | 경제통계 | 한국은행 ECOS | `WCP_ECOS_SERVICE_KEY` | `ECOS` |
+| 환율/증시/유가 | 유가 | 한국석유공사 오피넷 | `WCP_OPINET_SERVICE_KEY` | `OIL` |
+| 교통/생활 | 지하철·버스·약국 등 | **아직 구현하지 않았습니다** (화면에 '연동 준비 중') | - | - |
+| 정책뉴스 | 정책 기사 제목·링크 | 문화체육관광부 정책브리핑 정책뉴스 (15095335) | `WCP_POLICY_SERVICE_KEY` | `NEWS` |
+| 부동산/네이버 검색 | 아파트 매매 실거래가 | 국토교통부 실거래가 (15126469) | `WCP_MOLIT_SERVICE_KEY` | `APT_TRADE` |
+| 부동산/네이버 검색 | 뉴스·블로그·웹 검색 | NAVER API HUB 검색 API | `WCP_NAVER_CLIENT_ID`, `WCP_NAVER_CLIENT_SECRET` | - |
+| 거래처 정보 | 사업자 진위확인·상태조회 | 국세청 사업자등록정보 (15081808) | `WCP_NTS_SERVICE_KEY` | - |
+
+> ⚠️ 지수시세(`STOCK`)는 이용 허락 조건(상업적 이용·변경 제한으로 읽힘)을 **먼저 확인**하세요. 확인 전에는 [15-7](#15-7-끄기와-다시-켜기)로 꺼 두는 것을 권합니다.
+> 다른 원천도 신청 화면의 이용 조건과 하루 호출 한도를 확인하세요.
+
+### 15-2. STEP 1. 인증키 발급
+
+**① 공공데이터포털** (날씨, 대기, 증시, 정책뉴스, 실거래가, 사업자 확인)
+
+1. `https://www.data.go.kr` 에 회원가입 후 로그인합니다.
+2. 검색창에 위 표의 **데이터셋 번호**를 입력합니다.
+3. **[활용신청]** 을 누릅니다. 서비스마다 따로 신청해야 합니다.
+4. 마이페이지에서 **일반 인증키(Decoding)** 를 복사합니다.
+
+> ⚠️ 반드시 **Decoding** 키를 복사하세요. Encoding 키를 넣으면 두 번 인코딩되어 실패합니다.
+> 💡 키는 계정당 하나이므로 `WCP_DATA_SERVICE_KEY` 하나에만 넣어도 위 6개 서비스에 적용됩니다.
+
+**② 그 밖의 기관** (각 사이트에서 Open API 인증키 신청)
+
+| 기관 | 신청 사이트 |
+|---|---|
+| 한국수출입은행 (환율) | `https://www.koreaexim.go.kr` |
+| 한국은행 ECOS (경제통계) | `https://ecos.bok.or.kr` |
+| 오피넷 (유가) | `https://www.opinet.co.kr` |
+| NAVER API HUB (검색) | `https://www.ncloud.com` |
+
+사이트 개편에 따라 메뉴 이름은 다를 수 있습니다. 승인까지 시간이 걸리는 서비스도 있습니다.
+
+### 15-3. STEP 2. `.env.dev` 에 키 적기
+
+`wcps-api\.env.dev` 파일에 아래 변수를 넣습니다. `=` 앞뒤 공백과 따옴표는 넣지 않습니다.
+
+```properties
+# 공공데이터포털 키 (날씨·대기·증시·정책뉴스·실거래가·사업자 확인)
+WCP_DATA_SERVICE_KEY=<Decoding 인증키>
+
+# 서비스마다 키를 따로 쓸 때만 # 을 지우고 값을 넣습니다 (넣으면 위 키보다 우선)
+# WCP_KMA_SERVICE_KEY=
+# WCP_AIR_SERVICE_KEY=
+# WCP_STOCK_SERVICE_KEY=
+# WCP_POLICY_SERVICE_KEY=
+# WCP_MOLIT_SERVICE_KEY=
+# WCP_NTS_SERVICE_KEY=
+
+# 기관별 키
+WCP_EXIM_SERVICE_KEY=<키>
+WCP_ECOS_SERVICE_KEY=<키>
+WCP_OPINET_SERVICE_KEY=<키>
+WCP_NAVER_CLIENT_ID=<ID>
+WCP_NAVER_CLIENT_SECRET=<Secret>
+
+# 위치·지도 (설정값 설명은 15-9)
+WCP_VWORLD_SERVICE_KEY=<키>
+WCP_VWORLD_DOMAIN=<브이월드에 등록한 서비스 URL>
+WCP_ADDRESS_SEARCH_KEY=<행안부 주소 검색 승인키>
+WCP_JUSO_COORD_KEY=<행안부 좌표제공 승인키>
+```
+
+> ⚠️ 개별 변수를 `WCP_NTS_SERVICE_KEY=` 처럼 **빈 값으로 두면** `WCP_DATA_SERVICE_KEY` 가 적용되지 않습니다. 줄을 지우거나 `#` 을 붙이세요.
+> 같은 변수 줄이 이미 있으면 새로 추가하지 말고 그 줄을 고치세요.
+> ⚠️ `.env.dev` 는 git 에 올리지 않습니다. 키를 README·메신저·커밋 메시지에 적지 마세요.
+
+- `local` profile 은 `.env.dev` 를 읽지 않습니다. local 에서 쓰려면 [5-2](#5-2-설정-방법-택-1) 방법으로 환경변수를 지정합니다.
+- 운영 서버는 `.env.dev` 대신 환경변수로 지정합니다.
+- 폐쇄망이면 각 기관 도메인(`apis.data.go.kr`, `api.odcloud.kr`, `oapi.koreaexim.go.kr`, `ecos.bok.or.kr`, `www.opinet.co.kr`,
+  `naverapihub.apigw.ntruss.com`, `api.vworld.kr`, `business.juso.go.kr`)의 HTTPS 외부 통신 허용을 먼저 요청해야 합니다.
+
+### 15-4. STEP 3. 테이블 확인
+
+| 환경 | 할 일 |
+|---|---|
+| local (H2) | 없음 (기동할 때 자동 생성) |
+| 개발 DB `wcps` | 없음 (2026-12-30 적용 완료) |
+| 그 밖의 기존 DB | `database\seed\CHANGESQL_2026-12.sql` 의 '홈 오늘의 정보 테이블 교체' → '홈 오늘의 정보 원천 8종' 섹션을 순서대로 실행 |
+
+> ⚠️ '테이블 교체' 섹션에는 `DROP TABLE` 이 들어 있습니다. 실행 전에 대상 DB를 확인하고, 운영 DB는 DBA 승인 후 적용하세요.
+
+확인 SQL입니다. 8건이 보이면 정상입니다.
+
+```sql
+SELECT info_code, source_nm, use_yn, fail_cnt FROM tb_info_source ORDER BY info_code;
+```
+
+### 15-5. STEP 4. 서버 실행
+
+```bat
+cd C:\web-dev\wcps\wcps-api
+run-dev.cmd
+```
+
+- 켜지고 **30초 뒤 한 번** 수집하고, 그 뒤에는 **매시 10분**에 수집합니다.
+- 키를 바꾸면 서버를 **다시 시작**해야 적용됩니다.
+- 콘솔의 `[InfoCollect] OIL 실패: HTTP 401` 같은 줄은 그 원천만 실패했다는 뜻입니다. 키와 주소는 로그에 남지 않습니다.
+
+### 15-6. STEP 5. 확인
+
+**① 화면에서** — 웹(`http://localhost/wcps/`)에 일반사용자로 로그인합니다.
+
+| 위치 | 확인할 것 |
+|---|---|
+| 홈 위쪽 | 오늘 날씨, 환율 |
+| 홈 '오늘의 정보' 탭 | 날씨·대기 / 환율·증시·유가 / 정책뉴스 / 부동산·네이버 검색 |
+
+**② API에서** — 로그인한 **같은 브라우저**의 주소창에 입력합니다.
+
+| 주소 (`http://localhost/wcps` 뒤에 붙임) | 내용 |
+|---|---|
+| `/api/portal/info/weather` | 오늘 날씨·미세먼지 |
+| `/api/portal/info/exchange-rates?cur_units=USD,EUR` | 오늘 환율(원) |
+| `/api/portal/info/summary` | 오늘의 정보 전체 (원천 코드별) |
+| `/api/portal/info/search?type=news&q=연말정산` | 네이버 검색 (`type`: news, blog, webkr, kin / 검색어 2~50자) |
+
+`status` 값의 뜻은 다음과 같습니다.
+
+| status | 의미 |
+|---|---|
+| `OK` | 정상 |
+| `DELAYED` | 수집이 늦거나 마지막 수집이 실패함. **마지막 값과 기준 시각(`base_at`)** 을 보여 줌 |
+| `EMPTY` | 저장된 값이 없음 (키 없음 또는 수집 전) |
+| `ERROR` | 값 없이 수집만 실패함 (`summary` 에서만) |
+
+**③ 거래처 사업자 진위확인** — 거래처 화면의 버튼은 **아직 없습니다**. 로그인한 웹 화면에서 `F12` → Console 에 입력해 확인합니다.
+
+```js
+const token = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1])
+const call = async (path, body) => (await fetch('/wcps/api/com/partners/biz-check/' + path, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
+  body: JSON.stringify(body),
+})).json()
+
+await call('status', { biz_reg_no: '<사업자번호 10자리>' })
+await call('verify', { biz_reg_no: '<사업자번호 10자리>', open_dt: '<개업일 YYYYMMDD>', ceo_nm: '<대표자명>' })
+```
+
+| 응답 항목 | 의미 |
+|---|---|
+| `matched` | 진위확인 일치 여부 (상태조회는 `null`) |
+| `status_code` | `01` 계속사업자, `02` 휴업, `03` 폐업, 빈 값은 국세청에 없는 번호 |
+| `status`, `tax_type` | 국세청이 알려 준 상태·과세유형 글자 |
+
+> ⚠️ 사업자번호·대표자명·개업일은 **실제 국세청으로 전송**됩니다. 저장하거나 로그에 남기지 않으며, 테스트에도 확인 권한이 있는 정보만 쓰세요.
+
+### 15-7. 끄기와 다시 켜기
+
+```sql
+UPDATE tb_info_source SET use_yn = 'N' WHERE info_code = 'STOCK';   -- 끄기
+UPDATE tb_info_source SET use_yn = 'Y' WHERE info_code = 'STOCK';   -- 다시 켜기
+```
+
+- 사업자 확인과 네이버 검색은 키를 지우고 서버를 다시 시작하면 꺼집니다.
+- 기준 사업장(날씨 격자 `nx`·`ny`, 대기 측정소 `station`, 실거래 지역 `lawd-cd`)은
+  `src/main/resources/application-openapi.yml` 의 `site` 에서 바꿉니다. 현재 값은 본사(서울) 중구입니다.
+
+### 15-8. 문제가 생기면
+
+| 증상 | 원인 | 조치 |
+|---|---|---|
+| '아직 받은 값이 없습니다' | 키가 비었거나 수집 전 | 변수 이름 확인, 서버 재시작 30초 뒤 새로고침 |
+| '정보를 불러오지 못했습니다' | 수집 실패 (`fail_cnt` 증가) | 콘솔의 `[InfoCollect]` 줄 확인 |
+| `HTTP 401`·`403`, '응답 해석 실패' | 활용신청·승인 전, 키 종류 오류 | 승인 상태와 Decoding 키 여부 확인 |
+| `HTTP 404` | 기관이 서비스 주소를 바꿈 | 활용신청 화면의 주소를 `application-openapi.yml` 의 `url` 에 반영 |
+| '통신 실패' | 방화벽·프록시 | 기관 도메인 HTTPS 허용 요청 |
+| 환율 날짜가 어제 | 비영업일·고시 전 | 정상 (직전 고시일 값을 날짜와 함께 표시) |
+| 사업자 확인이 `INFO_503` | 국세청 키 없음·한도 초과·통신 | `WCP_NTS_SERVICE_KEY` 와 활용신청 확인 |
+| 사업자 확인이 `COM_400` | 사업자번호 검증번호 오류, 날짜 형식 오류 | 10자리 번호와 `YYYYMMDD` 확인 |
+
+> 💡 2026-12-30 기준으로 **실제 기관 API 호출은 확인하지 않았습니다.** 키를 받은 뒤 응답 값이 화면에 맞게 나오는지 확인하세요.
+
+### 15-9. 내 위치와 주소 좌표
+
+| 기능 | API | `.env.dev` 키 |
+|---|---|---|
+| 내 위치의 시·구 이름 | `POST /api/portal/info/my-location` `{"lat":37.498,"lon":127.028}` | `WCP_VWORLD_SERVICE_KEY` (vworld.kr) |
+| 도로명주소의 건물 좌표 | `POST /api/portal/info/address-coordinate` `{"keyword":"도로명주소"}` | `WCP_ADDRESS_SEARCH_KEY`(검색 API), `WCP_JUSO_COORD_KEY`(좌표제공 API) |
+
+**위치·지도 API 설정** (`.env.dev`, `integration/publicdata` 의 `MapSearchService`·`AddressCoordService` 가 적용)
+
+| 변수 | 기본값 | 뜻 |
+|---|---|---|
+| `WCP_MAP_SEARCH_PROVIDER` | `vworld` | 지역 이름·기준 위치·경계 제공처. `vworld` 만 구현 |
+| `WCP_COORD_API_PROVIDER` | `juso_coord` | 주소→좌표 제공처. `juso_coord`, `vworld_geocoder`(위도·경도만) |
+| `WCP_MAP_API_ENABLED` / `WCP_COORD_API_ENABLED` | `true` | `false` 면 호출하지 않고 `UNAVAILABLE` |
+| `WCP_MAP_API_TIMEOUT_MS` / `WCP_COORD_API_TIMEOUT_MS` | `5000` | 1회 호출 제한 시간(실패 시 1회 재시도) |
+| `WCP_MAP_CACHE_ENABLED` / `WCP_MAP_CACHE_TTL_SECONDS` | `false` / `300` | 성공 결과를 메모리에만 보관. 브이월드 약관은 실시간 사용을 요구하므로 켜기 전에 확인 |
+
+- `.env.dev` 의 값 뒤에 `# 설명` 을 붙이지 않습니다. 설명까지 값으로 읽힙니다.
+- 행안부 승인키는 business.juso.go.kr 에서 API 마다 따로 신청합니다. 좌표 조회에는 두 키가 모두 필요합니다.
+- 응답의 `x`, `y` 는 UTM-K(EPSG:5179), `lat`, `lon` 은 지도 표시용 WGS84 변환값입니다.
+- 두 API 는 로그인과 CSRF 토큰이 필요하고, 좌표·주소는 DB 에 저장하지 않습니다.
+- 홈 화면의 위치 조회는 HTTPS 또는 `localhost` 에서만 동작하며, 웹 서버의 `Permissions-Policy` 가 `geolocation=(self)` 를 허용해야 합니다.

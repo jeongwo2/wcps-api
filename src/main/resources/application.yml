@@ -24,6 +24,8 @@
 # 1. 애플리케이션 / DB 커넥션 풀 (공통)
 # ---------------------------------------------------------------------
 spring:
+  config:
+    import: classpath:application-openapi.yml   # 홈 '오늘의 정보'·사업자 확인 Open API 설정
   servlet:
     multipart:
       max-file-size: 10MB
